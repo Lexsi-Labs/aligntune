@@ -30,6 +30,28 @@ from ..data.schemas import TASK_SCHEMAS, TaskType as SchemaTaskType
 
 logger = logging.getLogger(__name__)
 
+
+def text_tokenizer(tokenizer):
+    """The text tokenizer inside a multimodal processor, else ``tokenizer`` itself.
+
+    Unsloth's FastModel returns a processor as "the tokenizer" for multimodal
+    checkpoints such as Inkling; ``processor(strings, ...)`` reads the strings as
+    images (``decode_image ... Unsupported image file``).
+    """
+    try:
+        from transformers import ProcessorMixin
+    except ImportError:  # pragma: no cover
+        return tokenizer
+    inner = getattr(tokenizer, "tokenizer", None)
+    if isinstance(tokenizer, ProcessorMixin) and inner is not None:
+        # The chat template may be stored on the processor only; keep it.
+        processor_template = getattr(tokenizer, "chat_template", None)
+        if processor_template and not getattr(inner, "chat_template", None):
+            inner.chat_template = processor_template
+        return inner
+    return tokenizer
+
+
 class RLEvaluator(BaseEvaluator):
     """
     Evaluator specifically for RL tasks (PPO, DPO, GRPO).

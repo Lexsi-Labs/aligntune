@@ -14,7 +14,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Literal, Any
 
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from transformers import AutoTokenizer
+
+from aligntune.core.model_classes import load_causal_lm
 
 from .alignment_auditor import AuditReport, AlignmentAuditor, AlignmentDriftTracker
 from .runner import EvalConfig, run_eval
@@ -401,7 +403,7 @@ class QuantRegressionRunner:
                 self.baseline_path,
                 trust_remote_code=True,
             )
-            model = AutoModelForCausalLM.from_pretrained(
+            model = load_causal_lm(
                 self.baseline_path,
                 trust_remote_code=True,
                 device_map="auto",

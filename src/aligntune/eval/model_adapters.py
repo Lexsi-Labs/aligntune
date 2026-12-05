@@ -11,7 +11,9 @@ from abc import ABC, abstractmethod
 from typing import List, Optional, Any
 
 import torch
-from transformers import AutoTokenizer, AutoModelForCausalLM
+from transformers import AutoTokenizer
+
+from aligntune.core.model_classes import load_causal_lm
 
 logger = logging.getLogger(__name__)
 
@@ -591,11 +593,11 @@ def build_adapter(
     # HuggingFace models (fp16, int4, int8)
     if format_type == "hf":
         # Load HF checkpoint
-        from transformers import AutoTokenizer, AutoModelForCausalLM
+        from transformers import AutoTokenizer
 
         try:
             tokenizer = AutoTokenizer.from_pretrained(path, trust_remote_code=True)
-            model = AutoModelForCausalLM.from_pretrained(
+            model = load_causal_lm(
                 path,
                 trust_remote_code=True,
                 torch_dtype="auto",
@@ -609,16 +611,22 @@ def build_adapter(
     elif format_type == "hf_4bit":
         # Load HF 4-bit quantized (bitsandbytes)
         import torch
-        from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
+        from transformers import AutoTokenizer, BitsAndBytesConfig
+
+        from ..core.peft.loop_targets import apply_loop_skip_modules, config_model_type
 
         try:
             tokenizer = AutoTokenizer.from_pretrained(path, trust_remote_code=True)
-            model = AutoModelForCausalLM.from_pretrained(
+            quantization_config = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_compute_dtype=torch.float16,
+            )
+            model = load_causal_lm(
                 path,
                 trust_remote_code=True,
-                quantization_config=BitsAndBytesConfig(
-                    load_in_4bit=True,
-                    bnb_4bit_compute_dtype=torch.float16,
+                quantization_config=apply_loop_skip_modules(
+                    quantization_config,
+                    config_model_type(path),
                 ),
                 device_map="auto",
             )
@@ -629,14 +637,20 @@ def build_adapter(
 
     elif format_type == "hf_8bit":
         # Load HF 8-bit quantized (bitsandbytes)
-        from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
+        from transformers import AutoTokenizer, BitsAndBytesConfig
+
+        from ..core.peft.loop_targets import apply_loop_skip_modules, config_model_type
 
         try:
             tokenizer = AutoTokenizer.from_pretrained(path, trust_remote_code=True)
-            model = AutoModelForCausalLM.from_pretrained(
+            quantization_config = BitsAndBytesConfig(load_in_8bit=True)
+            model = load_causal_lm(
                 path,
                 trust_remote_code=True,
-                quantization_config=BitsAndBytesConfig(load_in_8bit=True),
+                quantization_config=apply_loop_skip_modules(
+                    quantization_config,
+                    config_model_type(path),
+                ),
                 device_map="auto",
             )
             return HFModelAdapter(model, tokenizer, **kwargs)

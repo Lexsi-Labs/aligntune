@@ -303,7 +303,7 @@ class UnslothPPOTrainer(TrainerBase):
                 return False
                 
             # Check TRL availability
-            from trl.experimental.ppo import PPOTrainer, PPOConfig
+            from aligntune.backends.native.ppo import PPOTrainer, PPOConfig
             from transformers import AutoModelForSequenceClassification
             
             return True
@@ -412,6 +412,8 @@ class UnslothPPOTrainer(TrainerBase):
             
         else:
             # Create reward model from scratch (NO quantization for TRL compatibility)
+            from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+            refuse_dory_on_unsloth(model_name)
             reward_base, _ = FastLanguageModel.from_pretrained(
                 model_name=model_name,
                 max_seq_length=max_seq_length,
@@ -432,6 +434,8 @@ class UnslothPPOTrainer(TrainerBase):
             logger.info(f"Unsloth reward model score layer: {self.reward_model.score}")
         
         # Load value model similarly (NO quantization to avoid .to() errors in PPOTrainer)
+        from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+        refuse_dory_on_unsloth(model_name)
         value_base, _ = FastLanguageModel.from_pretrained(
             model_name=model_name,
             max_seq_length=max_seq_length,
@@ -525,6 +529,8 @@ class UnslothPPOTrainer(TrainerBase):
         
         value_quant = self._get_config_value(self.config.model, 'value_model_quantization', quantization)
         
+        from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+        refuse_dory_on_unsloth(model_name)
         value_base, _ = FastLanguageModel.from_pretrained(
             model_name=model_name,
             max_seq_length=max_seq_length,
@@ -906,7 +912,7 @@ class UnslothPPOTrainer(TrainerBase):
                 if 'use_cache' in kwargs:
                     kwargs.pop('use_cache')
             else:  # is_decoder
-                is_inference = kwargs.get('use_cache', False) or 'past_key_values' in kwargs
+                is_inference = kwargs.get('use_cache', False) or 'past_key_values' in kwargs or 'cache' in kwargs
                 if not is_inference and 'position_ids' in kwargs:
                     kwargs.pop('position_ids')
             return original_forward(*args, **kwargs)
@@ -933,7 +939,7 @@ class UnslothPPOTrainer(TrainerBase):
                             if 'use_cache' in kwargs:
                                 kwargs.pop('use_cache')
                         else:  # is_decoder
-                            is_inference = kwargs.get('use_cache', False) or 'past_key_values' in kwargs
+                            is_inference = kwargs.get('use_cache', False) or 'past_key_values' in kwargs or 'cache' in kwargs
                             if not is_inference and 'position_ids' in kwargs:
                                 kwargs.pop('position_ids')
                         return original_backbone_forward(*args, **kwargs)
@@ -1087,6 +1093,8 @@ class UnslothPPOTrainer(TrainerBase):
                     logger.info(f"Loading reward model via Unsloth (decoder model): {reward_model_name}")
                     from unsloth import FastLanguageModel
                     
+                    from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+                    refuse_dory_on_unsloth(reward_model_name)
                     self.reward_model, _ = FastLanguageModel.from_pretrained(
                         model_name=reward_model_name,
                         max_seq_length=max_seq_length,
@@ -1270,6 +1278,8 @@ class UnslothPPOTrainer(TrainerBase):
 
             # Reference model (no quantization, no GC) - USE SAME DTYPE AS POLICY
             logger.info("Loading reference model...")
+            from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+            refuse_dory_on_unsloth(model_name)
             self.ref_model, _ = FastLanguageModel.from_pretrained(
                 model_name=model_name,
                 max_seq_length=max_seq_length,
@@ -1885,7 +1895,7 @@ class UnslothPPOTrainer(TrainerBase):
         GLOBAL_UNSLOTH_TRAINER_REF = self
         
         try:
-            from trl.experimental.ppo import PPOTrainer, PPOConfig
+            from aligntune.backends.native.ppo import PPOTrainer, PPOConfig
             
             logger.info("Setting up PPOTrainer")
             
@@ -2338,6 +2348,8 @@ class UnslothPPOTrainer(TrainerBase):
             logger.info(f"Loading from: {path}")
             max_seq_length = self._get_config_value(self.config.model, 'max_seq_length', 2048)
             
+            from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+            refuse_dory_on_unsloth(path)
             self.policy_model, self.tokenizer = FastLanguageModel.from_pretrained(
                 model_name=path,
                 max_seq_length=max_seq_length,

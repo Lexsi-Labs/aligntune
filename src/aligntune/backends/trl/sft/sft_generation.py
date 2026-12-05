@@ -112,6 +112,10 @@ class TRLSFTTrainer(SFTTrainerBase):
             raise ImportError("TRL required. Install with: pip install trl") from e
 
         from ....core.sft.training_args_builder import build_sft_config
+        from ....core.peft.loop_targets import check_model_checkpointing
+        # Looped models (Inkling, Dory) crash under DDP with reentrant gradient
+        # checkpointing; refuse the combination before training starts.
+        check_model_checkpointing(self.model, self.config.train)
 
         optim_scheduler = self._setup_optimizer_scheduler(dataset_for_estimation=self.dataset)
         filtered_scheduler_kwargs = {
@@ -144,6 +148,17 @@ class TRLSFTTrainer(SFTTrainerBase):
         if accelerate_config_path:
             import os
             os.environ['ACCELERATE_CONFIG_FILE'] = str(Path(accelerate_config_path).resolve())
+
+        # TRL turns the router load-balancing loss on for every config that has
+        # `output_router_logits`. A hybrid checkpoint with no MoE layer then returns
+        # no router logits and transformers indexes the empty tuple (IndexError at
+        # step 1). Keep the loss off unless a router is actually being trained; a
+        # `router_aux_loss_coef` passed to create_sft_trainer still wins.
+        from ..trl_compat import moe_aux_loss_default, trains_a_router
+        if not trains_a_router(self.model):
+            extra_kwargs["router_aux_loss_coef"] = 0.0
+        else:  # trl 1.7.1 used 0.001; trl >= 1.14 would take each model's own coefficient
+            extra_kwargs.update(moe_aux_loss_default(self.model, extra_kwargs))
 
         sft_config = build_sft_config(
             config=self.config,
@@ -182,6 +197,43 @@ class TRLSFTTrainer(SFTTrainerBase):
             callbacks=self.get_hf_callbacks(),
         )
 
+        # Sampled loop depth (looped models): one depth per optimizer step,
+        # applied to the model config so every micro-batch and the gradient
+        # checkpointing recomputation see the same depth. No-op without a
+        # `loop.sampling` entry. The spec and seed are also recorded in the
+        # loop card written after training.
+        loop_cfg = getattr(self.config.model, "loop", None)
+        sampling_spec = None
+        if isinstance(loop_cfg, dict) and loop_cfg.get("sampling"):
+            from ....core.peft.loop_sampling import LoopDepthCallback, LoopDepthSampler
+            sampling_seed = getattr(self.config.train, "seed", 0) or 0
+            sampling_spec = {
+                "values": list(loop_cfg["sampling"]["values"]),
+                "probs": list(loop_cfg["sampling"]["probs"]),
+                "seed": sampling_seed,
+            }
+            self.trainer.add_callback(
+                LoopDepthCallback(
+                    self.model,
+                    LoopDepthSampler.from_spec(
+                        loop_cfg["sampling"],
+                        seed=sampling_seed,
+                    ),
+                )
+            )
+
+        # Loop Dropout (Dory + LoRA): in training mode each pass of the
+        # recurrent block drops the adapter's delta with this probability.
+        if isinstance(loop_cfg, dict) and loop_cfg.get("adapter_dropout"):
+            from ....core.peft.loop_sampling import LoopDropout
+            if getattr(self, "loop_dropout", None) is not None:
+                self.loop_dropout.remove()  # hooks live on the model: never stack two
+            self.loop_dropout = LoopDropout(
+                self.model,
+                loop_cfg["adapter_dropout"],
+                seed=getattr(self.config.train, "seed", 0) or 0,
+            )
+
         start_time = time.time()
         logger.info("=" * 80)
         logger.info(f"Starting TRL SFT Training - Task: {self.task_type.value}")
@@ -199,6 +251,12 @@ class TRLSFTTrainer(SFTTrainerBase):
             self.logging_manager.log_metrics(train_result.metrics)
 
         self.trainer.save_model()
+        # Looped models: save the loop card next to the weights; a no-op for
+        # non-looped models.
+        from ....core.peft.loop_settings import write_loop_card
+        write_loop_card(
+            self.trainer.args.output_dir, self.model.config, sampling=sampling_spec
+        )
         self.write_provenance(self.trainer.args.output_dir)
         self._auto_export()
 

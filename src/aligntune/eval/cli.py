@@ -133,9 +133,11 @@ def task(
         
         # Load model and tokenizer
         typer.echo("Loading model and tokenizer...")
-        from transformers import AutoModelForCausalLM, AutoTokenizer
-        
-        model = AutoModelForCausalLM.from_pretrained(
+        from transformers import AutoTokenizer
+
+        from aligntune.core.model_classes import load_causal_lm
+
+        model = load_causal_lm(
             model_name,
             torch_dtype=getattr(torch, precision) if hasattr(torch, precision) else torch.float16,
             device_map=device if device != "auto" else None

@@ -7,11 +7,13 @@ tokenizer loading, and precision handling for all SFT trainers.
 
 import logging
 import torch
-from typing import Tuple, Any, Optional
+from typing import Tuple, Any, Optional, Dict
 
 from .sft.config import SFTConfig
 from .registry import TaskType
+from .peft.loop_targets import INKLING_MODEL_TYPES
 from .precision_handler import PrecisionHandler
+from .peft.loop_targets import config_model_type
 from .long_context.rope_config import extract_rope_parameters
 from .hf_compat import register_missing_sequence_classification
 
@@ -122,6 +124,86 @@ def setup_tokenizer(
     return tokenizer
 
 
+# Config kwargs that set loop behaviour directly (Inkling reads
+# ``loop_num_passes``, Dory reads ``n_recurrent_loops`` and
+# ``recurrent_kv_cache_mode`` at every forward pass).
+LOOP_INIT_KEYS = ("n_recurrent_loops", "recurrent_kv_cache_mode", "loop_num_passes")
+
+
+def resolve_model_init_kwargs(config: Any, is_reference: bool = False) -> Dict[str, Any]:
+    """Return the user's model_init_kwargs for this load, checked against model.loop.
+
+    A reference model loads with ``ref_model_init_kwargs``; everything else with
+    ``model_init_kwargs``. Raises when those kwargs carry loop settings: only
+    ``model.loop`` reaches every load (a trl-built reference reads it, not these
+    kwargs), so a loop key here would leave the reference at another depth.
+    """
+    field = "ref_model_init_kwargs" if is_reference else "model_init_kwargs"
+    init_kwargs = dict(getattr(config.model, field, None) or {})
+    loop_keys = [key for key in LOOP_INIT_KEYS if key in init_kwargs]
+    if loop_keys:
+        raise ValueError(
+            f"model.{field} sets loop option(s) {loop_keys}; set the loop through model.loop "
+            "(num_passes, kv_cache_mode) so the policy and the reference get the same depth."
+        )
+    return init_kwargs
+
+
+def _check_loop_gates_not_quantized(model: Any) -> None:
+    """After an Unsloth FastModel load of a looped checkpoint: the loop message
+    gates (and lm_head) must not have been quantized. Unsloth leaves them alone
+    on Inkling, but this is the check that says so loudly if that changes."""
+    try:
+        import bitsandbytes as bnb
+        quantized = (bnb.nn.Linear4bit, bnb.nn.Linear8bitLt)
+    except ImportError:
+        return  # no bitsandbytes: nothing was quantized
+    offenders = [
+        name for name, module in model.named_modules()
+        if isinstance(module, quantized)
+        # the quantizable leaves sit under the gate containers (...q_message_gate.down_proj)
+        and ("message_gate" in name or name.split(".")[-1] == "lm_head")
+    ]
+    if offenders:
+        raise ValueError(
+            f"Unsloth quantized the Inkling loop components {offenders[:4]}"
+            f"{'...' if len(offenders) > 4 else ''}: the loop message gates and "
+            "lm_head must stay in bf16/fp16. Use backend='trl', which keeps them "
+            "out of the quantized modules."
+        )
+
+
+def response_only_parts(model: Any) -> Optional[Tuple[str, str]]:
+    """(instruction_part, response_part) for unsloth_zoo's
+    train_on_responses_only, or None when the model has no known markers.
+
+    Inkling's chat template marks turns with <|message_user|> and
+    <|message_model|> (see Unsloth's tokenizer patching)."""
+    config = getattr(model, "config", None)
+    types = {
+        getattr(config, "model_type", None),
+        getattr(getattr(config, "text_config", None), "model_type", None),
+    }
+    if types & set(INKLING_MODEL_TYPES):
+        return ("<|message_user|>", "<|message_model|>")
+    return None
+
+
+def _unsloth_loop_model_type(loop_config: Any) -> Optional[str]:
+    """The Inkling model_type of a config on the Unsloth path, None for a
+    non-looped model. Dory and unregistered looped models are refused."""
+    from .peft.loop_settings import require_registered_loop_model
+    if require_registered_loop_model(loop_config) == "dory":
+        raise ValueError(
+            "Dory's lm_head applies a per-vocab logit scale that Unsloth's fused "
+            "loss may skip; use backend='trl'."
+        )
+    for candidate in (loop_config, getattr(loop_config, "text_config", None)):
+        if getattr(candidate, "model_type", None) in INKLING_MODEL_TYPES:
+            return candidate.model_type
+    return None
+
+
 def build_model(
     config: Any, 
     task_type: TaskType,
@@ -144,7 +226,46 @@ def build_model(
     PrecisionHandler.log_precision_info(precision, f"{backend_str} SFT")
     dtype = PrecisionHandler.get_torch_dtype(precision)
     
+    # A looped model whose Hub config needs repository code (auto_map) must be
+    # pinned to a commit; checked on the config JSON before anything loads, on
+    # both the Unsloth and the TRL path.
+    from .peft.loop_settings import require_pinned_revision
+    init_kwargs = getattr(config.model, 'model_init_kwargs', None) or {}
+    revision = init_kwargs.get("revision")
+    require_pinned_revision(
+        config.model.name_or_path,
+        getattr(config.model, 'trust_remote_code', True),
+        revision,
+        looped=bool(getattr(config.model, 'loop', None)),
+        token=init_kwargs.get("token"),
+    )
+    revision_kwargs = {"revision": revision} if revision else {}
+
     if use_unsloth:
+        # Looped checkpoints (Inkling, Dory): detect from AutoConfig before
+        # loading, via the loop registry in core/peft/loop_targets.py. Inkling
+        # loads through unsloth.FastModel (FastLanguageModel is the wrong loader
+        # for the multimodal class); Dory is refused.
+        from transformers import AutoConfig as _AutoConfig
+        token_kwargs = {"token": init_kwargs["token"]} if init_kwargs.get("token") else {}
+        try:
+            loop_hub_config = _AutoConfig.from_pretrained(
+                config.model.name_or_path,
+                trust_remote_code=getattr(config.model, 'trust_remote_code', True),
+                **revision_kwargs,
+                **token_kwargs,
+            )
+        except (OSError, ValueError):
+            # e.g. a gated repository Unsloth mirrors, or a type this transformers
+            # does not know; checked again on the loaded model.config below
+            loop_hub_config = None
+        loop_model_type = _unsloth_loop_model_type(loop_hub_config)
+        loop_settings = getattr(config.model, 'loop', None)
+        if loop_settings and loop_hub_config is not None:
+            # Refuse model.loop on a non-looped model before the download;
+            # Inkling's own application happens on the loaded config below.
+            from .peft.loop_settings import apply_loop_settings
+            apply_loop_settings(loop_hub_config, loop_settings)
         try:
             from unsloth import FastLanguageModel
             
@@ -155,10 +276,21 @@ def build_model(
             }
             
             try:
-                model, tokenizer = FastLanguageModel.from_pretrained(
-                    model_name=config.model.name_or_path,
-                    **model_kwargs
-                )
+                if loop_model_type is not None:
+                    # Inkling: FastModel is the loader for the multimodal
+                    # Inkling2LoopForConditionalGeneration class.
+                    from unsloth import FastModel
+                    model, tokenizer = FastModel.from_pretrained(
+                        model_name=config.model.name_or_path,
+                        **model_kwargs,
+                        **revision_kwargs,
+                    )
+                else:
+                    model, tokenizer = FastLanguageModel.from_pretrained(
+                        model_name=config.model.name_or_path,
+                        **model_kwargs,
+                        **revision_kwargs,
+                    )
             except (SyntaxError, RuntimeError) as e:
                 if "unsloth_compiled_module" in str(e) or "unexpected indent" in str(e).lower():
                     raise RuntimeError(
@@ -183,6 +315,19 @@ def build_model(
                         is_reference=is_reference,
                     )
                 raise
+
+            # Re-check on what was loaded: the pre-load config may have been unreadable.
+            if _unsloth_loop_model_type(model.config) is not None:
+                _check_loop_gates_not_quantized(model)
+
+            # model.loop is allowed on the Unsloth backend for Inkling with a
+            # fixed pass count; applied the same way the standard/TRL branch
+            # does, through the shared helper in core/peft/loop_settings.py.
+            # loop.sampling keeps being refused (require_no_sampling runs in
+            # the trainers).
+            if loop_settings:
+                from .peft.loop_settings import apply_loop_settings
+                apply_loop_settings(model.config, loop_settings)
 
             # Unlike the standard/TRL branch below, FastLanguageModel.from_pretrained()
             # always returns the tokenizer bundled with `name_or_path`, ignoring
@@ -263,7 +408,8 @@ def build_model(
         _require_existing_local_path(config.model.name_or_path, "model")
         tokenizer = AutoTokenizer.from_pretrained(
             tokenizer_path,
-            trust_remote_code=True,
+            trust_remote_code=getattr(config.model, 'trust_remote_code', True),
+            **({"revision": revision} if revision and tokenizer_path == config.model.name_or_path else {}),
         )
         tokenizer = setup_tokenizer(tokenizer, config, task_type)
 
@@ -274,7 +420,7 @@ def build_model(
                 config.model.name_or_path,
                 num_labels=num_labels,
                 torch_dtype=dtype,
-                trust_remote_code=True,
+                trust_remote_code=getattr(config.model, 'trust_remote_code', True),
             )
             
         elif task_type == TaskType.TOKEN_CLASSIFICATION:
@@ -283,7 +429,7 @@ def build_model(
                 config.model.name_or_path,
                 num_labels=num_labels,
                 torch_dtype=dtype,
-                trust_remote_code=True,
+                trust_remote_code=getattr(config.model, 'trust_remote_code', True),
             )
             
         else:
@@ -292,8 +438,12 @@ def build_model(
             from transformers import AutoConfig
             model_config = AutoConfig.from_pretrained(
                 config.model.name_or_path,
-                trust_remote_code=getattr(config.model, 'trust_remote_code', True)
+                trust_remote_code=getattr(config.model, 'trust_remote_code', True),
+                **({"revision": revision} if revision else {}),
+                **({"token": init_kwargs["token"]} if init_kwargs.get("token") else {}),
             )
+            from .peft.loop_settings import require_registered_loop_model
+            require_registered_loop_model(model_config)
 
             quantization_config = None
             quantization_dict = getattr(config.model, 'quantization', {})
@@ -315,6 +465,10 @@ def build_model(
                         )
                     elif load_in_8bit:
                         quantization_config = BitsAndBytesConfig(load_in_8bit=True)
+
+                    # Looped models: keep the loop message gates unquantized.
+                    from .peft.loop_targets import apply_loop_skip_modules
+                    apply_loop_skip_modules(quantization_config, getattr(model_config, "model_type", None))
                 except ImportError:
                     logger.warning("BitsAndBytes not available.")
 
@@ -341,6 +495,25 @@ def build_model(
                 'device_map': device_map,
                 'low_cpu_mem_usage': True,
             }
+            # User-provided from_pretrained kwargs (model_init_kwargs, or
+            # ref_model_init_kwargs for a reference model) - previously stored
+            # on the config but never passed on.
+            user_init_kwargs = resolve_model_init_kwargs(config, is_reference=is_reference)
+            model_kwargs.update(user_init_kwargs)
+
+            # Looped models (Inkling, Dory): apply the user's loop settings
+            # (num_passes, kv_cache_mode) to the loaded config before the model
+            # is built with it.
+            loop_settings = getattr(config.model, 'loop', None)
+            if loop_settings:
+                from .peft.loop_settings import apply_loop_settings
+                apply_loop_settings(model_config, loop_settings)
+                # With config= passed, from_pretrained hands leftover kwargs to the
+                # model's __init__; config attributes (use_cache, ...) go on the config.
+                for key in [k for k in user_init_kwargs
+                            if k not in ("dtype", "torch_dtype") and hasattr(model_config, k)]:
+                    setattr(model_config, key, model_kwargs.pop(key))
+                model_kwargs['config'] = model_config
 
             max_memory = getattr(config.model, 'max_memory', None)
             if max_memory:
@@ -602,7 +775,9 @@ def build_ref_model(config: Any, base_model: Any = None, use_unsloth: bool = Fal
     )
     return ref_model
 
-def _build_bnb_quantization_config(quantization_dict: dict):
+def _build_bnb_quantization_config(
+    quantization_dict: dict, model_type: Optional[str] = None
+):
     """Build a BitsAndBytesConfig from a raw quantization dict, or return None.
 
     Mirrors the working pattern in build_model() above. Newer `transformers`
@@ -625,13 +800,17 @@ def _build_bnb_quantization_config(quantization_dict: dict):
     if load_in_4bit:
         compute_dtype_str = quantization_dict.get('bnb_4bit_compute_dtype', 'bfloat16')
         compute_dtype = torch.bfloat16 if compute_dtype_str == 'bfloat16' else torch.float16
-        return BitsAndBytesConfig(
+        quantization_config = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_compute_dtype=compute_dtype,
             bnb_4bit_quant_type=quantization_dict.get('bnb_4bit_quant_type', 'nf4'),
             bnb_4bit_use_double_quant=quantization_dict.get('bnb_4bit_use_double_quant', False),
         )
-    return BitsAndBytesConfig(load_in_8bit=True)
+    else:
+        quantization_config = BitsAndBytesConfig(load_in_8bit=True)
+    # Looped models: keep the loop message gates unquantized.
+    from .peft.loop_targets import apply_loop_skip_modules
+    return apply_loop_skip_modules(quantization_config, model_type)
 
 
 def build_reward_model(config: Any) -> Any:
@@ -686,7 +865,10 @@ def build_reward_model(config: Any) -> Any:
     if loading_type == 'standard':
         from transformers import AutoModelForSequenceClassification
         register_missing_sequence_classification()
-        reward_quantization_config = _build_bnb_quantization_config(quantization)
+        reward_quantization_config = _build_bnb_quantization_config(
+            quantization,
+            config_model_type(model_name),
+        )
         reward_model_kwargs = {
             'num_labels': 1,
             'torch_dtype': dtype,
@@ -742,7 +924,10 @@ def build_value_model(config: Any, policy_model: Any = None) -> Any:
         or getattr(config.model, 'quantization', None)
         or {}
     )
-    value_quantization_config = _build_bnb_quantization_config(quantization)
+    value_quantization_config = _build_bnb_quantization_config(
+        quantization,
+        config_model_type(model_name),
+    )
     value_model_kwargs = {
         'num_labels': 1,
         'torch_dtype': dtype,

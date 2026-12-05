@@ -316,7 +316,9 @@ def load_finetuned_model(
     `device_map` is optional. Callers that want accelerate placement pass it in;
     this helper does not assume GPU / Colab / a specific machine.
     """
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoTokenizer
+
+    from ..core.model_classes import load_causal_lm
 
     load_kwargs: dict = {"torch_dtype": dtype}
     if device_map is not None:
@@ -332,7 +334,7 @@ def load_finetuned_model(
             del model.config.quantization_config
         model._weight_conversions = None
     else:
-        model = AutoModelForCausalLM.from_pretrained(output_dir, **load_kwargs)
+        model = load_causal_lm(output_dir, **load_kwargs)
 
     try:
         tokenizer = AutoTokenizer.from_pretrained(output_dir)
@@ -438,14 +440,16 @@ def push_tokenizer_path_to_hub(path, repo_id, private=False, token=None, **kw):
 
 def push_model_path_to_hub(path, repo_id, private=False, token=None, tokenizer_path=None, **kw):
     token = _resolve_token(token)
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+    from transformers import AutoTokenizer
+
+    from ..core.model_classes import load_causal_lm
     if os.path.isdir(path):
         _upload_folder(path, repo_id, private, token)
         if tokenizer_path:
             AutoTokenizer.from_pretrained(tokenizer_path).push_to_hub(
                 repo_id, token=token, private=private)
     else:
-        model = AutoModelForCausalLM.from_pretrained(path, torch_dtype="auto")
+        model = load_causal_lm(path, torch_dtype="auto")
         tok = AutoTokenizer.from_pretrained(tokenizer_path or path)
         try:
             model.push_to_hub(repo_id, token=token, private=private)
@@ -458,7 +462,9 @@ def push_model_path_to_hub(path, repo_id, private=False, token=None, tokenizer_p
 def push_quantized_path_to_hub(path, repo_id, quantization="nf4", private=False,
                                token=None, tokenizer_path=None, **kw):
     import torch
-    from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    from transformers import AutoTokenizer, BitsAndBytesConfig
+
+    from ..core.model_classes import load_causal_lm
     token = _resolve_token(token)
     presets = {
         "nf4": dict(load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16),
@@ -469,8 +475,15 @@ def push_quantized_path_to_hub(path, repo_id, quantization="nf4", private=False,
     key = quantization.lower()
     if key not in presets:
         raise ValueError(f"quantization must be one of {sorted(presets)}, got {quantization!r}")
-    model = AutoModelForCausalLM.from_pretrained(
-        path, quantization_config=BitsAndBytesConfig(**presets[key]), device_map="auto")
+    quantization_config = BitsAndBytesConfig(**presets[key])
+    from ..core.peft.loop_targets import apply_loop_skip_modules, config_model_type
+
+    apply_loop_skip_modules(
+        quantization_config,
+        config_model_type(path),
+    )
+    model = load_causal_lm(
+        path, quantization_config=quantization_config, device_map="auto")
     tok = AutoTokenizer.from_pretrained(tokenizer_path or path)
     try:
         model.push_to_hub(repo_id, token=token, private=private)

@@ -10,9 +10,10 @@ import logging
 import sys
 from typing import List, Optional, Dict, Any
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
 
 from .base import BaseRolloutBackend
+from aligntune.core.model_classes import load_causal_lm
 
 logger = logging.getLogger(__name__)
 
@@ -50,21 +51,8 @@ class HFRolloutBackend(BaseRolloutBackend):
         self.model = None
         self.tokenizer = None
 
-    def initialize(self) -> None:
-        """Load HF model and tokenizer."""
-        logger.info(f"Loading HF model from {self.model_name_or_path}")
-
-        # Load tokenizer
-        self.tokenizer = AutoTokenizer.from_pretrained(
-            self.tokenizer_name,
-            trust_remote_code=self.config.get("trust_remote_code", True)
-        )
-
-        # Set padding token if not set
-        if self.tokenizer.pad_token is None:
-            self.tokenizer.pad_token = self.tokenizer.eos_token
-
-        # Load model
+    def _load_model(self, model_name_or_path: str):
+        """Load a causal LM from a name or folder with this backend's device and dtype."""
         model_kwargs = {
             "trust_remote_code": self.config.get("trust_remote_code", True),
         }
@@ -89,18 +77,43 @@ class HFRolloutBackend(BaseRolloutBackend):
             # "'Qwen2Attention' object has no attribute 'apply_qkv'".
             from unsloth import FastLanguageModel
 
-            self.model, _ = FastLanguageModel.from_pretrained(
-                model_name=self.model_name_or_path,
+            model, _ = FastLanguageModel.from_pretrained(
+                model_name=model_name_or_path,
                 max_seq_length=self.config.get("max_seq_length", 2048),
                 dtype=model_kwargs.get("torch_dtype"),
                 load_in_4bit=False,
             )
-            FastLanguageModel.for_inference(self.model)
+            FastLanguageModel.for_inference(model)
         else:
-            self.model = AutoModelForCausalLM.from_pretrained(
-                self.model_name_or_path,
+            model = load_causal_lm(
+                model_name_or_path,
                 **model_kwargs
             )
+        # Looped models: generate at the configured depth (loop=...), else at
+        # the depth in the folder's loop card, not the checkpoint default.
+        from aligntune.core.peft.loop_settings import apply_loop_card, apply_loop_settings
+
+        if self.config.get("loop"):
+            apply_loop_settings(model.config, self.config["loop"])
+        else:
+            apply_loop_card(model_name_or_path, model.config)
+        return model
+
+    def initialize(self) -> None:
+        """Load HF model and tokenizer."""
+        logger.info(f"Loading HF model from {self.model_name_or_path}")
+
+        # Load tokenizer
+        self.tokenizer = AutoTokenizer.from_pretrained(
+            self.tokenizer_name,
+            trust_remote_code=self.config.get("trust_remote_code", True)
+        )
+
+        # Set padding token if not set
+        if self.tokenizer.pad_token is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
+
+        self.model = self._load_model(self.model_name_or_path)
 
         # Enable gradient checkpointing if requested
         if self.config.get("gradient_checkpointing", False):

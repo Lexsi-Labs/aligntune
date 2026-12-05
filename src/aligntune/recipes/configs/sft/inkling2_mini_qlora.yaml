@@ -1,0 +1,92 @@
+# --- How to run (written by scripts/recipe_headers.py from the values in this file) ---
+# QLoRA fine-tune Inkling 2 Mini on FineTome (one 48 GB GPU)
+# From the repository root:
+#
+#   from aligntune.core.backend_factory import create_sft_trainer
+#   trainer = create_sft_trainer(
+#       config='src/aligntune/recipes/configs/sft/inkling2_mini_qlora.yaml',
+#       backend='unsloth',
+#       batch_size=1,
+#       learning_rate=0.0002,
+#       max_seq_length=512,
+#       optimizer='adamw_8bit',
+#       lr_scheduler='cosine',
+#       gradient_checkpointing=True,
+#       output_dir='./output/inkling2-mini-qlora',
+#   )
+#   trainer.train()
+#
+# The keyword arguments repeat values from this file.
+# Backend: unsloth
+# GPU memory: measured on a 48 GB card: 14.5 GiB of 4-bit weights after loading; training at 512 tokens peaked at 30.8 GiB
+# --- end of generated block ---
+
+recipe:
+  name: "inkling2-mini-qlora"
+  description: "QLoRA fine-tune Inkling 2 Mini on FineTome (one 48 GB GPU)"
+  model: "thinkingmachines/Inkling-2-Mini"
+  dataset: "mlabonne/FineTome-100k"
+  task: "sft"
+  algorithm: "sft"
+  backend: "unsloth"
+  tags: ["inkling", "looped-models", "qlora", "instruction-tuning"]
+  requires_auth: true
+  estimated_time: "under an hour (60 steps)"
+  estimated_memory: "measured on an A6000 48 GB: 14.5 GiB of 4-bit weights after loading; training at 2048 tokens peaked at 45.0 GiB"
+
+config:
+  algo: sft
+  # The trainer reads the backend from this key; `recipe.backend` above is a label.
+  backend: unsloth
+
+  model:
+    name_or_path: "thinkingmachines/Inkling-2-Mini"
+    precision: "bf16"
+    gradient_checkpointing: true
+    # 512. A 60-step run on a 48 GB card peaked at 30.8 GiB at 512, 45.6 GiB at
+    # 1024 and 45.0 GiB at 2048 (both above a 40 GiB budget), with
+    # PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True; without it 2048 ran out of
+    # memory in the MoE routing backward pass. GSM8K accuracy at the trained depth
+    # was 0.925 at both 512 and 1024.
+    max_seq_length: 512
+    use_peft: true
+    lora_r: 8
+    lora_alpha: 16
+    lora_dropout: 0.05
+    # No lora_target_modules: the loop defaults apply (Inkling's attention
+    # .linear layers). The loop message gates are never adapted.
+    quantization:
+      load_in_4bit: true
+
+  datasets:
+  - name: "mlabonne/FineTome-100k"
+    task_type: sft
+    split: "train"
+    column_mapping:
+      text: "conversations"
+
+  train:
+    max_steps: 60
+    per_device_batch_size: 1
+    gradient_accumulation_steps: 8
+    learning_rate: 2.0e-4
+    weight_decay: 0.0
+    max_grad_norm: 1.0
+    optimizer: "adamw_8bit"
+    lr_scheduler: "cosine"
+    # Response-only loss: on the Unsloth backend this masks everything before
+    # Inkling's <|message_model|> marker (train_on_responses_only).
+    assistant_only_loss: true
+    logging_steps: 10
+    save_steps: 500
+    eval_steps: 500
+
+  logging:
+    output_dir: "./output/inkling2-mini-qlora"
+    run_name: "inkling2-mini-qlora"
+    loggers: []
+
+  distributed:
+    backend: "single"
+
+  chat_template: "auto"

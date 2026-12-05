@@ -82,6 +82,9 @@ class ModelConfig:
     # Classification-specific
     num_labels: Optional[int] = None
     model_init_kwargs: Dict[str, Any] = field(default_factory=dict)
+    # Looped models (Inkling, Dory): {"num_passes", "kv_cache_mode", ...};
+    # see core/peft/loop_settings.py.
+    loop: Dict[str, Any] = field(default_factory=dict)
     device_map: Optional[Union[str, Dict]] = "auto"
     trust_remote_code: bool = True
     embedding_pad_to_multiple_of: Optional[int] = None

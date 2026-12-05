@@ -23,6 +23,7 @@ from aligntune.utils.config_compat import (
     restore_base_config,
 )
 from aligntune.utils.provenance import build_provenance, provenance_input, write_provenance
+from aligntune.core.model_classes import load_causal_lm
 
 from .base import BaseMerger
 
@@ -80,6 +81,73 @@ def _adapter_vocab_size(adapter_path: str, tokenizer: Optional[object]) -> Optio
     if tokenizer is not None and (adapter_dir / "tokenizer_config.json").exists():
         return len(tokenizer)
     return None
+
+
+def _apply_adapter_loop_card(adapter_dir: Optional[str], base_model: object) -> None:
+    """Apply the adapter folder's loop card to the base config, before attaching.
+
+    A LoRA adapter is trained at the loop depth its base had during training;
+    the card next to the adapter weights records that depth. Applying it before
+    ``PeftModel.from_pretrained`` means the merged model is built and saved at
+    the depth the adapter was trained with, not at the base's default. A no-op
+    when there is no card or the base is not a looped model.
+    """
+    if adapter_dir is None:
+        return
+    from aligntune.core.peft.loop_settings import apply_loop_card, loop_state
+
+    try:
+        before = loop_state(base_model.config)
+    except ValueError:
+        before = None
+    if apply_loop_card(str(adapter_dir), base_model.config):
+        after = loop_state(base_model.config)
+        if before is None or before != after:
+            logger.info(
+                "Applied the adapter's loop card to the base model: num_passes=%s, "
+                "kv_cache_mode=%s (the base was built at num_passes=%s)",
+                after["num_passes"],
+                after["kv_cache_mode"],
+                before["num_passes"] if before else "n/a",
+            )
+
+
+def _save_merged_loop_card(adapter_dir: Optional[str], output_path: Path, merged_model: object) -> None:
+    """Put a loop card next to the merged weights.
+
+    The adapter folder's card is copied when there is one (it keeps the
+    sampling spec); otherwise, e.g. merging an in-memory PeftModel, the card is
+    written from the merged model's config. A no-op for non-looped models.
+    """
+    from aligntune.core.peft.loop_settings import copy_loop_card, write_loop_card
+
+    if adapter_dir is None or not copy_loop_card(str(adapter_dir), str(output_path)):
+        write_loop_card(output_path, merged_model.config)
+
+
+def _reapply_loop_card(output_path: Path) -> None:
+    """Write the card's loop depth into a restored base ``config.json``.
+
+    ``keep_base_config`` copies the base config back, which holds the base's
+    depth, not the depth the adapter was trained and merged at.
+    """
+    import json
+
+    from aligntune.core.peft.loop_settings import LOOP_FIELDS, read_loop_card
+
+    card = read_loop_card(output_path)
+    config_path = output_path / "config.json"
+    if card is None or not config_path.is_file():
+        return
+    data = json.loads(config_path.read_text(encoding="utf-8"))
+    fields = LOOP_FIELDS.get(data.get("model_type"))
+    if fields is None:
+        return
+    target = data.get(fields["sub_config"], {}) if fields.get("sub_config") else data
+    target[fields["passes_attr"]] = card["num_passes"]
+    if fields["kv_attr"] is not None and card.get("kv_cache_mode") is not None:
+        target[fields["kv_attr"]] = card["kv_cache_mode"]
+    config_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def _grow_embeddings_for_adapter(model, adapter_path: str, tokenizer: Optional[object]) -> None:
@@ -178,7 +246,7 @@ class PEFTMerger(BaseMerger):
             }
             dtype_arg = dtype_map.get(torch_dtype, "auto")
 
-            base_model_obj = transformers.AutoModelForCausalLM.from_pretrained(
+            base_model_obj = load_causal_lm(
                 base_model_path,
                 torch_dtype=dtype_arg,
             )
@@ -201,9 +269,10 @@ class PEFTMerger(BaseMerger):
 
             # Load adapter if provided
             if adapter_path is not None:
+                _apply_adapter_loop_card(adapter_path, base_model_obj)
                 _grow_embeddings_for_adapter(base_model_obj, adapter_path, tokenizer)
                 logger.info(f"Loading LoRA adapter from: {adapter_path}")
-                model = peft.PeftModel.from_pretrained(base_model_obj, adapter_path)
+                model = peft.PeftModel.from_pretrained(base_model_obj, adapter_path, strict_adapter_check="error")
             else:
                 # Treat base_model_path as PEFT model
                 logger.info(f"Loading {base_model_path} as PEFT model")
@@ -218,8 +287,9 @@ class PEFTMerger(BaseMerger):
             base_model_path = None
 
             if adapter_path is not None:
+                _apply_adapter_loop_card(adapter_path, model)
                 logger.info(f"Loading adapter from: {adapter_path}")
-                model = peft.PeftModel.from_pretrained(model, adapter_path)
+                model = peft.PeftModel.from_pretrained(model, adapter_path, strict_adapter_check="error")
 
         if provenance is None:
             adapter_ref = adapter_path or base_model_path
@@ -262,6 +332,7 @@ class PEFTMerger(BaseMerger):
         # Save merged model
         logger.info(f"Saving merged model to: {output_path}")
         merged_model.save_pretrained(str(output_path))
+        _save_merged_loop_card(adapter_path, output_path, merged_model)
 
         if tokenizer:
             tokenizer.save_pretrained(str(output_path))
@@ -285,6 +356,8 @@ class PEFTMerger(BaseMerger):
             add_legacy_tokenizer_fields(output_path)
         if keep_base_config:
             if base_ref and restore_base_config(output_path, str(base_ref)):
+                # The restored base config holds the base's loop depth, not the merged one.
+                _reapply_loop_card(output_path)
                 # A base config saved by transformers 5 has no top-level rope_theta
                 # either, so still add the legacy fields (existing keys are kept).
                 if legacy_config_fields:

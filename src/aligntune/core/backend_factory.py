@@ -11,6 +11,7 @@ The factory pattern ensures proper backend selection and fallback handling.
 
 import functools
 import inspect
+from aligntune.core.model_classes import load_causal_lm
 import logging
 import os
 from typing import Dict, Any, Optional, Type, List, Union
@@ -186,7 +187,7 @@ def _lazy_import_unsloth_trainer(algorithm: str, training_type: str):
                 error_msg += f"  - {suggestion}\n"
             error_msg += "\nAlternatively, use TRL backends instead: --backend trl"
         else:
-            error_msg = "Unsloth not available. Install with: pip install unsloth\nAlternatively, use TRL backends instead: --backend trl"
+            error_msg = "Unsloth not available. Install with: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13\nAlternatively, use TRL backends instead: --backend trl"
         
         raise ImportError(error_msg)
     
@@ -270,7 +271,7 @@ def _lazy_import_unsloth_distill_trainer(distill_type: str):
 
     if not UNSLOTH_AVAILABLE:
         raise ImportError(
-            "Unsloth not available. Install with: pip install unsloth\n"
+            "Unsloth not available. Install with: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13\n"
             "Alternatively, use TRL backend instead: --backend trl"
         )
 
@@ -337,6 +338,7 @@ class TrainingType(Enum):
     ES = "es"    # Evolutionary Strategies
     DISTILL = "distill"  # Knowledge Distillation
     RAFT = "raft"  # Retrieval Augmented Fine-Tuning (v3.10)
+    EMBEDDING = "embedding"  # Embedding fine-tuning (dense text and sparse)
 
 
 class BackendType(Enum):
@@ -524,7 +526,7 @@ def validate_backend_selection(backend: str, training_type: str = "RL") -> Backe
             )
         elif backend_type == BackendType.UNSLOTH:
             raise ImportError(
-                "Unsloth backend not available. Install with: pip install unsloth\n"
+                "Unsloth backend not available. Install with: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13\n"
                 "Alternatively, use TRL backend: --backend trl"
             )
     
@@ -548,6 +550,29 @@ class BackendFactory:
     
     # Registry of available backends
     _backends: Dict[tuple, Type[Union[SFTTrainerBase, RLTrainerBase]]] = {}
+    _embedding_backends: Dict[tuple, Type] = {}
+
+    @classmethod
+    def register_embedding_backend(
+        cls, modality: str, backend: str, task: str, trainer_class: Type
+    ) -> None:
+        """Register an embedding trainer without changing SFT/RL routing."""
+        from .embedding.trainer_base import EmbeddingTrainerBase
+
+        if not issubclass(trainer_class, EmbeddingTrainerBase):
+            raise TypeError("Embedding backends must implement EmbeddingTrainerBase")
+        key = (TrainingType.EMBEDDING, modality, backend, task)
+        cls._embedding_backends[key] = trainer_class
+
+    @classmethod
+    def create_embedding_backend(cls, config):
+        """Resolve an embedding trainer by training type, modality, backend and task."""
+        key = (TrainingType.EMBEDDING, config.modality, config.backend, config.task)
+        try:
+            trainer_class = cls._embedding_backends[key]
+        except KeyError as exc:
+            raise ValueError(f"No embedding backend registered for {key}") from exc
+        return trainer_class(config)
 
     @classmethod
     def register_backend(
@@ -874,6 +899,80 @@ def _config_fills_named_params(training_type: str):
 
 
 # Convenience functions for easy backend selection
+def create_embedding_trainer(
+    *,
+    modality: str = "text",
+    backend: Optional[str] = None,
+    task: Optional[str] = None,
+    model_id: Optional[str] = None,
+    config=None,
+    **kwargs,
+):
+    """Create a trainer through the modality-aware embedding registry.
+
+    ``backend``, ``task`` and ``model_id`` default per modality: ``"unsloth"``,
+    ``"retrieval"`` and ``google/embeddinggemma-300m`` for text (``backend="st"``
+    trains the same way on a plain Sentence Transformers model, never Unsloth); ``"st"``,
+    ``"retrieval"`` and ``distilbert/distilbert-base-uncased`` for sparse; ``"st"``,
+    ``"rerank"`` and ``cross-encoder/ms-marco-MiniLM-L6-v2`` for reranker.
+    """
+    from .embedding.config import RERANKER_MODALITY, SPARSE_MODALITY, EmbeddingConfig
+
+    if config is None:
+        # Sparse and reranker configs carry their own defaults (SparseEmbeddingConfig,
+        # RerankerConfig), so only explicitly chosen values are passed for them.
+        defaults = (
+            {} if modality in (SPARSE_MODALITY, RERANKER_MODALITY)
+            else {"backend": "unsloth", "task": "retrieval", "model_id": "google/embeddinggemma-300m"}
+        )
+        chosen = {"backend": backend, "task": task, "model_id": model_id}
+        options = {**defaults, **{k: v for k, v in chosen.items() if v is not None}}
+        config = EmbeddingConfig(modality=modality, **options, **kwargs)
+    elif isinstance(config, dict):
+        if kwargs:
+            raise ValueError("Pass embedding settings in config or keyword arguments, not both")
+        config = EmbeddingConfig(**config)
+    elif kwargs:
+        raise ValueError("Pass embedding settings in config or keyword arguments, not both")
+    if not isinstance(config, EmbeddingConfig):
+        raise TypeError("config must be an EmbeddingConfig or dictionary")
+
+    key = (TrainingType.EMBEDDING, config.modality, config.backend, config.task)
+    if key not in BackendFactory._embedding_backends and (
+        config.modality, config.backend
+    ) == ("text", "unsloth"):
+        from ..backends.unsloth.embedding.embedding import UnslothEmbeddingTrainer
+
+        BackendFactory.register_embedding_backend(
+            config.modality, config.backend, config.task, UnslothEmbeddingTrainer
+        )
+    elif key not in BackendFactory._embedding_backends and (
+        config.modality, config.backend
+    ) == ("text", "st"):
+        from ..backends.st.embedding.dense import SentenceTransformerEmbeddingTrainer
+
+        BackendFactory.register_embedding_backend(
+            config.modality, config.backend, config.task, SentenceTransformerEmbeddingTrainer
+        )
+    elif key not in BackendFactory._embedding_backends and (
+        config.modality, config.backend, config.task
+    ) == (RERANKER_MODALITY, "st", "rerank"):
+        from ..backends.st.embedding.reranker import RerankerTrainer
+
+        BackendFactory.register_embedding_backend(
+            config.modality, config.backend, config.task, RerankerTrainer
+        )
+    elif key not in BackendFactory._embedding_backends and (
+        config.modality, config.backend
+    ) == (SPARSE_MODALITY, "st"):
+        from ..backends.st.embedding.sparse import SparseEmbeddingTrainer
+
+        BackendFactory.register_embedding_backend(
+            config.modality, config.backend, config.task, SparseEmbeddingTrainer
+        )
+    return BackendFactory.create_embedding_backend(config)
+
+
 @_config_fills_named_params("sft")
 def create_sft_trainer(
     model_name: Optional[str] = None,
@@ -1021,6 +1120,8 @@ def create_sft_trainer(
         "use_gradient_checkpointing": kwargs.get('use_gradient_checkpointing', True),
         "num_labels": kwargs.get('num_labels'),  # For classification tasks
         "model_init_kwargs": kwargs.get('model_init_kwargs', {}),
+        # Looped models (Inkling, Dory): the Python kwarg, like the YAML key model.loop
+        "loop": kwargs.get('loop') or {},
         "device_map":  kwargs.get('device_map', 'auto'),
         "trust_remote_code": kwargs.get('trust_remote_code', False),
         "embedding_init_method": kwargs.get('embedding_init_method'),
@@ -1468,6 +1569,8 @@ def create_rl_trainer(
             pissa_init=kwargs.get('pissa_init', False),
             model_init_kwargs=kwargs.get('model_init_kwargs', {}),
             ref_model_init_kwargs=kwargs.get('ref_model_init_kwargs', {}),
+            # Looped models (Inkling, Dory): the Python kwarg, like the YAML key model.loop
+            loop=kwargs.get('loop') or {},
             model_adapter_name=kwargs.get('model_adapter_name'),
             ref_adapter_name=kwargs.get('ref_adapter_name'),
             force_use_ref_model=kwargs.get('force_use_ref_model', False),
@@ -2108,7 +2211,7 @@ def create_raft_trainer(
     if backend_type == BackendType.UNSLOTH:
         if not _check_unsloth_available():
             raise ImportError(
-                "Unsloth not available. Install with: pip install unsloth\n"
+                "Unsloth not available. Install with: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13\n"
                 "Alternatively, use backend='trl' instead."
             )
         import unsloth  # noqa: F401  (must import before transformers/trl)
@@ -2154,7 +2257,7 @@ def create_raft_trainer(
             model = _attach_unsloth_lora(model, r=lora_r, lora_alpha=lora_alpha)
     else:
         tokenizer = AutoTokenizer.from_pretrained(model_name)
-        model = AutoModelForCausalLM.from_pretrained(model_name)
+        model = load_causal_lm(model_name)
 
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token

@@ -5,6 +5,7 @@ This module provides a TRL backend for Counterfactual Group Relative Policy Opti
 integrating the custom CounterfactualGRPOTrainer with the same reward structure
 as the standard GRPO implementation.
 """
+from aligntune.core.model_classes import load_causal_lm
 import logging
 import time
 import yaml
@@ -297,7 +298,7 @@ class TRLCounterFactGRPOTrainer(TrainerBase):
             logger.info("Loading model with 8-bit quantization...")
             model_kwargs["load_in_8bit"] = True
         
-        self.model = AutoModelForCausalLM.from_pretrained(
+        self.model = load_causal_lm(
             model_name,
             **model_kwargs
         )
@@ -1252,7 +1253,11 @@ class TRLCounterFactGRPOTrainer(TrainerBase):
         #     report_to=self.config.logging.loggers if self.config.logging.loggers else [],
         # )
 
+        from aligntune.backends.trl.trl_compat import legacy_defaults, moe_aux_loss_default
+
         grpo_config = GRPOConfig(
+            **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
+            **moe_aux_loss_default(getattr(self, "model", None)),
             output_dir=self._get_config_value(self.config.logging, 'output_dir', default='./output'),
             run_name=self._get_config_value(self.config.logging, 'run_name', default='counterfact_grpo'),
             per_device_train_batch_size=per_device_batch_size,
@@ -1629,6 +1634,8 @@ class TRLCounterFactGRPOTrainer(TrainerBase):
                     self.config.model, 'max_seq_length', 2048)
 
             # Load model and tokenizer
+            from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+            refuse_dory_on_unsloth(path)
             self.model, self.tokenizer = FastLanguageModel.from_pretrained(
                 model_name=path,
                 max_seq_length=max_seq_length,

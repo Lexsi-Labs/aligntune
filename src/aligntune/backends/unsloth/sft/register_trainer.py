@@ -348,6 +348,9 @@ class UnslothRegisterTrainer:
 
     def load_model_and_tokenizer(self):
         """Load pretrained model and tokenizer via Unsloth's FastLanguageModel."""
+        from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+        refuse_dory_on_unsloth(self.config.model_name)
+
         import unsloth  # noqa: F401 - ensures Unsloth's patches are applied before model load
         from unsloth import FastLanguageModel
 

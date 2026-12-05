@@ -1,4 +1,6 @@
+import functools
 import logging
+import os
 import time
 import torch
 import json
@@ -11,6 +13,69 @@ from .callbacks import CallbackHandler, TrainerControl, TrainerCallback
 
 logger = logging.getLogger(__name__)
 
+# Trainers keep the model they train under different names.
+_MODEL_ATTRS = ("model", "policy_model", "student_model", "unsloth_model", "base_model")
+
+
+def _checked_train(train):
+    """Refuse reentrant gradient checkpointing under DDP for looped models before ``train`` runs."""
+
+    @functools.wraps(train)
+    def checked(self, *args: Any, **kwargs: Any):
+        from aligntune.core.peft.loop_targets import check_model_checkpointing
+
+        # The training config carries gradient_checkpointing_kwargs (config.train
+        # for the unified configs; a TRL config passes itself, which has the
+        # attribute directly).
+        check_model_checkpointing(
+            getattr(self, "model", None),
+            getattr(getattr(self, "config", None), "train", None) or getattr(self, "config", None),
+        )
+        return train(self, *args, **kwargs)
+
+    return checked
+
+
+def _zero3_enabled(config: Any) -> bool:
+    """DeepSpeed ZeRO-3, from the accelerate launcher, transformers or the config."""
+    if os.environ.get("ACCELERATE_DEEPSPEED_ZERO_STAGE") == "3":
+        return True
+    try:
+        from transformers.integrations import is_deepspeed_zero3_enabled
+        if is_deepspeed_zero3_enabled():
+            return True
+    except Exception:
+        pass
+    ds = getattr(getattr(config, "distributed", None), "deepspeed_config", None) or {}
+    return isinstance(ds, dict) and (ds.get("zero_optimization") or {}).get("stage") == 3
+
+
+def _checked_after_load(setup):
+    """Run the loop checkpointing refusal once ``setup`` has built the model (and, for
+    ``setup_trainer``, the HF trainer whose args are the ones training will use)."""
+
+    @functools.wraps(setup)
+    def checked(self, *args: Any, **kwargs: Any):
+        result = setup(self, *args, **kwargs)
+        from aligntune.core.peft.loop_targets import check_model_checkpointing, is_looped_config
+
+        model = next((m for m in (getattr(self, n, None) for n in _MODEL_ATTRS) if m is not None), None)
+        if model is None:
+            return result
+        config = getattr(self, "config", None)
+        hf_args = getattr(getattr(self, "trainer", None), "args", None)
+        check_model_checkpointing(model, hf_args or getattr(config, "train", None) or config)
+        base = model.get_base_model() if hasattr(model, "get_base_model") else model
+        peft = hasattr(model, "peft_config") or getattr(getattr(getattr(config, "model", None), "peft", None), "enabled", False)
+        if peft and is_looped_config(getattr(base, "config", None)) and _zero3_enabled(config):
+            # trl forces use_reentrant=True for PEFT under ZeRO-3, which crashes looped models.
+            raise ValueError(
+                "Looped models with PEFT under DeepSpeed ZeRO-3 are not supported yet: trl forces "
+                "use_reentrant=True gradient checkpointing there. Use ZeRO-2 or DDP."
+            )
+        return result
+
+    return checked
 @dataclass
 class TrainingState:
     """Training state tracking."""
@@ -44,6 +109,16 @@ class UnifiedTrainerBase(ABC):
     """
     
     def __init__(self, config: Any, callbacks: Optional[List[TrainerCallback]] = None):
+        # TRL/Unsloth trainers build a trl trainer, whose __init__ calls trl 1.15's
+        # add_fused_lm_head; the wrapper must be in place first (Dory 1.0's custom
+        # lm_head.forward, and no Triton/CUDA on macOS or CPU).
+        if ".backends.trl." in type(self).__module__ or ".backends.unsloth." in type(self).__module__:
+            try:
+                from aligntune.backends.trl.fused_head import install
+
+                install()
+            except Exception:
+                logger.warning("fused-head fallback not installed", exc_info=True)
         self.config = config
         self.state = TrainingState()
         self.control = TrainerControl()
@@ -221,6 +296,15 @@ class UnifiedTrainerBase(ABC):
             params={"trainer": type(self).__name__},
         )
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        """Run the looped-model checks around every subclass's ``setup_model``,
+        ``setup_trainer`` and ``train``, so each backend gets them without its own call."""
+        super().__init_subclass__(**kwargs)
+        for name, wrap in (("train", _checked_train), ("setup_model", _checked_after_load),
+                           ("setup_trainer", _checked_after_load)):
+            method = cls.__dict__.get(name)
+            if method is not None and not getattr(method, "__isabstractmethod__", False):
+                setattr(cls, name, wrap(method))
     def write_provenance(self, output_dir: Union[str, Path], **kwargs: Any) -> Optional[Path]:
         """Write ``lexsi_provenance.json`` into ``output_dir`` (rank 0 only)."""
         if self.backend and not self.backend.is_rank_0():
@@ -229,6 +313,17 @@ class UnifiedTrainerBase(ABC):
 
         return write_provenance(output_dir, self.provenance(**kwargs))
 
+    def save_loop_card(self, output_dir: Union[str, Path]) -> None:
+        """Persist the loop settings card, when the model is a looped architecture."""
+        from .peft.loop_settings import loop_card_config, write_loop_card
+
+        # trainers keep the model they save under different names
+        model = next((m for m in (getattr(self, n, None) for n in _MODEL_ATTRS) if m is not None), None)
+        if model is None:
+            return
+        card = loop_card_config(model)
+        if card is not None:
+            write_loop_card(output_dir, card)
     def save_checkpoint(self) -> None:
         """Standard HF checkpoint saving."""
         if self.backend and not self.backend.is_rank_0():
@@ -245,6 +340,7 @@ class UnifiedTrainerBase(ABC):
         if self.tokenizer is not None:
             self.tokenizer.save_pretrained(checkpoint_dir)
         self.write_provenance(checkpoint_dir)
+        self.save_loop_card(checkpoint_dir)
             
         state_path = checkpoint_dir / "training_state.json"
         with open(state_path, 'w') as f:
@@ -410,10 +506,9 @@ class UnifiedTrainerBase(ABC):
         if self.backend and not self.backend.is_rank_0():
             return ""
 
-        from transformers import AutoModelForCausalLM
-
+        from aligntune.core.model_classes import load_causal_lm
         merged_path = self._merged_checkpoint()
-        model = AutoModelForCausalLM.from_pretrained(merged_path, torch_dtype="auto")
+        model = load_causal_lm(merged_path, torch_dtype="auto")
         try:
             model.push_to_hub(repo_id, private=private, max_shard_size=max_shard_size)
             self.tokenizer.push_to_hub(repo_id, private=private)
@@ -439,7 +534,9 @@ class UnifiedTrainerBase(ABC):
         if self.backend and not self.backend.is_rank_0():
             return ""
 
-        from transformers import AutoModelForCausalLM, BitsAndBytesConfig
+        from transformers import BitsAndBytesConfig
+
+        from aligntune.core.model_classes import load_causal_lm
 
         presets = {
             'nf4': dict(load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_compute_dtype=torch.bfloat16),
@@ -452,9 +549,16 @@ class UnifiedTrainerBase(ABC):
             raise ValueError(f"quantization must be one of {sorted(presets)}, got {quantization!r}")
 
         merged_path = self._merged_checkpoint()
-        model = AutoModelForCausalLM.from_pretrained(
+        from aligntune.core.peft.loop_targets import apply_loop_skip_modules
+        quantization_config = BitsAndBytesConfig(**presets[key])
+        _cfg = getattr(self.model, "config", None)
+        if _cfg is not None and not hasattr(_cfg, "model_type"):
+            _cfg = getattr(getattr(self.model, "base_model", None), "model", None)
+            _cfg = getattr(_cfg, "config", None) if _cfg is not None else None
+        apply_loop_skip_modules(quantization_config, getattr(_cfg, "model_type", None))
+        model = load_causal_lm(
             merged_path,
-            quantization_config=BitsAndBytesConfig(**presets[key]),
+            quantization_config=quantization_config,
             device_map="auto",
         )
         try:

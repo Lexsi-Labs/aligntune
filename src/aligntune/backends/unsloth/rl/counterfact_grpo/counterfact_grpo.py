@@ -164,6 +164,8 @@ class UnslothCounterFactGRPOTrainer(TrainerBase):
             logger.info(f"Loading model with kwargs: {model_kwargs}")
 
             # Load model with Unsloth optimizations
+            from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+            refuse_dory_on_unsloth(model_name)
             self.unsloth_model, self.tokenizer = FastLanguageModel.from_pretrained(
                 model_name=model_name, **model_kwargs)
 
@@ -725,7 +727,11 @@ class UnslothCounterFactGRPOTrainer(TrainerBase):
                 eval_strategy = 'no'
                 eval_steps = None 
             # Create GRPO configuration
+            from aligntune.backends.trl.trl_compat import legacy_defaults, moe_aux_loss_default
+
             grpo_config = GRPOConfig(
+                **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
+                **moe_aux_loss_default(getattr(self, "model", None)),
                 output_dir=output_dir,
                 run_name=run_name,
                 num_train_epochs=num_epochs,
@@ -1018,6 +1024,8 @@ class UnslothCounterFactGRPOTrainer(TrainerBase):
                 "load_in_4bit", True) if isinstance(
                 quantization, dict) else True
 
+            from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+            refuse_dory_on_unsloth(path)
             self.unsloth_model, self.tokenizer = FastLanguageModel.from_pretrained(
                 model_name=path,
                 max_seq_length=max_seq_length,

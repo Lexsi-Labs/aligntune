@@ -103,7 +103,9 @@ class UnslothSFTTrainer(SFTTrainerBase):
     def setup_model(self) -> None:
         """Setup Unsloth-optimized model with task-aware configuration."""
         from ....core.model_loader import build_model
-        
+        from ....core.peft.loop_settings import require_no_sampling
+
+        require_no_sampling(self.config.model, "Unsloth SFT")
         apply_peft = False
         if hasattr(self.config.model, 'peft'):
             apply_peft = getattr(self.config.model.peft, 'enabled', False)
@@ -175,6 +177,14 @@ class UnslothSFTTrainer(SFTTrainerBase):
                 output_dir=getattr(self.config.logging, 'output_dir', './output') if hasattr(self.config, 'logging') else './output',
                 **extra_kwargs  # Pass all normalized optimizer/scheduler args
             )
+
+            # Response-only loss (Inkling) is applied below with unsloth_zoo's
+            # train_on_responses_only; TRL's own assistant_only_loss mechanism
+            # would demand {% generation %} markers Inkling's template lacks.
+            if getattr(getattr(self.config, 'train', None), 'assistant_only_loss', False):
+                from ....core.model_loader import response_only_parts
+                if response_only_parts(self.unsloth_model) is not None:
+                    self.training_config.assistant_only_loss = False
 
             # Get max_seq_length
             max_seq_len = getattr(self.config.model, 'max_seq_length', 2048) if hasattr(self.config.model, 'max_seq_length') else 2048
@@ -269,6 +279,24 @@ class UnslothSFTTrainer(SFTTrainerBase):
                 callbacks=self.get_hf_callbacks()
             )
             
+            # Response-only loss (Inkling): mask everything before the model's
+            # response marker with unsloth_zoo's train_on_responses_only, the
+            # Unsloth counterpart of TRL's assistant_only_loss.
+            train_cfg = getattr(self.config, 'train', None)
+            if getattr(train_cfg, 'assistant_only_loss', False):
+                from ....core.model_loader import response_only_parts
+                parts = response_only_parts(self.unsloth_model)
+                if parts is not None:
+                    from unsloth_zoo.dataset_utils import train_on_responses_only
+                    self.trainer = train_on_responses_only(
+                        self.trainer,
+                        instruction_part=parts[0],
+                        response_part=parts[1],
+                    )
+                    logger.info(
+                        f"Response-only loss on: masking everything before {parts[1]}"
+                    )
+
             logger.info(f"TRL SFTTrainer setup completed for {self.task_type.value}")
             
         except Exception as e:
@@ -297,6 +325,8 @@ class UnslothSFTTrainer(SFTTrainerBase):
             # Save model
             output_dir = self.config.logging.output_dir if hasattr(self.config, 'logging') else './output'
             self.trainer.save_model(output_dir)
+            # HF's save_model() knows nothing of loop cards; only checkpoint-N/ had one
+            self.write_loop_card(Path(output_dir))
             self.write_provenance(output_dir)
             self.tokenizer.save_pretrained(output_dir)
             

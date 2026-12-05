@@ -80,6 +80,9 @@ class ModelConfig:
 
     # New parameters from model initialization
     model_init_kwargs: Dict[str, Any] = field(default_factory=dict)
+    # Looped models (Inkling, Dory): {"num_passes", "kv_cache_mode", ...};
+    # see core/peft/loop_settings.py.
+    loop: Dict[str, Any] = field(default_factory=dict)
     ref_model_init_kwargs: Dict[str, Any] = field(default_factory=dict)
     model_adapter_name: Optional[str] = None
     ref_adapter_name: Optional[str] = None

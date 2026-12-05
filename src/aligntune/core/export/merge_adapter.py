@@ -7,11 +7,12 @@ Merges LoRA adapters with base model weights before export.
 import logging
 from pathlib import Path
 from typing import Optional, Union
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
 from peft import PeftModel
 from .base import BaseExporter
 from aligntune.utils.config_compat import add_legacy_config_fields, add_legacy_tokenizer_fields
 from aligntune.utils.provenance import build_provenance, provenance_input, write_provenance
+from aligntune.core.model_classes import load_causal_lm
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +58,7 @@ class MergeAdapterExporter(BaseExporter):
                         "pass base_model=... to merge this adapter."
                     )
                 logger.info(f"Loading base model {base_name} for adapter {model_dir}")
-                base_model = AutoModelForCausalLM.from_pretrained(
+                base_model = load_causal_lm(
                     base_name,
                     trust_remote_code=True,
                     torch_dtype="auto",
@@ -68,16 +69,30 @@ class MergeAdapterExporter(BaseExporter):
                     else base_name
                 )
                 tokenizer = AutoTokenizer.from_pretrained(tokenizer_source, trust_remote_code=True)
+                # The base is built at its own default loop count, not at the
+                # count the adapter was trained with; the card in the adapter
+                # folder names that count, so apply it before the adapter is
+                # attached and the merged model is saved.
+                from aligntune.core.peft.loop_settings import apply_loop_card, loop_state
+
+                if apply_loop_card(str(model_dir), base_model.config):
+                    applied = loop_state(base_model.config)
+                    logger.info(
+                        "Applied the adapter's loop card to the base: num_passes=%s, "
+                        "kv_cache_mode=%s (base config had a different depth)",
+                        applied["num_passes"],
+                        applied["kv_cache_mode"],
+                    )
                 # Adapters trained after a vocabulary extension need the base
                 # embeddings resized before their weights can be loaded.
                 from aligntune.core.merge.peft_merger import _grow_embeddings_for_adapter
 
                 _grow_embeddings_for_adapter(base_model, str(model_dir), tokenizer)
-                model = PeftModel.from_pretrained(base_model, str(model_dir))
+                model = PeftModel.from_pretrained(base_model, str(model_dir), strict_adapter_check="error")
                 logger.info("Model has PEFT adapters, will merge them")
                 return model, tokenizer
 
-            model = AutoModelForCausalLM.from_pretrained(
+            model = load_causal_lm(
                 model_dir,
                 trust_remote_code=True,
                 torch_dtype="auto",
@@ -168,6 +183,14 @@ class MergeAdapterExporter(BaseExporter):
 
         # Export (merge and save)
         merged_path = self.export_model((model, tokenizer), output_path, **kwargs)
+        # The merged model was saved at the depth the adapter was trained with;
+        # carry the card that names it so loaders can check the config against it.
+        from aligntune.core.peft.loop_settings import copy_loop_card
+
+        model_dir = checkpoint_path / "model"
+        if not model_dir.exists():
+            model_dir = checkpoint_path
+        copy_loop_card(str(model_dir), str(merged_path))
         write_provenance(
             merged_path,
             build_provenance("merge_lora", inputs=[provenance_input(str(checkpoint_path), "adapter")]),

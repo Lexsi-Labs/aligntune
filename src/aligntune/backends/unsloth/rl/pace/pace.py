@@ -200,6 +200,8 @@ class UnslothPaceTrainer(UnslothGRPOTrainer):
             logger.info(f"Loading model with kwargs: {model_kwargs}")
 
             # Load model with Unsloth optimizations
+            from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+            refuse_dory_on_unsloth(model_name)
             self.model, self.tokenizer = FastLanguageModel.from_pretrained(
                 model_name=model_name,
                 **model_kwargs

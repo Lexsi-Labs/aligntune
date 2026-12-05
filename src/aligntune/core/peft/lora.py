@@ -4,6 +4,7 @@ LoRA adapter implementation.
 import logging
 from typing import Any, List
 
+from .loop_targets import with_loop_targets
 from .embedding_utils import resolve_embedding_module_names
 
 logger = logging.getLogger(__name__)
@@ -49,6 +50,8 @@ class LoraAdapter:
                 return self.config.model.peft.target_modules
 
         target_modules = getattr(self.config.model, 'target_modules', getattr(self.config.model, 'lora_target_modules', None))
+        # Looped models resolve default targets to their own linears (loop_targets.with_loop_targets).
+        self._default_targets = target_modules is None
         if target_modules is None:
             # Fallback will happen dynamically based on the model if needed
             return ["q_proj", "k_proj", "v_proj", "o_proj"]
@@ -166,6 +169,130 @@ class LoraAdapter:
                 logger.warning("PEFT LoftQConfig not available. Ignoring loftq_init.")
         return None
 
+    def apply_to_sentence_transformer(self, model: Any, fast_sentence_transformer: Any = None) -> Any:
+        """Apply the shared LoRA settings to a sentence encoder.
+
+        Sentence Transformers wraps the underlying HF model in its first
+        module. Unsloth's FastSentenceTransformer patches that wrapper, so
+        the language-model-specific ``apply_to_unsloth`` path is unsuitable.
+        Without ``fast_sentence_transformer`` (no Unsloth: mps/cpu) the same
+        settings go to PEFT through ``SentenceTransformer.add_adapter``.
+        """
+        encoder = model[0].auto_model
+        available = {name.rsplit(".", 1)[-1] for name, _ in encoder.named_modules()}
+        configured = getattr(self.config.model, "lora_target_modules", None)
+        if configured == "all-linear":
+            targets = self._resolve_all_linear_target_modules(encoder)
+        elif configured is not None:
+            targets = list(configured)
+            missing = [name for name in targets if name not in available]
+            if missing:
+                raise ValueError(f"LoRA target modules absent from encoder: {missing}")
+        else:
+            targets = [
+                name for name in ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
+                if name in available
+            ]
+            if not targets:
+                targets = [name for name in ("query", "key", "value", "dense") if name in available]
+            if not targets:
+                # DistilBERT names its attention projections q_lin/k_lin/v_lin.
+                targets = [name for name in ("q_lin", "k_lin", "v_lin") if name in available]
+        if not targets:
+            raise ValueError(
+                "Could not identify LoRA target modules in the sentence encoder "
+                f"({type(encoder).__name__}); set lora_target_modules to its layer names"
+            )
+
+        settings = dict(
+            r=get_peft_value(self.config, "lora_r", "lora_rank", "rank", default=16),
+            lora_alpha=get_peft_value(self.config, "lora_alpha", "alpha", default=32),
+            lora_dropout=get_peft_value(self.config, "lora_dropout", "dropout", default=0.0),
+            target_modules=targets,
+            use_rslora=get_peft_value(self.config, "use_rslora", "rslora_enabled", "rslora", default=False),
+            task_type="FEATURE_EXTRACTION",
+        )
+        if fast_sentence_transformer is None:
+            from peft import LoraConfig
+
+            model.add_adapter(LoraConfig(**settings))
+            return model
+        return fast_sentence_transformer.get_peft_model(
+            model,
+            **settings,
+            use_gradient_checkpointing=getattr(self.config.model, "gradient_checkpointing", False),
+            random_state=getattr(self.config.model, "seed", 42),
+        )
+    
+    def apply_to_cross_encoder(self, model: Any) -> Any:
+        """Apply LoRA to a Sentence Transformers ``CrossEncoder`` as ``SEQ_CLS``.
+
+        ``task_type="SEQ_CLS"`` makes PEFT keep the score head (``classifier``
+        or ``score``) fully trainable and save it with the adapter
+        (``modules_to_save``). ``CrossEncoder.add_adapter`` does neither on
+        sentence-transformers 5.x, so the HF model is wrapped directly. By
+        default the adapter targets the encoder's attention and feed-forward
+        projections, never the head. A head that PEFT does not keep trainable
+        is refused, since the adapter would then train without it.
+        """
+        from peft import LoraConfig, get_peft_model
+
+        module = model[0]
+        attr = next(
+            (name for name in ("model", "auto_model") if name in getattr(module, "_modules", {})),
+            None,
+        )
+        if attr is None:
+            raise ValueError("Could not find the transformer inside the cross-encoder")
+        encoder = getattr(module, attr)
+        head = {"classifier", "score"}
+        names = [name for name, _ in encoder.named_modules() if name]
+        configured = getattr(self.config.model, "lora_target_modules", None)
+        if configured == "all-linear":
+            targets = self._resolve_all_linear_target_modules(encoder)
+        elif configured is not None:
+            targets = [configured] if isinstance(configured, str) else list(configured)
+            available = {name.rsplit(".", 1)[-1] for name in names}
+            missing = [name for name in targets if name not in available]
+            if missing:
+                raise ValueError(f"LoRA target modules absent from the cross-encoder: {missing}")
+        else:
+            body = [name for name in names if name.split(".", 1)[0] not in head]
+            for group in (
+                ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"),
+                ("query", "key", "value", "dense"),
+                ("q_lin", "k_lin", "v_lin", "out_lin", "lin1", "lin2"),
+            ):
+                targets = [name for name in body if name.rsplit(".", 1)[-1] in group]
+                if targets:
+                    break
+        if not targets:
+            raise ValueError(
+                "Could not identify LoRA target modules in the cross-encoder "
+                f"({type(encoder).__name__}); set lora_target_modules to its layer names"
+            )
+        settings = LoraConfig(
+            r=get_peft_value(self.config, "lora_r", "lora_rank", "rank", default=16),
+            lora_alpha=get_peft_value(self.config, "lora_alpha", "alpha", default=32),
+            lora_dropout=get_peft_value(self.config, "lora_dropout", "dropout", default=0.0),
+            target_modules=targets,
+            use_rslora=get_peft_value(self.config, "use_rslora", "rslora_enabled", "rslora", default=False),
+            task_type="SEQ_CLS",
+        )
+        wrapped = get_peft_model(encoder, settings)
+        trainable_head = [
+            name for name, parameter in wrapped.named_parameters()
+            if parameter.requires_grad and any(f".{part}." in f".{name}" for part in head)
+            and "lora_" not in name
+        ]
+        if not trainable_head:
+            raise ValueError(
+                "LoRA is refused for this cross-encoder: PEFT did not keep its score head "
+                "(classifier/score) trainable, so it would be neither trained nor saved"
+            )
+        setattr(module, attr, wrapped)
+        return model
+
     def apply_to_transformers(self, model: Any, task_type: str = "CAUSAL_LM") -> Any:
         try:
             from peft import LoraConfig, get_peft_model
@@ -201,7 +328,7 @@ class LoraAdapter:
         valid_modules = [m for m in target_modules if any(m in name for name in available_modules)]
         if not valid_modules:
             valid_modules = self._auto_detect_target_modules(available_modules, model_type)
-
+        valid_modules = with_loop_targets(valid_modules, available_modules, model_type, getattr(self, '_default_targets', False), model)
         if not valid_modules:
             logger.warning(
                 f"Target modules {self.target_modules} not found. "
@@ -262,6 +389,7 @@ class LoraAdapter:
                 f"Target modules {target_modules} not found in the base model (type: {model_type}). "
                 f"Available modules include: {available_modules[:10]}... "
             )
+        valid_modules = with_loop_targets(valid_modules, available_modules, model_type, getattr(self, '_default_targets', False), model)
 
         logger.info(f"Using target modules for {model_type}: {valid_modules}")
 

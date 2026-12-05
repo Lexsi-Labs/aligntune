@@ -83,5 +83,37 @@ class HuggingFaceCallbackAdapter(TrainerCallback):
         **kwargs
     ):
         """Intercept checkpoint saves."""
+        _write_checkpoint_loop_card(args, state, kwargs.get("model"))
         if hasattr(self.callback_handler, "on_save"):
             self.callback_handler.on_save(self.aligntune_config, None, None)
+
+
+def _write_checkpoint_loop_card(args: TrainingArguments, state: TrainerState, model: Any) -> None:
+    """Write the loop settings card into the checkpoint-N folder the Trainer just saved."""
+    from pathlib import Path
+
+    from ..peft.loop_settings import loop_card_config, write_loop_card
+
+    checkpoint = Path(args.output_dir) / f"checkpoint-{state.global_step}"
+    if model is None or not checkpoint.is_dir():
+        return
+    card = loop_card_config(model)
+    if card is not None:
+        write_loop_card(checkpoint, card)
+
+
+class LoopCardCallback(TrainerCallback):
+    """Writes ``aligntune_loop.json`` into every checkpoint-N, for trainers without the adapter above."""
+
+    def on_save(self, args: TrainingArguments, state: TrainerState, control: TrainerControl, **kwargs):
+        _write_checkpoint_loop_card(args, state, kwargs.get("model"))
+
+
+def attach_loop_card_callback(trainer: Any) -> None:
+    """Add ``LoopCardCallback`` to ``trainer.trainer`` unless a callback there already writes the card."""
+    hf_trainer = getattr(trainer, "trainer", None)
+    if not hasattr(hf_trainer, "add_callback"):
+        return
+    existing = getattr(getattr(hf_trainer, "callback_handler", None), "callbacks", [])
+    if not any(isinstance(callback, (LoopCardCallback, HuggingFaceCallbackAdapter)) for callback in existing):
+        hf_trainer.add_callback(LoopCardCallback())

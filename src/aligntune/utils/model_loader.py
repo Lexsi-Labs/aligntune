@@ -2,6 +2,7 @@
 Enhanced model loading utilities with support for local weights and various formats.
 """
 
+from aligntune.core.model_classes import load_causal_lm
 import os
 import json
 import logging
@@ -316,18 +317,20 @@ class ModelLoader:
                 bnb_4bit_quant_type="nf4",
                 bnb_4bit_use_double_quant=True,
             )
+            from aligntune.core.peft.loop_targets import apply_loop_skip_modules
+            apply_loop_skip_modules(quantization_config, getattr(config, "model_type", None))
             model_kwargs['quantization_config'] = quantization_config
         elif load_in_4bit:
             logger.warning("4-bit quantization requested but BitsAndBytesConfig not available")
         
         # Load model
-        model = AutoModelForCausalLM.from_pretrained(
+        model = load_causal_lm(
             model_path,
             **model_kwargs
         )
         
         # Resize token embeddings if needed
-        if tokenizer.pad_token_id >= model.config.vocab_size:
+        if tokenizer.pad_token_id >= model.config.get_text_config().vocab_size:
             model.resize_token_embeddings(len(tokenizer))
         
         return model, tokenizer
