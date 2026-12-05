@@ -5,7 +5,7 @@ This guide will help you install AlignTune and set up your environment.
 ## Requirements
 
 - Python 3.11 or higher
-- PyTorch 2.0 or higher
+- PyTorch 2.11 to 2.13 (`torch>=2.11,<2.14`; installed with AlignTune)
 - Git (required, `pip install aligntune` resolves direct `git+https` dependencies such as `tokenizer-extension`, so `git` must be installed and on your `PATH`)
 - Optional: dataset curation via CuratorKIT — `pip install "aligntune[curation]"` (CuratorKIT is under the Lexsi Labs Source Available License, noncommercial)
 - CUDA-capable GPU (recommended for training, optional for inference)
@@ -39,11 +39,12 @@ models. Heavier or platform-specific packages are extras you add when you need t
 
 | Extra | Adds | Use it for |
 |---|---|---|
-| `aligntune[vllm]` | `trl[vllm]` | vLLM generation (Linux with CUDA; it pins its own torch) |
+| `aligntune[vllm]` | `vllm` | vLLM generation (Linux with CUDA 13; it pins its own torch). See [vLLM](#vllm) below |
+| `aligntune[trl]` | `trl` | The TRL backend (already in the base install; the extra keeps the name stable) |
 | `aligntune[eval]` | `lm-eval` | LM-eval benchmark tasks |
 | `aligntune[wandb]` | `wandb` | Weights & Biases logging |
 | `aligntune[tokenizer]` | `PyICU` | Unicode script checks when extending SentencePiece tokenizers (needs the system ICU headers) |
-| `aligntune[unsloth]` | `xformers`, `diffusers` | Optional extras for the Unsloth backend on Linux/Windows x86_64 |
+| `aligntune[unsloth]` | `xformers`, `diffusers` | The Unsloth backend's optional packages (Linux/Windows x86_64); Unsloth itself is a second step, see [Unsloth](#unsloth) |
 | `aligntune[all]` | all of the above | The previous full install |
 
 Combine them with a comma, for example `pip install "aligntune[eval,wandb]"`. `torch` is capped
@@ -59,10 +60,9 @@ pip install uv
 uv pip install -e .
 ```
 
-CuratorKIT (data curation: schema gating, cleaning, dedup) and `mergekit`
-(model merging, notebooks 35-42) are both already included in `dependencies`
-and install automatically with the single `pip install -e .` /
-`uv pip install -e .` above, no separate step needed.
+`mergekit` (model merging, notebooks 35-42) is included and installs with the
+single `pip install -e .` / `uv pip install -e .` above. CuratorKIT (data
+curation) is the optional `aligntune[curation]` extra.
 
 ### Model Merging (mergekit)
 
@@ -94,6 +94,35 @@ works.
 Unsloth still requires a CUDA-capable GPU at run time; without one AlignTune
 falls back to the TRL backend. See
 [Unsloth Compatibility](../unsloth_compatibility.md).
+
+### vLLM
+
+`aligntune[vllm]` adds vLLM for generation (rollouts and evaluation). It is
+Linux-only, and the vLLM release it installs is a CUDA 13 build that brings
+its own torch:
+
+```bash
+pip install "aligntune[vllm]"
+```
+
+Three things to check on the machine:
+
+- **Driver.** The NVIDIA driver must support CUDA 13 (`nvidia-smi` shows the
+  highest CUDA version the driver supports).
+- **ninja on `PATH`.** vLLM calls `ninja`, which the install puts in the
+  environment's `bin` folder. If you run the environment's `python` without
+  activating the environment, put that folder on `PATH` yourself:
+
+    ```bash
+    export PATH="$(dirname "$(python -c 'import sys; print(sys.executable)')"):$PATH"
+    ```
+
+- **System `nvcc` on CUDA 12.** If the machine's own CUDA toolkit (`nvcc
+  --version`) is 12.x, turn off vLLM's FlashInfer sampler:
+
+    ```bash
+    export VLLM_USE_FLASHINFER_SAMPLER=0
+    ```
 
 ## Verify Installation
 
@@ -135,11 +164,8 @@ aligntune info
 AlignTune works with CUDA-enabled GPUs. Install PyTorch with CUDA support:
 
 ```bash
-# For CUDA 11.8
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-
-# For CUDA 12.1
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+# AlignTune needs torch 2.11 to 2.13; pick the wheel index that matches your driver
+pip install "torch>=2.11,<2.14" torchvision --index-url https://download.pytorch.org/whl/cu128
 ```
 
 ### Verify GPU Access

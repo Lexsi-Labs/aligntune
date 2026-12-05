@@ -31,7 +31,8 @@ file at the repository root.
 **Is AlignTune free to use?**
 AlignTune's own code is released under the MIT License — a permissive,
 OSI-approved license allowing use, modification, and distribution, including
-commercially. Some vendored components under `third_party/` (e.g. unsloth,
-mergekit) carry their own copyleft licenses (AGPL-3.0 / LGPL-3.0) whose terms
-continue to apply to those components; see
+commercially. Vendored components under `third_party/` (e.g. mergekit,
+LGPL-3.0) carry their own licenses, whose terms continue to apply to those
+components. Unsloth is not shipped; if you install it for the `unsloth`
+backend, its own licence terms (largely AGPL-3.0) apply to that copy. See
 [THIRD_PARTY_LICENSES.md](https://github.com/Lexsi-Labs/aligntune/blob/main/THIRD_PARTY_LICENSES.md).

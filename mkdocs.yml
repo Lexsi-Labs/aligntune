@@ -169,6 +169,7 @@ nav:
     - Distillation Examples: examples/distillation.md
     - Advanced Examples: examples/advanced.md
     - Notebooks Overview: notebooks.md
+    - Case Studies: notebooks/case-studies.md
     - Demo Notebooks: notebooks/demo.md
     - Lexsi SDK Notebooks: notebooks/lexsi-sdk.md
     - Standalone Tokenizer: notebooks/tokenizer_embedding_adaptation_experiment.ipynb

@@ -146,7 +146,7 @@ float32. The export is a full model, so `merged` changes nothing, and
   `lora_target_modules` is given; otherwise it raises an error that names
   `lora_target_modules`.
 - Unsloth: refused. `FastSentenceTransformer` only builds dense
-  `SentenceTransformer` models and the vendored copy has no sparse code, so
+  `SentenceTransformer` models and Unsloth has no sparse code, so
   there is no speed-up to use.
 
 ## Results on held-out FiQA (tests 1-5)

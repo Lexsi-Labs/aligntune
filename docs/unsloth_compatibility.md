@@ -108,8 +108,9 @@ aligntune info --verbose
 
 #### Unsloth Not Detected
 
-Unsloth is bundled with AlignTune, so this is almost always a GPU/CUDA problem at
-import time rather than a missing package.
+Unsloth is not shipped with AlignTune: install it as shown in
+[Currently Pinned Versions](#currently-pinned-versions). If it is installed and
+still not detected, it is almost always a GPU/CUDA problem at import time.
 
 ```bash
 # Check that the installed Unsloth imports on this machine

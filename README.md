@@ -31,6 +31,10 @@ The **Backend Factory** routes each training call to whichever backend (TRL, Uns
 
 **Full CLI Surface**: A `typer`-based CLI covering training, recipes, config validation, system diagnostics, cost/VRAM advising, model merging, an interactive training inspector, export/quantization verification, LoRA adapter management, multi-stage compositions, and Indic-language evaluation. See [CLI Reference](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/cli-reference.md).
 
+**Embedding Fine-Tuning**: Train dense embedders, sparse SPLADE-style retrievers and rerankers with `create_embedding_trainer()`, on Sentence Transformers or Unsloth, with checked dataset formats, hard-negative mining, teacher distillation, before/after evaluation, export with provenance, and serving export to vLLM, GGUF and Ollama. See [Embedding Fine-Tuning](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/embedding-finetuning/index.md).
+
+**Looped Models**: Post-train looped transformers (Dory 1.0 4B on TRL, Inkling 2 Mini as 4-bit QLoRA on Unsloth) with the loop depth set or sampled per step through `model.loop`, a loop card saved with every adapter, evaluation at several depths, and refusals for setups that would train silently wrong. See [Looped Models](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/compatibility/looped-models.md).
+
 **Production-Ready**: every algorithm has been run end-to-end on real models and datasets (see [Changelog](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/CHANGELOG.md) for specifics), config values are validated before a run starts, and failures raise specific errors instead of failing silently.
 
 ### 🏛️ The 9 pillars of AlignTune Utility
@@ -63,6 +67,8 @@ For developers and researchers, here is the direct mapping of features to the Al
 | **Verifiable Rewards** | `aligntune.rewards.verifiable` | Math, code-execution, SQL, JSON-schema, and regex reward functions for RLVR. |
 | **Indic Tokenization** | `aligntune.core.tokenization/` | Script-aware BPE vocabulary expansion (continued-BPE, naive extension, pruning). |
 | **Distillation** | `aligntune.core.distill/` | Standard and SDFT (self-distillation) methods. |
+| **Embedding Fine-Tuning** | `aligntune.core.backend_factory.create_embedding_trainer` | Dense, sparse (SPLADE) and reranker training on Sentence Transformers or Unsloth (`aligntune.core.embedding`). |
+| **Looped Models** | `aligntune.core.peft.loop_settings` / `aligntune.eval.loop_depths` | `model.loop` depth and KV-cache settings, loop cards, per-depth evaluation. |
 | **Alignment Auditing** | `aligntune.eval.alignment_auditor` | `AlignmentAuditor` / `AlignmentAuditCallback` for BFSI/Legal/Healthcare probes. |
 | **ES Rollout** | `aligntune.core.rollout/` | `HFRolloutBackend` / `VLLMRolloutBackend`: pluggable generation engines for Evolution Strategies. |
 | **CLI** | `aligntune.cli.unified` | 12 command groups: `train`, `recipes`, `validate`, `diagnose`, `advise`, `merge`, `aligner`, `export`, `verify-export`, `adapters`, `compose`, `indic-eval`. |
@@ -223,6 +229,8 @@ Full breakdown by number range: **[docs/notebooks.md](https://github.com/Lexsi-L
 | `loop_dory_trl.ipynb` | Post-trains the looped transformer Dory 1.0 4B on the TRL backend: SFT with a sampled loop depth, accuracy, speed and memory per depth, loop card reload, and a safety check |
 | `loop_inkling_unsloth.ipynb` | 4-bit QLoRA of the looped mixture-of-experts model Inkling 2 Mini on the Unsloth backend, with per-depth accuracy, speed and memory |
 
+Runtimes and three more studies to come are listed in
+[docs/notebooks/case-studies.md](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/notebooks/case-studies.md).
 Embedding fine-tuning (dense, sparse and reranker models) is described in
 [docs/embedding-finetuning/](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/embedding-finetuning/index.md), and looped models
 (Dory, Inkling) in [docs/compatibility/looped-models.md](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/compatibility/looped-models.md).

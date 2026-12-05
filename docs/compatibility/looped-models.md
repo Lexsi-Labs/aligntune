@@ -20,6 +20,70 @@ Dory is a text model with `model_type` `dory`. Inkling is multimodal with
 has 26.4B total parameters, 3.4B active weights, and 128 experts with 8 per
 token.
 
+## Support at a glance
+
+| | TRL backend | Unsloth backend |
+|---|---|---|
+| Dory 1.0 4B | SFT (fixed or sampled depth, Loop Dropout), DPO, ORPO, GRPO | Refused before loading |
+| Inkling 2 Mini | Not for one 48 GB GPU: the 4-bit load cannot quantize the packed expert weights (about 47 GiB). A bf16 load with `device_map="auto"` (part on CPU) has run 5 LoRA steps (see [Inkling 2 Mini](#inkling-2-mini)) | 4-bit QLoRA SFT at a fixed depth (recipe `inkling2_mini_qlora.yaml`); `loop.sampling` refused |
+
+Worked examples: `loop_dory_trl.ipynb` and `loop_inkling_unsloth.ipynb` in
+[Case Studies](../notebooks/case-studies.md).
+
+## Python quick start
+
+`loop=` on the trainer factories is the Python form of `model.loop`:
+
+```python
+from aligntune.core.backend_factory import create_sft_trainer
+
+trainer = create_sft_trainer(
+    model_name="nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16",
+    dataset_name="tatsu-lab/alpaca",
+    backend="trl",                 # Dory is refused on Unsloth
+    output_dir="outputs/dory_sft",
+    use_peft=True, lora_r=16, lora_alpha=32,
+    weight_decay=0.0,              # Dory's own training uses none
+    loop={
+        "num_passes": 3,           # the depth the model is set to and saved with
+        "kv_cache_mode": "per_loop",
+        "sampling": {"values": [1, 2, 3, 4], "probs": [0.25, 0.25, 0.25, 0.25]},
+    },
+)
+trainer.train()
+adapter_dir = trainer.save_model("outputs/dory_sft/adapter")   # writes aligntune_loop.json
+```
+
+Reloading with plain transformers and PEFT: apply the loop card to the base
+config before attaching the adapter. AlignTune's merge and HF rollout backend
+do this on their own.
+
+```python
+from peft import PeftModel
+from transformers import AutoModelForCausalLM
+
+from aligntune.core.peft.loop_settings import apply_loop_card, read_loop_card
+
+base = AutoModelForCausalLM.from_pretrained("nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16", dtype="bfloat16")
+print(read_loop_card(adapter_dir))        # {"model_type": "dory", "num_passes": 3, ...}
+apply_loop_card(adapter_dir, base.config)  # sets the depth (and Dory's cache mode)
+model = PeftModel.from_pretrained(base, adapter_dir).eval()
+```
+
+Scoring at several depths with your own scoring function (it returns a dict of
+metrics); each row also has the wall time and peak CUDA memory, and the
+previous depth is restored afterwards:
+
+```python
+from aligntune.eval.loop_depths import evaluate_at_depths, format_depth_table
+
+rows = evaluate_at_depths(model, [1, 2, 3, 4], lambda m: {"accuracy": my_accuracy(m)})
+print(format_depth_table(rows))
+```
+
+`EvalConfig(loop_depths=[...])` does the same inside `run_eval`; see
+[Evaluating at several loop depths](#evaluating-at-several-loop-depths).
+
 ## Requirements
 
 - `transformers==5.24.1`, exactly. 5.24.0 was the first release with the

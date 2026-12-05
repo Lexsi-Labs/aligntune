@@ -15,9 +15,10 @@ This guide helps you resolve common issues when using AlignTune.
 - PyTorch version mismatch
 - CUDA version incompatibility
 
-> Unsloth itself is vendored inside the `aligntune` package — there is no
-> separate `pip install unsloth` step, and running one is discouraged (it
-> shadows the pinned vendored copy).
+> Unsloth is not shipped with AlignTune. Install the tested release with
+> `pip install "aligntune[unsloth]"`, then
+> `pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13`
+> (see [Installation](../getting-started/installation.md#unsloth)).
 
 **Solutions**:
 

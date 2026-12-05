@@ -18,7 +18,7 @@ Rows marked ⚠️ call out fields whose effective default or valid values depen
    - [GRPO (base) / GSPO / DAPO / Dr. GRPO](#grpo-base-gspo-dapo-dr-grpo)
    - [GBMPO](#gbmpo-group-based-mirror-po)
    - [Counterfactual GRPO](#counterfactual-grpo)
-   - [PACE](#pace-bolt)
+   - [PACE](#pace)
    - [ES (non-meta)](#es-evolution-strategies-non-meta)
 4. [Distillation Parameters](#distillation-parameters)
    - [Standard / Offline Distillation](#standard-offline-distillation)

@@ -24,7 +24,7 @@
 ### Requirements
 
 - Python 3.12+
-- PyTorch 2.0+
+- PyTorch 2.11 to 2.13
 - CUDA-compatible GPU (recommended for faster training)
 
 ## Local Notebooks (in this repo)
