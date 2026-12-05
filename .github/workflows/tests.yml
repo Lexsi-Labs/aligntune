@@ -41,6 +41,8 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -e . pytest pytest-timeout pytest-rerunfailures
+      - name: No GPL/AGPL files in the repository
+        run: python scripts/check_licences.py
       - name: Run CPU tests
         run: |
           python -m pytest -p no:cacheprovider -o addopts="" \
@@ -60,7 +62,48 @@ jobs:
             tests/test_safe_executor.py \
             tests/test_sft_config_pickle.py \
             tests/test_gsm8k_grading.py \
-            tests/test_math_answer_extraction.py
+            tests/test_math_answer_extraction.py \
+            tests/test_case_study_embedding_st.py \
+            tests/test_case_study_embedding_unsloth.py \
+            tests/test_case_study_loop_dory_trl.py \
+            tests/test_case_study_loop_inkling_unsloth.py \
+            tests/test_check_licences.py \
+            tests/test_distillation_trl115.py \
+            tests/test_embedding_datasets.py \
+            tests/test_embedding_distill.py \
+            tests/test_embedding_eval_export.py \
+            tests/test_embedding_export.py \
+            tests/test_embedding_losses.py \
+            tests/test_embedding_reranker.py \
+            tests/test_embedding_serving_export.py \
+            tests/test_embedding_sparse.py \
+            tests/test_embedding_st_trainer_base.py \
+            tests/test_embedding_trainer.py \
+            tests/test_eval_runner_review.py \
+            tests/test_eval_runner_unsloth_inkling.py \
+            tests/test_fused_head_fallback.py \
+            tests/test_guards_review.py \
+            tests/test_inkling_unsloth_recipe.py \
+            tests/test_load_sites_review.py \
+            tests/test_loader_review_fixes.py \
+            tests/test_loop_card_sampling_merge.py \
+            tests/test_loop_depths.py \
+            tests/test_loop_dropout.py \
+            tests/test_loop_guards.py \
+            tests/test_loop_logprob_gap.py \
+            tests/test_loop_lora_targets.py \
+            tests/test_loop_sampling.py \
+            tests/test_loop_settings.py \
+            tests/test_model_classes.py \
+            tests/test_model_init_kwargs_and_loop.py \
+            tests/test_native_ppo.py \
+            tests/test_prequantized_inkling_load.py \
+            tests/test_reference_guard.py \
+            tests/test_sft_router_aux_loss.py \
+            tests/test_trl115_compat.py \
+            tests/test_trl115_review_fixes.py \
+            tests/test_unsloth_patches.py \
+            tests/test_unsloth_sft_final_loop_card.py
 
   # The code rewards' child confinement (seccomp, Landlock, capabilities) on both Linux architectures. With
   # ALIGNTUNE_EXPECT_ISOLATION=1 the confinement tests fail instead of skipping when a layer is missing.

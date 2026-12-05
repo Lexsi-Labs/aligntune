@@ -152,6 +152,16 @@ nav:
     - Distillation Internals: advanced/distillation.md
     - Production Compositions: advanced/composition.md
     - Indic / Regional Post-Training: advanced/indic.md
+  - Embedding Fine-Tuning:
+    - Overview: embedding-finetuning/index.md
+    - Dense Trainer: embedding-finetuning/trainer.md
+    - Datasets: embedding-finetuning/datasets.md
+    - Losses: embedding-finetuning/losses.md
+    - Evaluation and Export: embedding-finetuning/evaluation-export.md
+    - Sparse Retrieval: embedding-finetuning/sparse.md
+    - Reranker: embedding-finetuning/reranker.md
+    - Serving Export: embedding-finetuning/serving-export.md
+    - Distillation: embedding-finetuning/distillation.md
   - Tutorials:
     - Overview: examples/overview.md
     - SFT Examples: examples/sft.md
@@ -173,6 +183,7 @@ nav:
     - Compatibility:
       - Unsloth Compatibility: unsloth_compatibility.md
       - Backend Support Matrix: compatibility/backend-matrix.md
+      - Looped Models: compatibility/looped-models.md
     - Contributing:
       - Contributing Guide: contributing/guide.md
       - Code Style: contributing/code-style.md
