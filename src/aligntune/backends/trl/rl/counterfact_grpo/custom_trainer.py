@@ -32,6 +32,8 @@ from trl.trainer.utils import nanmin, nanmax
 from peft import LoraConfig, get_peft_model
 import numpy as np
 
+from aligntune.backends.trl.trl_compat import parent_dapo_rescales
+
 
 # =============================================================================
 # EXTRA VERBOSE LOGGING FOR PAPER EXAMPLES
@@ -1458,6 +1460,12 @@ def compute_batched_counterfactual_importance(
 class CounterfactualGRPOTrainer(GRPOTrainer):
     """GRPO with counterfactual importance."""
 
+    # Whether the parent GRPOTrainer._compute_loss rescales the DAPO
+    # normalizer to one accumulation window (trl >= 1.15, where
+    # num_items_in_batch spans the generation batch). Detected from the
+    # parent's source, not a version string.
+    _parent_dapo_rescales = parent_dapo_rescales(GRPOTrainer)
+
     def __init__(
         self,
         *args,
@@ -1536,6 +1544,19 @@ class CounterfactualGRPOTrainer(GRPOTrainer):
     
     def _compute_loss_impl(self, model, inputs):
         """Override with counterfactual weighting - named _impl to avoid Unsloth patching."""
+        # trl 1.15's GRPOTrainer._compute_loss adds an entropy bonus
+        # (entropy_coef). This reimplementation ports the parent's other 1.15
+        # changes (DAPO normalizer rescale, aux loss,
+        # use_bias_correction_kl); the entropy bonus defaults to off, so
+        # refuse only when it is enabled rather than train silently wrong.
+        from aligntune.backends.trl.trl_compat import refuse_unported_grpo_features
+
+        refuse_unported_grpo_features(self, inputs)
+        if getattr(self, "_entropy_bonus_enabled", False):
+            raise NotImplementedError(
+                "_compute_loss reimplementation predates trl 1.15's entropy "
+                "bonus (entropy_coef); set entropy_coef=0.0 (or run trl 1.7.1)."
+            )
         self.step_count += 1
 
         # ===== Track training samples =====
@@ -1566,8 +1587,9 @@ class CounterfactualGRPOTrainer(GRPOTrainer):
         # NOTE: the installed trl version (1.7.1) returns a 3-tuple
         # (logps, entropies, aux_loss) from this method - aux_loss is only
         # used for MoE load-balancing and isn't needed here.
-        per_token_logps, entropies, _ = self._get_per_token_logps_and_entropies(
+        per_token_logps, entropies, _aux_loss = self._get_per_token_logps_and_entropies(
             model, input_ids, attention_mask, logits_to_keep, compute_entropy=True,
+            compute_aux_loss=getattr(self, "aux_loss_enabled", False),
             pixel_values=inputs.get("pixel_values"),
             image_grid_thw=inputs.get("image_grid_thw"),
             pixel_attention_mask=inputs.get("pixel_attention_mask"),
@@ -1625,6 +1647,11 @@ class CounterfactualGRPOTrainer(GRPOTrainer):
             raise ValueError(f"Unknown importance sampling level: {self.importance_sampling_level}")
 
         coef_1 = torch.exp(log_importance_weights)
+        # trl >= 1.12 defaults use_bias_correction_kl to True; the parent
+        # multiplies the KL term by the unclipped importance ratio when set
+        # (the same code exists on 1.7.1 behind the default-False flag).
+        if getattr(self.args, "use_bias_correction_kl", False) and self.beta != 0.0:
+            per_token_kl = per_token_kl * coef_1
         coef_2 = torch.clamp(coef_1, 1 - self.epsilon_low, 1 + self.epsilon_high)
 
         if self.args.delta is not None:
@@ -1823,7 +1850,13 @@ class CounterfactualGRPOTrainer(GRPOTrainer):
             loss = (per_token_loss * completion_mask).sum() / (per_token_loss.size(0) * self.max_completion_length)
             loss = loss / self.current_gradient_accumulation_steps
         elif self.loss_type == "dapo":
-            normalizer = inputs["num_items_in_batch"] / self.accelerator.num_processes
+            # trl 1.15: num_items_in_batch spans the generation batch, so the
+            # parent rescales it to one accumulation window in training.
+            normalizer = inputs["num_items_in_batch"].clamp(min=1.0) / self.accelerator.num_processes
+            if self.model.training and self._parent_dapo_rescales:
+                normalizer = normalizer * (
+                    self.current_gradient_accumulation_steps
+                    / self.args.steps_per_generation)
             loss = (per_token_loss * completion_mask).sum() / normalizer
         else:
             raise ValueError(f"Unknown loss type: {self.loss_type}")
@@ -1873,6 +1906,14 @@ class CounterfactualGRPOTrainer(GRPOTrainer):
             gpu_mem_reserved = torch.cuda.memory_reserved() / (1024**3)  # GB
             self._metrics[mode]["gpu/memory_allocated_gb"].append(gpu_mem_allocated)
             self._metrics[mode]["gpu/memory_reserved_gb"].append(gpu_mem_reserved)
+
+        if _aux_loss is not None:
+            _aux_normalizer = (
+                self.current_gradient_accumulation_steps
+                if self.model.training
+                else 1.0
+            )
+            loss = loss + self.router_aux_loss_coef * _aux_loss / _aux_normalizer
 
         return loss
 

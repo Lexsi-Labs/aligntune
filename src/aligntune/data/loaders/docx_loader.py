@@ -2,8 +2,6 @@ import logging
 from pathlib import Path
 from typing import Optional, List
 from datasets import Dataset
-from docx import Document
-from docx.oxml.text.paragraph import CT_P
 
 from .base import BaseLoader
 
@@ -56,6 +54,7 @@ class DocxLoader(BaseLoader):
         """
         if not self.path.exists():
             raise FileNotFoundError(f"DOCX file not found: {self.path}")
+        from docx import Document  # lazy: importing the package must not need python-docx
 
         data = []
         filename = self.path.name

@@ -184,7 +184,15 @@ def build_sft_config(
         config_dict.setdefault("use_cpu", True)
 
     import trl.trainer.sft_config as _sft_config_module
-    sft_config = _sft_config_module.SFTConfig(**config_dict)
+    from aligntune.backends.trl.trl_compat import legacy_defaults
+    sft_config = _sft_config_module.SFTConfig(
+        **config_dict,
+        # router_aux_loss_coef is deliberately not pinned: trl >= 1.14
+        # validates a non-None value against the model and raises for dense
+        # models. The pinned fields do not exist on SFTConfig and are
+        # filtered out by the helper.
+        **legacy_defaults(_sft_config_module.SFTConfig, config_dict),
+    )
 
     # Backfill anything else the caller passed to create_sft_trainer() that
     # isn't already explicitly threaded above (packing, seed, report_to,

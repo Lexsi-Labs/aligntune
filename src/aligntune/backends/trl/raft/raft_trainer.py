@@ -129,6 +129,11 @@ class RaftTrainer(HubPushMixin, SFTTrainer if TRL_AVAILABLE else object):
         if not TRL_AVAILABLE:
             raise ImportError("TRL is required for RAFT trainer")
 
+        # Built directly on trl's SFTTrainer (not UnifiedTrainerBase), so install the
+        # fused-head fallback here, before trl's __init__ calls add_fused_lm_head.
+        from aligntune.backends.trl.fused_head import install
+
+        install()
         super().__init__(*args, **kwargs)
         self.raft_config = raft_config or RaftTrainerConfig()
 

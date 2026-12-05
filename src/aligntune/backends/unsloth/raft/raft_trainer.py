@@ -155,6 +155,11 @@ class UnslothRaftTrainer(HubPushMixin, SFTTrainer if TRL_AVAILABLE else object):
         if not UNSLOTH_AVAILABLE:
             raise ImportError("Unsloth is required for UnslothRaftTrainer")
 
+        # Built directly on trl's SFTTrainer (not UnifiedTrainerBase), so install the
+        # fused-head fallback here, before trl's __init__ calls add_fused_lm_head.
+        from aligntune.backends.trl.fused_head import install
+
+        install()
         super().__init__(*args, **kwargs)
         self.raft_config = raft_config or RaftTrainerConfig()
 
@@ -451,7 +456,15 @@ def unsloth_raft_trainer_from_config(
     # SFTConfig from that dict - so a plain TrainingArguments carries fields
     # (e.g. push_to_hub_token) that no longer exist on this trl version's
     # SFTConfig, raising "unexpected keyword argument 'push_to_hub_token'".
-    training_args = SFTConfig(**training_args_kwargs)
+    from aligntune.backends.trl.trl_compat import legacy_defaults
+    training_args = SFTConfig(
+        **training_args_kwargs,
+        # router_aux_loss_coef is deliberately not pinned: trl >= 1.14
+        # validates a non-None value against the model and raises for dense
+        # models. The pinned fields do not exist on SFTConfig and are
+        # filtered out by the helper.
+        **legacy_defaults(SFTConfig, training_args_kwargs),
+    )
 
     trainer = UnslothRaftTrainer(
         model=model,

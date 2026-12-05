@@ -46,6 +46,20 @@ class TRLSDFTTrainer(DistillTrainerBase):
         except ImportError:
             return False
 
+    def _precision_kwargs(self):
+        """bf16/fp16 from the model precision (auto: bf16 on bf16-capable CUDA, neither elsewhere).
+
+        trl's configs default ``bf16=True``, which fails on CPU and fp16-only GPUs.
+        """
+        from aligntune.core.precision_handler import PrecisionHandler
+
+        return {
+            **PrecisionHandler.cpu_only_training_args(),  # use_cpu when there is no GPU
+            **PrecisionHandler.get_training_args_precision(
+                PrecisionHandler.get_precision_from_config(self.config, default="auto")
+            ),
+        }
+
     def setup_model(self) -> None:
         """Setup model using build_model()."""
         from aligntune.core.model_loader import build_model
@@ -115,7 +129,7 @@ class TRLSDFTTrainer(DistillTrainerBase):
             optim=optim_scheduler['optimizer_name'],
             lr_scheduler_type=optim_scheduler['scheduler_name'],
             # No GPU: TRL's bf16 default would stop TrainingArguments.
-            **PrecisionHandler.cpu_only_training_args(),
+            **self._precision_kwargs(),
             # SDFT-specific
             teacher_model_kind=self.config.model.teacher_model_kind or "base",
             distillation_mode=self.config.train.distillation_mode or "topk_logits",  # topk_logits, full_logits, sampled_token

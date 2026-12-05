@@ -98,7 +98,7 @@ class ConfigExtractor:
             'KTOConfig':     lambda: __import__('trl', fromlist=['KTOConfig']).KTOConfig,
             'RLOOConfig':    lambda: __import__('trl', fromlist=['RLOOConfig']).RLOOConfig,
             'SFTConfig':     lambda: __import__('trl', fromlist=['SFTConfig']).SFTConfig,
-            'PPOConfig':     lambda: __import__('trl.experimental.ppo', fromlist=['PPOConfig']).PPOConfig,
+            'PPOConfig':     lambda: __import__('aligntune.backends.native.ppo', fromlist=['PPOConfig']).PPOConfig,
             'ORPOConfig':    lambda: __import__('trl.experimental.orpo', fromlist=['ORPOConfig']).ORPOConfig,
             'CPOConfig':     lambda: __import__('trl.experimental.cpo', fromlist=['CPOConfig']).CPOConfig,
             'OnlineDPOConfig': lambda: __import__(

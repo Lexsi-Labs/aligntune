@@ -789,7 +789,11 @@ REQUIREMENTS:
         # Setup GRPO config
         from trl import GRPOConfig
 
+        from aligntune.backends.trl.trl_compat import legacy_defaults, moe_aux_loss_default
+
         grpo_config = GRPOConfig(
+            **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
+            **moe_aux_loss_default(getattr(self, "model", None)),
             output_dir=output_dir,
             num_train_epochs=num_epochs,
             max_steps=max_steps,
