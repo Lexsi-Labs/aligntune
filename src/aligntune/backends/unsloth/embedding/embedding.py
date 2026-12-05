@@ -1,0 +1,252 @@
+"""FastSentenceTransformer model loading with Sentence Transformers training."""
+
+import json
+import logging
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any, Optional
+
+from aligntune.core.embedding import EmbeddingConfig
+from aligntune.core.embedding.trainer_base import (  # noqa: F401 - re-exported
+    EXPORT_SETTINGS_FILE,
+    MpsEmptyCacheCallback,
+    STTrainerBase,
+    _set_pad_multiple,
+    _with_prompts,
+    resolve_device,
+)
+
+logger = logging.getLogger(__name__)
+
+_SYMMETRIC_TASKS = ("similarity", "duplicate", "class_aware")
+
+
+class UnslothEmbeddingTrainer(STTrainerBase):
+    """Text embedding trainer using Unsloth for the model and ST for training."""
+
+    prompt_tasks = _SYMMETRIC_TASKS
+    export_dependencies = (
+        "torch", "transformers", "sentence-transformers", "peft",
+        "unsloth", "datasets",
+    )
+    # False: always load a plain SentenceTransformer (the "st" backend).
+    use_unsloth = True
+
+    def __init__(self, config: EmbeddingConfig, *, model: Any = None) -> None:
+        super().__init__(config, model=model)
+
+    def _load_model(self) -> Any:
+        import torch
+
+        device = resolve_device(self.config.device)
+        if self.config.bf16 and device == "cuda" and not torch.cuda.is_bf16_supported():
+            raise ValueError("bf16 was requested but this GPU does not support it")
+        dtype = torch.bfloat16 if self.config.bf16 else torch.float32
+        fast = _fast_sentence_transformer() if device == "cuda" and self.use_unsloth else None
+        if self.config.load_in_4bit and fast is None:
+            raise ValueError(
+                f"load_in_4bit needs Unsloth and bitsandbytes on CUDA (device: {device})"
+            )
+        if fast is None:
+            model = _load_plain(
+                self.config.model_id, device, dtype,
+                self.config.max_seq_length, self.config.pooling,
+            )
+        else:
+            from aligntune.backends.unsloth.patches import keep_modules_without_files
+
+            with keep_modules_without_files():
+                model = fast.from_pretrained(
+                    model_name=self.config.model_id,
+                    max_seq_length=self.config.max_seq_length,
+                    pooling_mode=self.config.pooling,
+                    load_in_4bit=self.config.load_in_4bit,
+                    load_in_16bit=not self.config.load_in_4bit,
+                    full_finetuning=not self.config.use_lora,
+                    dtype=dtype,
+                )
+        if self.config.use_lora:
+            from aligntune.core.peft.factory import PEFTFactory
+
+            adapter = PEFTFactory.get_adapter(SimpleNamespace(model=self.config))
+            model = adapter.apply_to_sentence_transformer(model, fast)
+        return model
+
+    def _trainer_classes(self) -> tuple[type, type]:
+        from sentence_transformers import (
+            SentenceTransformerTrainer,
+            SentenceTransformerTrainingArguments,
+        )
+
+        return SentenceTransformerTrainer, SentenceTransformerTrainingArguments
+
+    def _accept_loss(self, model: Any, loss: Any) -> Any:
+        from aligntune.core.embedding.losses import wrap_matryoshka_loss
+
+        return wrap_matryoshka_loss(
+            model, loss, self.config.matryoshka_dims, self.config.truncate_dim,
+        )
+
+    def _supports_trainer_gradient_checkpointing(self, model: Any) -> bool:
+        return not _is_unsloth_model(model)
+
+    def _report(self, model: Any, dataset: Any) -> dict[str, Any]:
+        from aligntune.eval.metrics.embedding import evaluate_embedding
+
+        dimensions = self.config.matryoshka_dims or (
+            (self.config.truncate_dim,) if self.config.truncate_dim else None
+        )
+        return evaluate_embedding(
+            model,
+            dataset,
+            self.config.task,
+            dimensions=dimensions,
+            batch_size=self.config.batch_size,
+            duplicate_threshold=self.config.duplicate_threshold,
+        )
+
+    def _encode_kwargs(self) -> dict[str, Any]:
+        return {"truncate_dim": self.config.truncate_dim} if self.config.truncate_dim else {}
+
+    def _export_settings(self, model: Any, merged: bool) -> dict[str, Any]:
+        return {
+            "load_in_4bit": self.config.load_in_4bit and not merged,
+            **super()._export_settings(model, merged),
+        }
+
+    @staticmethod
+    def load_export(
+        path: str,
+        *,
+        base_model_id: Optional[str] = None,
+        device: Optional[str] = None,
+        **load_kwargs: Any,
+    ) -> Any:
+        """Reload an exported adapter or merged model for inference.
+
+        ``load_kwargs`` (e.g. ``load_in_4bit``, ``max_seq_length``, ``dtype``) go to
+        ``FastSentenceTransformer.from_pretrained``. Defaults come from the
+        ``aligntune_embedding.json`` written by ``export``; explicit kwargs win.
+        On mps/cpu, or when Unsloth cannot be imported, a plain
+        SentenceTransformer (plus the PEFT adapter) is loaded with the same
+        dtype and max_seq_length; 4-bit is refused there.
+        """
+        device = resolve_device(device)
+        FastSentenceTransformer = _fast_sentence_transformer() if device == "cuda" else None
+
+        settings_file = Path(path) / EXPORT_SETTINGS_FILE
+        saved = json.loads(settings_file.read_text(encoding="utf-8")) if settings_file.is_file() else {}
+        saved_prompts = saved.pop("prompts", None) or {}
+        saved.pop("task", None)
+        if isinstance(saved.get("dtype"), str):
+            import torch
+
+            saved["dtype"] = getattr(torch, saved["dtype"])
+        load_kwargs = {**saved, **load_kwargs}
+        if FastSentenceTransformer is None:
+            if load_kwargs.get("load_in_4bit"):
+                raise ValueError(
+                    f"This export was trained in 4-bit, which needs Unsloth on CUDA (device: {device}); "
+                    "pass load_in_4bit=False to load it in full precision"
+                )
+
+            import torch
+
+            def load(name: str) -> Any:
+                return _load_plain(
+                    name, device, load_kwargs.get("dtype") or torch.float32,
+                    load_kwargs.get("max_seq_length"), None,
+                )
+        else:
+            from aligntune.backends.unsloth.patches import keep_modules_without_files
+
+            def load(name: str) -> Any:
+                with keep_modules_without_files():
+                    return FastSentenceTransformer.from_pretrained(name, **load_kwargs)
+
+        # Load exactly as prepare_model did for training. Unsloth's for_inference
+        # path ignores load_in_4bit and resets max_seq_length, which changes the
+        # embeddings of longer inputs.
+        quantized = bool(load_kwargs.get("load_in_4bit"))
+        load_kwargs.setdefault("for_inference", False)
+        load_kwargs.setdefault("load_in_16bit", not quantized)
+        destination = Path(path)
+        adapter_config = destination / "adapter_config.json"
+        if not adapter_config.is_file():
+            return _with_prompts(load(path), saved_prompts)
+
+        metadata = json.loads(adapter_config.read_text(encoding="utf-8"))
+        base_model = base_model_id or metadata.get("base_model_name_or_path")
+        if not base_model:
+            raise ValueError(
+                "Adapter export does not identify its base model; pass base_model_id explicitly"
+            )
+        from peft import PeftModel
+        from safetensors.torch import load_file
+
+        model = load(base_model)
+        # ST's load_adapter can miss PEFT's "base_model.model." prefix on headless encoders.
+        module = model[0]
+        attr = "model" if isinstance(getattr(type(module), "auto_model", None), property) else "auto_model"
+        encoder = PeftModel.from_pretrained(getattr(module, attr), str(destination))
+        setattr(module, attr, encoder.eval())
+        # Trainable head modules (e.g. Dense) are saved beside the adapter, not in it.
+        modules = destination / "modules.json"
+        for entry in json.loads(modules.read_text(encoding="utf-8")) if modules.is_file() else []:
+            weights = destination / entry["path"] / "model.safetensors"
+            if entry["path"] and weights.is_file():
+                model[int(entry["idx"])].load_state_dict(load_file(str(weights)))
+        return _with_prompts(model.eval(), saved_prompts)
+
+
+
+def _fast_sentence_transformer() -> Any:
+    """Unsloth's loader, or None. Unsloth raises NotImplementedError (not
+    ImportError) on machines without a supported GPU."""
+    try:
+        from unsloth import FastSentenceTransformer
+    except Exception as exc:  # noqa: BLE001 - any import failure means "no Unsloth"
+        logger.warning("Unsloth unavailable (%s); using a plain SentenceTransformer", exc)
+        return None
+    return FastSentenceTransformer
+
+
+def _is_unsloth_model(model: Any) -> bool:
+    return "unsloth" in type(model).__module__.lower()
+
+
+def _load_plain(
+    model_id: str, device: str, dtype: Any, max_seq_length: Optional[int], pooling: Optional[str]
+) -> Any:
+    """Plain SentenceTransformer loader mirroring the Unsloth path: the repo's
+    own modules when it has a modules.json, else Transformer + ``pooling`` +
+    Normalize (Unsloth's fallback)."""
+    from sentence_transformers import SentenceTransformer
+
+    model_kwargs = {"dtype": dtype}
+    if pooling and not _has_sentence_transformers_config(model_id):
+        from sentence_transformers.sentence_transformer import modules
+
+        encoder = modules.Transformer(
+            model_id, max_seq_length=max_seq_length, model_kwargs=model_kwargs
+        )
+        width = encoder.get_word_embedding_dimension()
+        return SentenceTransformer(
+            modules=[encoder, modules.Pooling(width, pooling_mode=pooling), modules.Normalize()],
+            device=device,
+        )
+    model = SentenceTransformer(model_id, device=device, model_kwargs=model_kwargs)
+    if max_seq_length:
+        model.max_seq_length = max_seq_length
+    return model
+
+
+def _has_sentence_transformers_config(model_id: str) -> bool:
+    if Path(model_id).is_dir():
+        return (Path(model_id) / "modules.json").is_file()
+    try:
+        from huggingface_hub import file_exists
+
+        return file_exists(model_id, "modules.json")
+    except Exception:  # noqa: BLE001 - offline: let SentenceTransformer decide
+        return True

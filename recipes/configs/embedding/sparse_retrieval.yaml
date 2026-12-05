@@ -1,0 +1,26 @@
+# Sparse (SPLADE) retrieval: DistilBERT's masked-LM head + SpladePooling(max),
+# trained with SpladeLoss(SparseMultipleNegativesRankingLoss) through plain
+# Sentence Transformers (no Unsloth). Keys map onto EmbeddingConfig; model is
+# model_id. CLI equivalent:
+#   python -m aligntune.cli.finetune distilbert/distilbert-base-uncased \
+#     examples/data/embedding/retrieval.jsonl --method embedding \
+#     --embedding-modality sparse --backend st --max-steps 10
+model: distilbert/distilbert-base-uncased
+modality: sparse
+backend: st
+task: retrieval
+dataset: examples/data/embedding/retrieval.jsonl
+training:
+  sparse_head: splade
+  use_lora: false
+  max_seq_length: 256
+  batch_size: 16
+  learning_rate: 0.00002
+  max_steps: 10
+  temperature: 1.0
+  query_regularizer_weight: 0.00005
+  document_regularizer_weight: 0.00003
+  regularizer_warmup_ratio: 0.3333333333333333
+  max_active_dims: null
+  query_prompt: ""
+  doc_prompt: ""

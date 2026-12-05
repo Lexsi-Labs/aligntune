@@ -1,0 +1,26 @@
+# Reranker (cross-encoder) training: one relevance score per (query, document)
+# pair, trained with Sentence Transformers' CrossEncoderTrainer and
+# MultipleNegativesRankingLoss over hard negatives (no Unsloth: its loader
+# drops the score head). Keys map onto EmbeddingConfig; model is model_id.
+# Rows: query, positive, negative_1..negative_n (mine them with
+# mine_embedding_hard_negatives(num_negatives=n) and your production retriever).
+# CLI equivalent:
+#   python -m aligntune.cli.finetune BAAI/bge-reranker-v2-m3 examples/data/embedding/rerank.jsonl \
+#     --method embedding --embedding-modality reranker --backend st --max-steps 10
+model: BAAI/bge-reranker-v2-m3
+modality: reranker
+backend: st
+task: rerank
+dataset: examples/data/embedding/rerank.jsonl
+training:
+  loss: mnrl
+  num_negatives: 4
+  scale: 10.0
+  use_lora: false
+  max_seq_length: 512
+  batch_size: 16
+  learning_rate: 0.00002
+  max_steps: 10
+  bf16: true
+  rerank_top_k: 100
+  at_k: 10

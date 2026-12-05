@@ -17,6 +17,58 @@ from ..core.export import (
 
 logger = logging.getLogger(__name__)
 
+TASKS = ("text", "embedding")
+
+
+def _check_task(task: str) -> None:
+    if task not in TASKS:
+        typer.echo(f"Error: --task must be one of {TASKS}", err=True)
+        raise typer.Exit(1)
+
+
+def _embedding_export(
+    source: str,
+    output: Optional[str],
+    target: str,
+    *,
+    quantization: Optional[str] = None,
+    llama_cpp_ref: Optional[str] = None,
+    model_name: Optional[str] = None,
+    ollama_create: Optional[bool] = None,
+    verify: bool = True,
+    verify_endpoint: Optional[str] = None,
+    overwrite: bool = False,
+) -> None:
+    """Serving export of an embedding model folder (``--task embedding``)."""
+    from ..core.export.embedding import export_serving
+
+    source_path = Path(source)
+    if not source_path.is_dir():
+        typer.echo(f"Error: embedding export folder not found: {source}", err=True)
+        raise typer.Exit(1)
+    output_dir = Path(output) if output else Path("./exports") / f"embedding-{target}"
+    try:
+        artefact = export_serving(
+            source_path,
+            output_dir,
+            target,
+            quantization=quantization,
+            llama_cpp_ref=llama_cpp_ref,
+            ollama_model_name=model_name,
+            ollama_create=ollama_create,
+            verify=verify,
+            verify_endpoint=verify_endpoint,
+            overwrite=overwrite,
+        )
+    except Exception as e:
+        typer.echo(f"Error: {e}", err=True)
+        logger.exception("Embedding %s export failed", target)
+        raise typer.Exit(1)
+    typer.echo(f"\nSuccess! {target} artefact: {artefact}")
+    typer.echo(f"Prompts, pooling and the serve command: {output_dir / 'serving.json'}")
+    if not verify:
+        typer.echo("Not verified: no server was started (--no-verify).")
+
 app = typer.Typer(
     name="export",
     help="Export fine-tuned models to various formats",
@@ -44,6 +96,16 @@ def gguf(
         "-c",
         help="Converter to use: llama-cpp or unsloth (auto-detected by default)",
     ),
+    task: str = typer.Option(
+        "text", "--task", help="Model task: text (generation) or embedding"
+    ),
+    llama_cpp_ref: Optional[str] = typer.Option(
+        None, "--llama-cpp-ref", help="llama.cpp release tag for the converter (default: tested tag)"
+    ),
+    verify: bool = typer.Option(
+        True, "--verify/--no-verify", help="Embedding: start llama-server and compare vectors"
+    ),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Embedding: replace a non-empty output"),
 ):
     """
     Export model to GGUF format for llama.cpp/Ollama.
@@ -53,7 +115,20 @@ def gguf(
     Examples:
         aligntune export gguf ./checkpoint --output ./models
         aligntune export gguf ./checkpoint -q Q4_K_M -c llama-cpp
+        aligntune export gguf ./embedding-export --task embedding -o ./served
     """
+    _check_task(task)
+    if task == "embedding":
+        if converter not in (None, "llama-cpp"):
+            typer.echo(
+                f"Error: --converter {converter} applies to --task text only; embedding exports "
+                "always use the pinned llama.cpp convert_hf_to_gguf.py", err=True,
+            )
+            raise typer.Exit(1)
+        return _embedding_export(
+            checkpoint, output, "gguf", quantization=quantization,
+            llama_cpp_ref=llama_cpp_ref, verify=verify, overwrite=overwrite,
+        )
     try:
         checkpoint_path = Path(checkpoint)
         if not checkpoint_path.exists():
@@ -75,6 +150,7 @@ def gguf(
             output_dir=output_dir,
             converter=converter,
             quantization=quantization,
+            llama_cpp_ref=llama_cpp_ref,
         )
 
         artifact_path = exporter.export(checkpoint_path)
@@ -106,8 +182,18 @@ def ollama(
         None, "-q", help="Quantization for GGUF conversion if needed"
     ),
     create: bool = typer.Option(
-        False, "--create", help="Run 'ollama create' to load model into Ollama"
+        False, "--create", help="Run 'ollama create' to load model into Ollama (embedding: implied by --verify)"
     ),
+    task: str = typer.Option(
+        "text", "--task", help="Model task: text (generation) or embedding"
+    ),
+    llama_cpp_ref: Optional[str] = typer.Option(
+        None, "--llama-cpp-ref", help="Embedding: llama.cpp release tag for the converter"
+    ),
+    verify: bool = typer.Option(
+        True, "--verify/--no-verify", help="Embedding: create the model and compare vectors"
+    ),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Embedding: replace a non-empty output"),
 ):
     """
     Export model to Ollama format.
@@ -118,7 +204,15 @@ def ollama(
     Examples:
         aligntune export ollama ./checkpoint --create
         aligntune export ollama ./model.gguf --name my-model:latest --create
+        aligntune export ollama ./embedding-export --task embedding --name my-embedder
     """
+    _check_task(task)
+    if task == "embedding":
+        return _embedding_export(
+            checkpoint, output, "ollama", quantization=quantization,
+            llama_cpp_ref=llama_cpp_ref, model_name=model_name,
+            ollama_create=True if create else None, verify=verify, overwrite=overwrite,
+        )
     try:
         input_path = Path(checkpoint)
         if not input_path.exists():
@@ -168,6 +262,38 @@ def ollama(
         typer.echo(f"Error: {e}", err=True)
         logger.exception("Ollama export failed")
         raise typer.Exit(1)
+
+
+@app.command()
+def vllm(
+    checkpoint: str = typer.Argument(..., help="Embedding export folder (adapter or merged)"),
+    output: Optional[str] = typer.Option(
+        None, "--output", "-o", help="Output directory (default: ./exports/embedding-vllm)"
+    ),
+    task: str = typer.Option("embedding", "--task", help="Only embedding is supported"),
+    verify: bool = typer.Option(
+        True, "--verify/--no-verify", help="Start vLLM and compare vectors with the source"
+    ),
+    verify_endpoint: Optional[str] = typer.Option(
+        None, "--verify-endpoint", help="Check an already running vLLM server at this URL"
+    ),
+    overwrite: bool = typer.Option(False, "--overwrite", help="Replace a non-empty output"),
+):
+    """
+    Export an embedding model as a merged folder for vLLM, with serving.json.
+
+    Examples:
+        aligntune export vllm ./embedding-export --task embedding -o ./served
+        aligntune export vllm ./embedding-export --verify-endpoint http://localhost:8000
+    """
+    _check_task(task)
+    if task != "embedding":
+        typer.echo("Error: vLLM export is for embedding models (--task embedding)", err=True)
+        raise typer.Exit(1)
+    _embedding_export(
+        checkpoint, output, "vllm", verify=verify, verify_endpoint=verify_endpoint,
+        overwrite=overwrite,
+    )
 
 
 @app.command()

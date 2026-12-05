@@ -8,15 +8,43 @@ from typing import Dict, Callable, List, Optional
 import logging
 
 # Import New Metrics
+from .metrics.base import Metric
 from .metrics.generic import PerplexityMetric, AccuracyMetric
 from .metrics.text import RougeMetric, BleuMetric
 from .metrics.math import MathAccuracyMetric
 from .metrics.code import PassAtKMetric
+from .metrics.embedding import EMBEDDING_TASKS, evaluate_embedding
 
 # Import benchmarks
 from .benchmarks.presets import BENCHMARK_BUNDLES, get_bundle as _get_bundle_tasks
 
 logger = logging.getLogger(__name__)
+
+_METRIC_CLASSES: Dict[str, Callable[[], Metric]] = {
+    "accuracy": AccuracyMetric,
+    "perplexity": PerplexityMetric,
+    "rouge": RougeMetric,
+    "bleu": BleuMetric,
+    "math_accuracy": MathAccuracyMetric,
+    "pass_at_k": PassAtKMetric,
+}
+
+# Registry name -> embedding task, e.g. "embedding_retrieval" -> "retrieval".
+EMBEDDING_METRICS: Dict[str, str] = {f"embedding_{task}": task for task in EMBEDDING_TASKS}
+
+
+def embedding_evaluator(task: str) -> Callable:
+    """Return ``func(model, dataset, **kwargs)`` evaluating one embedding task."""
+    normalized = task.lower().replace("-", "_")
+    if normalized not in EMBEDDING_TASKS:
+        raise ValueError(f"Unknown embedding task: {task}")
+
+    def evaluator(model, dataset, **kwargs):
+        return evaluate_embedding(model, dataset, normalized, **kwargs)
+
+    evaluator.__name__ = f"embedding_{normalized}"
+    return evaluator
+
 
 class EvalRegistry:
     """
@@ -27,23 +55,32 @@ class EvalRegistry:
 
     # Cache for instantiated metric objects
     _metric_instances = {}
+    # Callables added through register_metric (e.g. embedding evaluators)
+    _metrics: Dict[str, Callable] = {}
+
+    @classmethod
+    def register_metric(cls, name: str, metric_func: Callable) -> None:
+        """Register a metric callable returned as-is by ``get_metric``."""
+        cls._metrics[name] = metric_func
+        logger.debug(f"Registered metric: {name}")
 
     @classmethod
     def get_metric(cls, name: str) -> Callable:
         """
-        Returns a callable that mimics the old API: func(predictions, targets)
-        But executes the new Class logic.
+        Returns a callable for a metric listed by ``list_metrics``.
+
+        Standard metrics mimic the old API, ``func(predictions, targets)``,
+        but execute the new Class logic. Registered metrics are returned as
+        registered; the embedding ones evaluate a model on a canonical
+        dataset, ``func(model, dataset, **kwargs)``, and return the full
+        ``evaluate_embedding`` report.
         """
+        if name in cls._metrics:
+            return cls._metrics[name]
         if name not in cls._metric_instances:
-            # Instantiate the new class
-            if name == "accuracy": cls._metric_instances[name] = AccuracyMetric()
-            elif name == "perplexity": cls._metric_instances[name] = PerplexityMetric()
-            elif name == "rouge": cls._metric_instances[name] = RougeMetric()
-            elif name == "bleu": cls._metric_instances[name] = BleuMetric()
-            elif name == "math_accuracy": cls._metric_instances[name] = MathAccuracyMetric()
-            elif name == "pass_at_k": cls._metric_instances[name] = PassAtKMetric()
-            else:
+            if name not in _METRIC_CLASSES:
                 raise ValueError(f"Unknown metric: {name}")
+            cls._metric_instances[name] = _METRIC_CLASSES[name]()
 
         metric_obj = cls._metric_instances[name]
 
@@ -58,7 +95,12 @@ class EvalRegistry:
 
     @classmethod
     def list_metrics(cls) -> List[str]:
-        return ["accuracy", "perplexity", "rouge", "bleu", "math_accuracy", "pass_at_k"]
+        return list(_METRIC_CLASSES) + list(cls._metrics)
+
+    @classmethod
+    def get_embedding_evaluator(cls, task: str) -> Callable:
+        """Return the registered dataset evaluator for an embedding task."""
+        return embedding_evaluator(task)
 
     @classmethod
     def get_bundle(cls, name: str) -> List[str]:
@@ -77,3 +119,8 @@ class EvalRegistry:
     def list_bundles(cls) -> List[str]:
         """List all available benchmark bundles."""
         return list(BENCHMARK_BUNDLES.keys())
+
+
+# Embedding metrics take (model, dataset, **kwargs) and return a full report.
+for _name, _task in EMBEDDING_METRICS.items():
+    EvalRegistry.register_metric(_name, embedding_evaluator(_task))

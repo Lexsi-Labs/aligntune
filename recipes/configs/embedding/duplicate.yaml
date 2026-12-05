@@ -1,0 +1,14 @@
+model: google/embeddinggemma-300m
+task: duplicate
+dataset: examples/data/embedding/duplicate.jsonl
+training:
+  use_lora: true
+  load_in_4bit: true
+  max_seq_length: 512
+  batch_size: 4
+  learning_rate: 0.00002
+  max_steps: 10
+  loss: online_contrastive
+  margin: 0.5
+  matryoshka_dims: [768, 512, 256, 128]
+  bf16: true

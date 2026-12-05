@@ -47,3 +47,4 @@ class TrainingType(Enum):
     """Training types for backend selection."""
     SFT = "sft"
     RL = "rl"
+    EMBEDDING = "embedding"

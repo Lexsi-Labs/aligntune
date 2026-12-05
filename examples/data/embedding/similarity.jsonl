@@ -1,0 +1,4 @@
+{"sentence1":"red apple","sentence2":"apple fruit","score":0.95}
+{"sentence1":"blue sky","sentence2":"sky color","score":0.85}
+{"sentence1":"green grass","sentence2":"grass plant","score":0.75}
+{"sentence1":"yellow sun","sentence2":"red apple","score":0.10}

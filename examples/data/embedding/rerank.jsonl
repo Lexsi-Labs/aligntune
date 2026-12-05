@@ -1,0 +1,4 @@
+{"query":"red fruit","positive":"red apple","negative_1":"blue sky","negative_2":"green grass"}
+{"query":"blue color","positive":"blue sky","negative_1":"green grass","negative_2":"yellow sun"}
+{"query":"green plant","positive":"green grass","negative_1":"red apple","negative_2":"blue sky"}
+{"query":"bright light","positive":"yellow sun","negative_1":"green grass","negative_2":"red apple"}
