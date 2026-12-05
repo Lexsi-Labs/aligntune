@@ -114,7 +114,7 @@ Three things to check on the machine:
   activating the environment, put that folder on `PATH` yourself:
 
     ```bash
-    export PATH="$(dirname "$(python -c 'import sys; print(sys.executable)')"):$PATH"
+    export PATH="/path/to/env/bin:$PATH"
     ```
 
 - **System `nvcc` on CUDA 12.** If the machine's own CUDA toolkit (`nvcc

@@ -25,7 +25,7 @@ token.
 | | TRL backend | Unsloth backend |
 |---|---|---|
 | Dory 1.0 4B | SFT (fixed or sampled depth, Loop Dropout), DPO, ORPO, GRPO | Refused before loading |
-| Inkling 2 Mini | Not for one 48 GB GPU: the 4-bit load cannot quantize the packed expert weights (about 47 GiB). A bf16 load with `device_map="auto"` (part on CPU) has run 5 LoRA steps (see [Inkling 2 Mini](#inkling-2-mini)) | 4-bit QLoRA SFT at a fixed depth (recipe `inkling2_mini_qlora.yaml`); `loop.sampling` refused |
+| Inkling 2 Mini | Not for one 48 GB GPU: the 4-bit load cannot quantize the packed expert weights (about 47 GiB). For a bf16 load with `device_map="auto"` (part on CPU) and a short LoRA run, see [Inkling 2 Mini](#inkling-2-mini) | 4-bit QLoRA SFT at a fixed depth (recipe `inkling2_mini_qlora.yaml`); `loop.sampling` refused |
 
 Worked examples: `loop_dory_trl.ipynb` and `loop_inkling_unsloth.ipynb` in
 [Case Studies](../notebooks/case-studies.md).
@@ -42,6 +42,7 @@ trainer = create_sft_trainer(
     dataset_name="tatsu-lab/alpaca",
     backend="trl",                 # Dory is refused on Unsloth
     output_dir="outputs/dory_sft",
+    max_steps=300, batch_size=2, gradient_accumulation_steps=4,
     use_peft=True, lora_r=16, lora_alpha=32,
     weight_decay=0.0,              # Dory's own training uses none
     loop={
@@ -59,12 +60,13 @@ config before attaching the adapter. AlignTune's merge and HF rollout backend
 do this on their own.
 
 ```python
+import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM
 
 from aligntune.core.peft.loop_settings import apply_loop_card, read_loop_card
 
-base = AutoModelForCausalLM.from_pretrained("nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16", dtype="bfloat16")
+base = AutoModelForCausalLM.from_pretrained("nvidia/NVIDIA-Nemotron-Labs-Dory1.0-4B-BF16", dtype=torch.bfloat16)
 print(read_loop_card(adapter_dir))        # {"model_type": "dory", "num_passes": 3, ...}
 apply_loop_card(adapter_dir, base.config)  # sets the depth (and Dory's cache mode)
 model = PeftModel.from_pretrained(base, adapter_dir).eval()

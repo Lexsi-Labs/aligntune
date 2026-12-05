@@ -111,6 +111,22 @@ flowchart TD
     Extend a base model's vocabulary for a new language or domain, no
     retraining from scratch. See [Tokenization](advanced/tokenization.md).
 
+-   :material-magnify:{ .lg .middle } **Embedding fine-tuning**
+
+    ---
+
+    Train dense embedders, sparse retrievers and rerankers on Sentence
+    Transformers or Unsloth, with export for serving. See
+    [Embedding Fine-Tuning](embedding-finetuning/index.md).
+
+-   :material-repeat:{ .lg .middle } **Looped models**
+
+    ---
+
+    Post-train looped transformers (Dory 1.0, Inkling 2 Mini) with the loop
+    depth set or sampled per step, and evaluate them at several depths. See
+    [Looped Models](compatibility/looped-models.md).
+
 </div>
 
 ## Sixty seconds
@@ -165,7 +181,8 @@ flowchart TD
 ## Notebook recipes
 
 50+ interactive Colab notebooks covering models, backends, and dataset
-combinations live in the [notebooks index](notebooks.md).
+combinations live in the [notebooks index](notebooks.md). End-to-end studies
+with saved results and runtimes are in [Case Studies](notebooks/case-studies.md).
 
 ---
 
