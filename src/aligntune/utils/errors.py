@@ -189,7 +189,7 @@ class EnvironmentError(AlignTuneError):
 
         if "unsloth" in message.lower():
             suggestions.extend([
-                "Install unsloth: pip install unsloth",
+                "Install unsloth: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13",
                 "Check CUDA compatibility for your GPU"
             ])
 

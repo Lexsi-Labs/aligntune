@@ -223,11 +223,6 @@ processed_data/
 checkpoints/
 checkpoint-*/
 models/
-# Vendored unsloth ships an unsloth/models/ subpackage (FastLanguageModel,
-# loader, per-architecture code) - the bare "models/" rule above silently
-# dropped it from every `git add` (see third_party/unsloth/PATCH_NOTES.md).
-!third_party/unsloth/**/models/
-!third_party/unsloth/**/models/**
 outputs/
 output*/
 results/
@@ -253,6 +248,11 @@ HF_HOME/
 !/notebooks/*.ipynb
 !/notebooks/usecases/*.ipynb
 !/notebooks/unsloth/*.ipynb
+!/notebooks/case_studies/*.ipynb
+
+# Small data files that ship with the code
+!/examples/data/embedding/*.jsonl
+!/src/aligntune/eval/probes/*.jsonl
 
 # Unsloth specific
 unsloth_compiled_cache/

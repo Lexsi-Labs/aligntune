@@ -120,7 +120,7 @@ def check_unsloth_compatibility() -> Dict[str, Any]:
             info['error_message'] = str(e)
             info['suggestions'] = [
                 "CUDA symbol errors indicate version incompatibility",
-                "Try: pip install --upgrade unsloth",
+                "Try: pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13",
                 "Or: Use TRL backends instead (--backend trl)"
             ]
         elif 'flash_attn' in error_str or 'flash attention' in error_str:
@@ -136,7 +136,7 @@ def check_unsloth_compatibility() -> Dict[str, Any]:
             info['error_message'] = str(e)
             info['suggestions'] = [
                 "Unsloth not installed",
-                "Try: pip install unsloth",
+                "Try: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13",
                 "Or: Use TRL backends instead (--backend trl)"
             ]
         else:
@@ -144,7 +144,7 @@ def check_unsloth_compatibility() -> Dict[str, Any]:
             info['error_message'] = str(e)
             info['suggestions'] = [
                 "Unknown error occurred",
-                "Try: pip install --upgrade unsloth",
+                "Try: pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13",
                 "Or: Use TRL backends instead (--backend trl)"
             ]
     

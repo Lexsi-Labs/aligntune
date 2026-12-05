@@ -8,7 +8,12 @@
 #
 #   pip install aligntune                # from PyPI
 #
-# unsloth / unsloth_zoo / mergekit / tokenizer-extension are vendored inside the
-# package (see third_party/ and setup.py) - do NOT pip install them separately.
+# mergekit / tokenizer-extension are vendored inside the package (see third_party/
+# and setup.py) - do NOT pip install them separately.
+#
+# Unsloth is optional and not shipped with aligntune. For the Unsloth backend:
+#
+#   pip install "aligntune[unsloth]"
+#   pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13
 
 -e .

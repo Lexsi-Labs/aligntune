@@ -2,7 +2,7 @@
 # critical trees explicit so an sdist built without it is still complete.
 
 # Vendored third-party packages compiled into the wheel (see setup.py):
-# mergekit, unsloth, unsloth_zoo - their sources, data files, licenses and
+# mergekit and tokenizer-extension - their sources, data files, licenses and
 # patch notes must all ship inside the sdist.
 graft third_party
 recursive-exclude third_party *.pyc

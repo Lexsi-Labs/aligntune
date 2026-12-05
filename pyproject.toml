@@ -20,10 +20,10 @@ dynamic = ["version"]
 description = "AlignTune: Multi-backend alignment and fine-tuning library. Features TRL and Unsloth backends with complete RL coverage (DPO, PPO, GRPO, BOLT), 27+ reward functions, production-ready evaluation system, and unified configuration interface for LLM alignment."
 readme = "README.md"
 requires-python = ">=3.11"
-# AlignTune's own code is MIT. The wheel also bundles unmodified third-party
-# packages under their own licenses (unsloth/unsloth_zoo: Apache-2.0 with
-# AGPL-3.0 components; mergekit: LGPL-3.0). PEP 639 expression for the whole.
-license = "MIT AND Apache-2.0 AND AGPL-3.0-only AND LGPL-3.0-only"
+# AlignTune's own code is MIT. The wheel also bundles third-party packages under
+# their own licenses (mergekit: LGPL-3.0; tokenizer-extension: Apache-2.0).
+# PEP 639 expression for the whole. Unsloth is not bundled (see the unsloth extra).
+license = "MIT AND Apache-2.0 AND LGPL-3.0-only"
 license-files = [
     "LICENSE",
     "THIRD_PARTY_LICENSES.md",
@@ -104,7 +104,7 @@ dependencies = [
     # but that's stricter than reality: `from unsloth import
     # FastLanguageModel` was verified working against torch==2.11.0 already
     # installed in this project's dev environment (see
-    # third_party/unsloth/PATCH_NOTES.md). Left as a floor only, same
+    # Unsloth's notes). Left as a floor only, same
     # reasoning as the datasets pin above - don't force a downgrade of an
     # already-working torch install based on an unverified upstream cap.
     # Upper bound: without vLLM (now an extra) nothing holds torch down, and a
@@ -150,15 +150,11 @@ dependencies = [
     # vLLM is an extra (aligntune[vllm]): it pins its own torch and has no macOS wheel.
     "trl==1.7.1",
 
-    # unsloth and unsloth_zoo (2026.7.2) are vendored in-tree - see
-    # third_party/unsloth/PATCH_NOTES.md and
-    # third_party/unsloth_zoo/PATCH_NOTES.md (both include AGPL-3.0-licensed
-    # files alongside this project's own MIT-licensed code; see those files and
-    # THIRD_PARTY_LICENSES.md for what's AGPL-licensed and why) - rather
-    # than installed as separate distributions, so a plain
-    # `pip install aligntune` is enough. The entries below are their own
-    # runtime dependencies (unsloth_zoo itself is not listed - it's vendored,
-    # not pip-installed).
+    # Unsloth itself is not a dependency: it is installed separately with
+    # `pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13`
+    # (its metadata caps transformers, so it cannot be resolved with the pin
+    # above). AlignTune does not ship Unsloth code. The entries below are
+    # Unsloth's own runtime dependencies, kept here so the --no-deps install works.
     "wheel>=0.42.0",
     "packaging>=24.1",
     "tyro",
@@ -223,7 +219,10 @@ eval = ["lm-eval>=0.4.0"]
 wandb = ["wandb>=0.15.0"]
 # Unicode script detection for SentencePiece merge-rule validation (needs the system ICU headers).
 tokenizer = ["PyICU>=2.10"]
-# Faster attention and vision-model extras for the vendored Unsloth backend.
+# Optional packages the Unsloth backend uses: faster attention and vision-model support.
+# Unsloth itself cannot be listed here (its metadata caps transformers below the
+# pin above); install it after this extra with
+# `pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13`.
 unsloth = [
     "xformers>=0.0.27.post2; (\"linux\" in sys_platform or sys_platform == \"win32\") and (platform_machine == \"AMD64\" or platform_machine == \"x86_64\")",
     "diffusers",
@@ -346,9 +345,6 @@ factory = "aligntune.rewards.core:RewardFunctionFactory"
 # Vendored mergekit's own data files (architecture defs, chat templates)
 "mergekit._data.architectures" = ["*.json"]
 "mergekit._data.chat_templates" = ["*.jinja"]
-# Vendored unsloth_zoo's own data file (diffusion_studio UI), matching its
-# own upstream package-data declaration.
-"unsloth_zoo.diffusion_studio" = ["*.html"]
 
 
 # Black configuration

@@ -95,14 +95,14 @@ See [Algorithms Overview](../algorithms/overview.md) for what each algorithm doe
 ### TRL Backend
 
 - Python 3.11+
-- `transformers>=4.35.0`
-- `trl==1.7.1`
+- `transformers==5.24.1`
+- `trl==1.15.0`
 - CPU or GPU
 
 ### Unsloth Backend
 
 - Python 3.11+
-- `unsloth` / `unsloth_zoo`: vendored inside the `aligntune` wheel — no separate install; see [Unsloth Compatibility](../unsloth_compatibility.md) for the pinned version
+- `unsloth` / `unsloth_zoo`: not shipped with AlignTune; install `aligntune[unsloth]`, then `pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13`; see [Unsloth Compatibility](../unsloth_compatibility.md)
 - GPU required (CUDA)
 
 ## Performance Comparison

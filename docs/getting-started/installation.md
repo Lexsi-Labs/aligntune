@@ -49,8 +49,8 @@ models. Heavier or platform-specific packages are extras you add when you need t
 Combine them with a comma, for example `pip install "aligntune[eval,wandb]"`. `torch` is capped
 below 2.14 in the base install so that Unsloth can import.
 
-Unsloth (faster training on CUDA GPUs) needs no separate install — it is
-vendored inside the `aligntune` package. See [Unsloth](#unsloth) below.
+Unsloth (faster training on CUDA GPUs) is optional and installed in a second
+step. See [Unsloth](#unsloth) below.
 
 ### Install with `uv`
 
@@ -76,18 +76,20 @@ already includes it.
 
 ### Unsloth
 
-`unsloth` and `unsloth_zoo` (`2026.7.2`) are vendored the same way as mergekit
-— under `third_party/unsloth`, `third_party/unsloth_zoo`, built into the same
-wheel/editable install — so faster training needs no separate install step.
-`pip install aligntune` / `pip install -e .` already includes it.
+Unsloth is optional and is not shipped with AlignTune. To use the Unsloth
+backend, install it in a second step, at the tested release:
 
-Vendoring is required here, not just convenient: Unsloth's published metadata
-caps `transformers<=5.5.0` and `trl<=0.24.0`, while this project pins
-`transformers==5.14.1` and `trl==1.7.1`. Letting `pip`/`uv` resolve Unsloth's
-declared dependencies normally would downgrade the whole transformers/trl stack
-(breaking everything else) or fail to resolve at all. Do **not** run
-`pip install unsloth` yourself — a separate copy would shadow the vendored one
-and drag in those incompatible pins.
+```bash
+pip install "aligntune[unsloth]"
+pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13
+```
+
+`--no-deps` is needed because Unsloth's published metadata caps
+`transformers<=5.17.0`, while AlignTune pins `transformers==5.24.1` and
+`trl==1.15.0`; letting pip resolve Unsloth's declared dependencies would
+downgrade transformers. Unsloth is under its own licence (see
+`THIRD_PARTY_LICENSES.md`). Without it, everything except `backend="unsloth"`
+works.
 
 Unsloth still requires a CUDA-capable GPU at run time; without one AlignTune
 falls back to the TRL backend. See
@@ -150,9 +152,9 @@ print(f"CUDA device: {torch.cuda.get_device_name(0) if torch.cuda.is_available()
 
 ## Unsloth Setup
 
-Unsloth is vendored inside AlignTune (see [Unsloth](#unsloth) above) — there is
-nothing extra to install. It is used automatically when a CUDA-capable GPU is
-available; otherwise AlignTune falls back to the TRL backend.
+Install Unsloth as shown in [Unsloth](#unsloth) above. Once installed, it is used
+automatically when a CUDA-capable GPU is available; otherwise AlignTune falls
+back to the TRL backend.
 
 ### Verify Unsloth
 

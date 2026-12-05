@@ -65,7 +65,7 @@ def _get_unsloth_fix_suggestion(error_type, env_info):
             "CUDA symbol errors indicate version incompatibility between PyTorch and Unsloth",
             f"Current PyTorch: {env_info.get('pytorch_version', 'unknown')}",
             f"Current CUDA: {env_info.get('cuda_version', 'unknown')}",
-            "Try: pip install --upgrade unsloth",
+            "Try: pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13",
             "Or: Use TRL backends instead (--backend trl)"
         ],
         'flash_attention_error': [
@@ -80,7 +80,7 @@ def _get_unsloth_fix_suggestion(error_type, env_info):
         ],
         'missing_dependency': [
             "Unsloth or its dependencies are not installed",
-            "Try: pip install unsloth",
+            "Try: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13",
             "Or: Use TRL backends instead (--backend trl)"
         ],
         'not_implemented': [
@@ -90,7 +90,7 @@ def _get_unsloth_fix_suggestion(error_type, env_info):
         'unknown_error': [
             "Unknown error occurred during Unsloth import",
             "Check logs for more details",
-            "Try: pip install --upgrade unsloth",
+            "Try: pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13",
             "Or: Use TRL backends instead (--backend trl)"
         ]
     }
@@ -556,6 +556,6 @@ def get_missing_dependencies() -> list:
         missing.append("TRL: pip install trl")
     
     if not UNSLOTH_AVAILABLE:
-        missing.append("Unsloth: pip install unsloth")
+        missing.append("Unsloth: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13")
     
     return missing

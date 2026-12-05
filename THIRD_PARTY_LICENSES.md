@@ -3,22 +3,23 @@
 AlignTune's own code is distributed under the MIT License (see [LICENSE](LICENSE)).
 The published `aligntune` wheel bundles third-party packages under their own
 licenses, so its PEP 639 license expression is
-`MIT AND Apache-2.0 AND AGPL-3.0-only AND LGPL-3.0-only`. License map:
+`MIT AND Apache-2.0 AND LGPL-3.0-only`. License map:
 
 | Path | License | Notes |
 |---|---|---|
-| `src/aligntune/` | MIT | AlignTune's own code |
-| `third_party/unsloth/`, `third_party/unsloth_zoo/` | Apache-2.0 with AGPL-3.0 components | vendored unmodified; used only by the optional `unsloth` backend |
+| `src/aligntune/` | MIT | AlignTune's own code, except the directory below |
+| `src/aligntune/backends/native/ppo/` | Apache-2.0 | PPO trainer files copied from TRL 1.7.1 (see section 3) |
 | `third_party/mergekit/` | LGPL-3.0 | vendored with two compatibility patches (see its PATCH_NOTES) |
 | `third_party/tokenizer-extension/` | Apache-2.0 | vendored |
+| Unsloth (`aligntune[unsloth]`, not bundled) | see section 4 | optional; installed separately by the user |
 | CuratorKIT (`aligntune[curation]`, not bundled) | Lexsi Labs Source Available License v1.1 | optional; noncommercial |
 
-**If you use the `unsloth` backend, AGPL-3.0 applies to that component**, including
-its network-service source-availability clause (AGPL §13). The default `trl`
-backend does not execute any AGPL-licensed code. It vendors four third-party projects directly
-and depends on several others at install/runtime. Each remains under its own
-license; the ones with non-permissive or otherwise notable terms are detailed
-below.
+AlignTune does not ship any GPL or AGPL code: none is in this repository, the
+sdist or the wheel, and `scripts/check_licences.py` fails CI if any appears. It
+vendors two third-party projects directly, contains a few source files copied
+from TRL, and depends on several others at install/runtime. Each remains under
+its own license; the ones with non-permissive or otherwise notable terms are
+detailed below.
 
 ---
 
@@ -47,23 +48,7 @@ to obtain, inspect, and relink a modified version of the LGPL component.
 
 ---
 
-## 2. unsloth (vendored, patched)
-
-- **Upstream:** https://github.com/unslothai/unsloth
-- **License:** Apache-2.0, except `unsloth/kernels/moe/`, `unsloth/utils/prefix_grouper.py` + `prefix_grouper_kernel.py`, and one function in `unsloth/models/rl_replacements.py`, which are AGPL-3.0.
-- **Vendored at:** `third_party/unsloth/`.
-
----
-
-## 3. unsloth_zoo (vendored, patched)
-
-- **Upstream:** https://github.com/unslothai/unsloth-zoo
-- **License:** Apache-2.0, except `fused_losses/`, `mlx/`, `stubs/`, the MoE-related files under `temporary_patches/`, `model_lists.py`, `gated_delta_vjp.py`, `hf_cache_state.py`, `hf_xet_fallback.py`, and `pad_token.py`, which are AGPL-3.0.
-- **Vendored at:** `third_party/unsloth_zoo/`.
-
----
-
-## 4. tokenizer-extension (vendored, verbatim)
+## 2. tokenizer-extension (vendored, verbatim)
 
 - **Upstream:** https://github.com/taidopurason/tokenizer-extension
 - **License:** Apache-2.0 — see `third_party/tokenizer-extension/LICENSE` for
@@ -78,6 +63,60 @@ to obtain, inspect, and relink a modified version of the LGPL component.
 
 Apache-2.0 permits redistribution inside the AlignTune wheel; the vendored
 copy keeps its own `LICENSE`.
+
+---
+
+## 3. TRL: PPO trainer (source files copied into `src/aligntune/`)
+
+- **Upstream:** TRL (Transformer Reinforcement Learning), The HuggingFace Team —
+  https://github.com/huggingface/trl
+- **Version copied:** 1.7.1 (tag `v1.7.1`).
+- **License:** Apache License 2.0 — full text at
+  `src/aligntune/backends/native/ppo/LICENSE` (TRL's own `LICENSE` file at that
+  tag), listed in `license-files` in `pyproject.toml` so it ships in the built
+  distribution. TRL has no `NOTICE` file at that tag.
+- **Location:** `src/aligntune/backends/native/ppo/`. These files remain under
+  Apache-2.0; AlignTune's MIT license does not replace it for them.
+
+  | File here | Original path in TRL 1.7.1 |
+  |---|---|
+  | `ppo_trainer.py` | `trl/experimental/ppo/ppo_trainer.py` |
+  | `ppo_config.py` | `trl/experimental/ppo/ppo_config.py` |
+  | `__init__.py` | `trl/experimental/ppo/__init__.py` |
+  | `utils.py` | `selective_log_softmax` from `trl/trainer/utils.py`; `first_true_indices` and `get_reward` from `trl/experimental/utils.py` |
+
+- **Modifications:** `ppo_config.py` differs from the original in its import
+  lines only. `ppo_trainer.py` has changed imports and three behaviour
+  changes, listed in its file header: a positive `max_steps` bounds the number
+  of updates; `generate()` returns the model's raw logits over the sampling
+  temperature instead of the scores left after generation's logits processors;
+  and generation sets `repetition_penalty` explicitly. `__init__.py` drops the
+  exports of the value-head module, which is not copied; `utils.py` gathers
+  three functions, bodies unchanged, with the imports they need. Each file
+  keeps TRL's copyright and license header and carries a note saying where it
+  came from and what was changed.
+- **Why copied:** TRL removed `trl.experimental.ppo` in 1.13.0. The rest of TRL
+  is still used as an installed dependency (section 5).
+
+---
+
+## 4. Unsloth (optional, not bundled)
+
+**unsloth** and **unsloth_zoo**: https://github.com/unslothai/unsloth, https://github.com/unslothai/unsloth-zoo
+Used only by the optional Unsloth backend. AlignTune does not ship any
+Unsloth code: it is not in this repository, the sdist or the wheel (a CI
+check, `scripts/check_licences.py`, fails if any GPL/AGPL file appears).
+You install it yourself, after the `aligntune[unsloth]` extra, with
+`pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13`
+(`--no-deps` because Unsloth's declared pins cap transformers below the
+version AlignTune requires). As upstream declares it for 2026.11.13:
+`unsloth`'s package metadata says Apache-2.0, but most of its source files
+carry `AGPL-3.0-only` headers; `unsloth_zoo`'s metadata says
+LGPL-3.0-or-later, and most of its source files carry AGPL-3.0 headers.
+Those terms apply to your installed copy, not to AlignTune. AlignTune's
+only runtime change to it is a small fix written from scratch in
+`src/aligntune/backends/unsloth/patches.py`, applied only on the tested
+release.
 
 ---
 
