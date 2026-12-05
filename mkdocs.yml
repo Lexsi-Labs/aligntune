@@ -1,6 +1,6 @@
 site_name: AlignTune
 site_description: Comprehensive fine-tuning library for SFT and RL training with multi-backend support
-site_author: AlignTune Contributors
+site_author: Pratinav Seth (Lexsi Labs, AI Safety)
 site_url: https://aligntune.lexsi.ai/
 
 repo_name: Lexsi-Labs/aligntune
@@ -13,7 +13,7 @@ exclude_docs: |
   README.md
 
 copyright: >
-  Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a>
+  Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a> &middot; Maintained by Pratinav Seth (Lexsi Labs, AI Safety)
 
 theme:
   name: material
