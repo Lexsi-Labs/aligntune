@@ -9,7 +9,7 @@ import logging
 import os
 from typing import Dict, Any, Optional, List
 
-from aligntune.core.distill.config import UnifiedDistillConfig
+from aligntune.core.distill.config import UnifiedDistillConfig, student_peft
 from aligntune.core.distill.trainer_base import DistillTrainerBase
 from aligntune.core.precision_handler import PrecisionHandler
 from aligntune.core.callbacks import TrainerCallback
@@ -89,7 +89,7 @@ class TRLDistillationTrainer(DistillTrainerBase):
                 self.trust_remote_code = orig.trust_remote_code
                 self.model_init_kwargs = orig.model_init_kwargs or {}
                 self.use_unsloth = orig.use_unsloth
-                self.peft = type('obj', (object,), {'enabled': orig.use_peft})()
+                self.peft = student_peft(orig)  # with the LoRA settings, not only `enabled`
 
         class MinimalConfig:
             def __init__(self, model_config):

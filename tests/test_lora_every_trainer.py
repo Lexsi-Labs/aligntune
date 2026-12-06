@@ -26,11 +26,14 @@ ROWS = [
     ({}, {"r": 16, "lora_alpha": 32, "lora_dropout": 0.05, "use_rslora": False, "init_lora_weights": True,
           "target_modules": {"q_proj", "k_proj", "v_proj", "o_proj"}}),
     ({"lora_r": 8}, {"r": 8}),
+    ({"lora_dropout": 0.2}, {"lora_dropout": 0.2}),
+    ({"lora_target_modules": ["q_proj"]}, {"target_modules": {"q_proj"}}),
     ({"use_rslora": True}, {"use_rslora": True}),
     ({"rslora_enabled": True}, {"use_rslora": True}),
     ({"init_lora_weights": False}, {"init_lora_weights": False}),
 ]
-ROW_IDS = ["defaults", "lora_r", "use_rslora", "rslora_enabled", "init_lora_weights"]
+ROW_IDS = ["defaults", "lora_r", "lora_dropout", "lora_target_modules", "use_rslora", "rslora_enabled",
+           "init_lora_weights"]
 
 
 @pytest.fixture(scope="module")
@@ -55,13 +58,24 @@ def tiny(tmp_path_factory):
 
 
 def _build(kind, name, tiny, tmp_path, **lora):
-    from aligntune.core.backend_factory import create_rl_trainer
+    from aligntune.core.backend_factory import create_distill_trainer, create_rl_trainer
 
-    return create_rl_trainer(
-        model_name=tiny, dataset_name="unused", algorithm=name, backend="trl", output_dir=str(tmp_path),
-        use_peft=True, device_map="cpu", max_steps=1, loggers=[],
-        rewards=[{"type": "length", "weight": 1.0}], **lora,
+    if kind == "rl":
+        return create_rl_trainer(
+            model_name=tiny, dataset_name="unused", algorithm=name, backend="trl", output_dir=str(tmp_path),
+            use_peft=True, device_map="cpu", max_steps=1, loggers=[],
+            rewards=[{"type": "length", "weight": 1.0}], **lora,
+        )
+    extra = {
+        "distillation": {},
+        "sdft": {"teacher_model": None, "teacher_model_kind": "base"},
+    }[name]
+    options = dict(
+        student_model=tiny, teacher_model=tiny, dataset_name="unused", backend="trl", output_dir=str(tmp_path),
+        use_peft=True, max_steps=1, loggers=["none"],
     )
+    options.update(extra)
+    return create_distill_trainer(**options, **lora)
 
 
 def _adapter_config(trainer):
@@ -76,7 +90,8 @@ def _plain(value):
     return set(value) if isinstance(value, (set, list, tuple)) else value
 
 
-TRAINERS = [("rl", "counterfact_grpo")]
+# The distillation students share one helper on both backends; the TRL route is built here.
+TRAINERS = [("rl", "counterfact_grpo"), ("distill", "distillation"), ("distill", "sdft")]
 
 
 @pytest.mark.parametrize("given, expected", ROWS, ids=ROW_IDS)

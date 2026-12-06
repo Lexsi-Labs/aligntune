@@ -95,6 +95,7 @@ class DistillModelConfig:
     # Advanced PEFT methods
     dora_enabled: bool = False
     rslora_enabled: bool = False
+    init_lora_weights: Union[bool, str] = True
     loftq_init: bool = False
     pissa_init: bool = False
 
@@ -129,6 +130,21 @@ class DistillModelConfig:
 
         if self.device_map is None:
             self.device_map = "auto"
+
+
+def student_peft(model: DistillModelConfig) -> Any:
+    """The student's LoRA settings, in the shape PEFTFactory reads from ``config.model.peft``."""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        enabled=model.use_peft,
+        lora_r=model.lora_r,
+        lora_alpha=model.lora_alpha,
+        lora_dropout=model.lora_dropout,
+        target_modules=model.lora_target_modules,
+        use_rslora=model.rslora_enabled,
+        init_lora_weights=model.init_lora_weights,
+    )
 
 
 @dataclass
