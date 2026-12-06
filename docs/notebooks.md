@@ -4,7 +4,7 @@ This page contains a collection of interactive Colab and local Jupyter notebooks
 
 For local setup instructions see [Local Notebooks](notebooks/local.md); for the
 full Colab demo table see [Demo Notebooks](notebooks/demo.md). End-to-end
-studies with saved results (embedding fine-tuning on FiQA, looped models) are
+studies with saved results (embedding fine-tuning on FiQA, a retriever plus reranker, looped models) are
 in [Case Studies](notebooks/case-studies.md).
 
 ---

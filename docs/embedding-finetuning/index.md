@@ -80,7 +80,8 @@ python -m aligntune.cli.finetune BAAI/bge-reranker-v2-m3 rows.jsonl --method emb
 ```
 
 Worked examples: the FiQA case-study notebooks in `notebooks/case_studies/`
-(`embedding_st_fiqa.ipynb`, `embedding_unsloth_fiqa.ipynb`); see
+(`embedding_st_fiqa.ipynb`, `embedding_st_fiqa_mps.ipynb`, `embedding_unsloth_fiqa.ipynb`) and the
+retriever plus reranker notebook `rag_retriever_reranker_fiqa.ipynb`; see
 [Case Studies](../notebooks/case-studies.md).
 
 Serving export (vLLM, llama.cpp GGUF, Ollama) goes through `aligntune export`;

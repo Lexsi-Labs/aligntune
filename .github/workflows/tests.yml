@@ -67,6 +67,9 @@ jobs:
             tests/test_case_study_embedding_unsloth.py \
             tests/test_case_study_loop_dory_trl.py \
             tests/test_case_study_loop_inkling_unsloth.py \
+            tests/test_case_study_embedding_st_mps.py \
+            tests/test_case_study_rag_retriever_reranker.py \
+            tests/test_case_study_loop_dory_hindi_safety.py \
             tests/test_check_licences.py \
             tests/test_distillation_trl115.py \
             tests/test_embedding_datasets.py \

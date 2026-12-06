@@ -27,7 +27,7 @@ token.
 | Dory 1.0 4B | SFT (fixed or sampled depth, Loop Dropout), DPO, ORPO, GRPO | Refused before loading |
 | Inkling 2 Mini | Not for one 48 GB GPU: the 4-bit load cannot quantize the packed expert weights (about 47 GiB). For a bf16 load with `device_map="auto"` (part on CPU) and a short LoRA run, see [Inkling 2 Mini](#inkling-2-mini) | 4-bit QLoRA SFT at a fixed depth (recipe `inkling2_mini_qlora.yaml`); `loop.sampling` refused |
 
-Worked examples: `loop_dory_trl.ipynb` and `loop_inkling_unsloth.ipynb` in
+Worked examples: `loop_dory_trl.ipynb`, `loop_dory_hindi_safety.ipynb` and `loop_inkling_unsloth.ipynb` in
 [Case Studies](../notebooks/case-studies.md).
 
 ## Python quick start

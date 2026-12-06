@@ -220,16 +220,19 @@ Full breakdown by number range: **[docs/notebooks.md](https://github.com/Lexsi-L
 
 ### Case studies
 
-`notebooks/case_studies/` holds four executed, end-to-end case studies (GPU runs, outputs saved):
+`notebooks/case_studies/` holds seven executed, end-to-end case studies (outputs saved; six run on a GPU, one on an Apple Silicon Mac):
 
 | Notebook | What it does |
 |---|---|
 | `embedding_st_fiqa.ipynb` | Fine-tunes `BAAI/bge-base-en-v1.5` for financial QA (FiQA) on the Sentence Transformers backend; MNRL against teacher distillation, with Climate-FEVER as an untrained domain |
+| `embedding_st_fiqa_mps.ipynb` | The same case study sized to run end to end on an Apple Silicon Mac (MPS) in under 40 minutes; picks cuda, then mps, then cpu |
 | `embedding_unsloth_fiqa.ipynb` | The same study with a LoRA adapter on `google/embeddinggemma-300m` on the Unsloth backend, plus merge and export |
 | `loop_dory_trl.ipynb` | Post-trains the looped transformer Dory 1.0 4B on the TRL backend: SFT with a sampled loop depth, accuracy, speed and memory per depth, loop card reload, and a safety check |
 | `loop_inkling_unsloth.ipynb` | 4-bit QLoRA of the looped mixture-of-experts model Inkling 2 Mini on the Unsloth backend, with per-depth accuracy, speed and memory |
+| `rag_retriever_reranker_fiqa.ipynb` | A fine-tuned retriever followed by a fine-tuned reranker on FiQA and SciFact: quality and latency of each stage, and when the reranker pays for itself |
+| `loop_dory_hindi_safety.ipynb` | Hindi post-training of Dory 1.0 4B (SFT, then DPO on its own preference pairs) and the refusal gap between Hindi and English |
 
-Runtimes and three more studies to come are listed in
+Runtimes and the study still to come are listed in
 [docs/notebooks/case-studies.md](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/notebooks/case-studies.md).
 Embedding fine-tuning (dense, sparse and reranker models) is described in
 [docs/embedding-finetuning/](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/embedding-finetuning/index.md), and looped models
