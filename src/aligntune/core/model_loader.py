@@ -204,6 +204,47 @@ def _unsloth_loop_model_type(loop_config: Any) -> Optional[str]:
     return None
 
 
+def _env_int(name: str) -> Optional[int]:
+    """The environment variable as an int, None when it is unset, empty or not a number."""
+    import os
+    try:
+        return int(os.environ.get(name, ""))
+    except ValueError:
+        return None
+
+
+def resolve_device_map(device_map: Any, cuda_available: bool) -> Any:
+    """Where to place the model. Under distributed training each process takes its own GPU.
+
+    Distributed means device_map "ddp", Accelerate's DDP/FSDP variables, or, with CUDA, a launcher such as
+    torchrun (WORLD_SIZE > 1) and the default "auto": transformers refuses to train a model placed with "auto"
+    in any distributed mode. Without CUDA, "auto" becomes None (also for a CPU launch with WORLD_SIZE > 1).
+    """
+    import os
+    is_ddp = (device_map in ["DDP", "ddp"] or os.environ.get("ACCELERATE_USE_DDP") == "true"
+              or os.environ.get("ACCELERATE_USE_FSDP") == "true"
+              or (device_map == "auto" and cuda_available and (_env_int("WORLD_SIZE") or 1) > 1))
+    if is_ddp:
+        local_rank = _env_int("LOCAL_RANK")  # set by torchrun and accelerate launch; no process group needed to read it
+        if "LOCAL_RANK" in os.environ and local_rank is None:  # Accelerate would raise on it too
+            logger.warning(f"LOCAL_RANK={os.environ['LOCAL_RANK']!r} is not a number, falling back to 'auto'")
+            return "auto"
+        if local_rank is not None:
+            device_map = {"": local_rank}
+        else:
+            try:
+                from accelerate import PartialState
+                device_map = {"": PartialState().process_index}
+            except ImportError:
+                logger.warning("Accelerate not available for DDP device mapping, falling back to 'auto'")
+                return "auto"
+        logger.info(f"DDP/FSDP mode detected: setting device_map={device_map}")
+        return device_map
+    if device_map == "auto" and not cuda_available:
+        return None
+    return device_map
+
+
 def build_model(
     config: Any, 
     task_type: TaskType,
@@ -473,21 +514,7 @@ def build_model(
                     logger.warning("BitsAndBytes not available.")
 
             # Check for DDP/Accelerate device mapping
-            device_map = getattr(config.model, 'device_map', 'auto')
-            import os
-            is_ddp = device_map in ["DDP", "ddp"] or os.environ.get("ACCELERATE_USE_DDP") == "true" or os.environ.get("ACCELERATE_USE_FSDP") == "true"
-
-            if is_ddp:
-                try:
-                    from accelerate import PartialState
-                    device_string = PartialState().process_index
-                    device_map = {"": device_string}
-                    logger.info(f"DDP/FSDP mode detected: setting device_map={{'': {device_string}}}")
-                except ImportError:
-                    logger.warning("Accelerate not available for DDP device mapping, falling back to 'auto'")
-                    device_map = "auto"
-            elif device_map == "auto" and not torch.cuda.is_available():
-                device_map = None
+            device_map = resolve_device_map(getattr(config.model, 'device_map', 'auto'), torch.cuda.is_available())
 
             model_kwargs = {
                 'torch_dtype': dtype,
