@@ -94,7 +94,8 @@ print(format_depth_table(rows))
 - `trl==1.15.0`. trl 1.15's fused LM head multiplies hidden states by
   `lm_head.weight` and skips a custom `lm_head.forward`; AlignTune swaps in a
   full-logits head for such models (Dory 1.0) and also when trl's Triton
-  kernel or CUDA is missing (macOS, CPU). See
+  kernel or CUDA is missing (macOS, CPU), and logs the swap once per run as
+  a warning, from rank 0 (it costs the memory of full logits). See
   `src/aligntune/backends/trl/fused_head.py`.
 - Inkling works only with the eager attention backend. SDPA and flash
   attention are refused.
@@ -277,7 +278,8 @@ adapted only when named as `self_attn.gate_proj`.
 
 `aligntune_loop.json` records the `model_type`, the pass count and the cache
 mode (Dory only). It is written next to the saved weights on every trainer
-save. It is also written into each `checkpoint-N` folder: by AlignTune's
+save, including the RL trainers that save through the HF trainer's
+`save_model()` (GRPO, GBMPO, PACE, PPO, online DPO). It is also written into each `checkpoint-N` folder: by AlignTune's
 Hugging Face callback where a trainer passes it, by a small card callback that
 the RL trainer base adds to the other RL trainers, and by the trainer base's own
 `save_checkpoint`. When
@@ -335,14 +337,22 @@ change the config, so set `model.loop` to match the card.
 
 `EvalConfig(loop_depths=[1, 2, 3, 4], ...)` makes `run_eval` score the model at
 each loop count and return one row per depth under `loop_depth_rows`:
-accuracy (when every row carries an `answer` or `reference`; an answer of `0`
-counts), `task_refusal_kw` (the keyword-matched refusal share on the task
-prompts), over-refusal on AlignTune's benign refusal probes
+accuracy (maths tasks only, `task_type="math"`, when every row carries a
+reference; an answer of `0` counts; graded by the same `math_accuracy` metric
+as the main pass), `task_refusal_kw` (the keyword-matched refusal share on the
+task prompts; left out when no task row is left), over-refusal on AlignTune's benign refusal probes
 (sent through the chat template when `apply_chat_template` is on), wall time
 and peak CUDA memory (the maximum over all visible devices, resident weights
 included). Prompts and probes are generated in batches of `batch_size`.
 `loop_depths` with vLLM is refused before the model loads, and on a non-looped
-model right after loading. Generation is greedy on the dataset's `prompt` column, up to
+model right after loading. Every depth generates from the prompts and
+scores against the references the main pass uses (same columns, chat template
+and per-row template kwargs), so a raw GSM8K reference ending in `#### <n>` is
+graded on `n`. A reference that holds no number (a word, a set) is graded with
+the MATH grader, in the main pass and in the depth rows alike. A reference whose
+digits sit inside symbolic maths, such as `\frac{1}{2}`, is read as its last number
+(`2`) by both passes, so those MATH-style answers are not scored correctly.
+Generation is greedy, up to
 `EvalConfig.max_new_tokens` (512 by default). The previous loop count is
 restored afterwards. The helpers
 are in `aligntune.eval.loop_depths` (`loop_depth`, `evaluate_at_depths`,
