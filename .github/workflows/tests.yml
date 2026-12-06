@@ -71,6 +71,13 @@ jobs:
             tests/test_case_study_rag_retriever_reranker.py \
             tests/test_case_study_loop_dory_hindi_safety.py \
             tests/test_release_version.py \
+            tests/test_data_curator_rows.py \
+            tests/test_device_map_distributed.py \
+            tests/test_grpo_reward_batching.py \
+            tests/test_lora_every_trainer.py \
+            tests/test_merge_adapter_in_place.py \
+            tests/test_sft_resume_checkpoints.py \
+            tests/test_unsloth_gradient_checkpointing.py \
             tests/test_check_licences.py \
             tests/test_distillation_trl115.py \
             tests/test_embedding_datasets.py \
