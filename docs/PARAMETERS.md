@@ -180,6 +180,7 @@ processed `DatasetDict` to the trainer.
 | `seed` | int | `42` | Training and split reproducibility seed |
 | `data_seed` | int | `None` | Optional separate data-loader seed |
 | `extra_params` | Dict | `{}` | Additional factory keyword arguments forwarded to backend configuration |
+| `merge_base_model` | str | `None` | The unquantized base (path or Hub id) a 4-bit or 8-bit LoRA run is merged into for `push_merged_to_hub`, `push_quantized_to_hub` and `push_gguf_to_hub`. `None` reloads the adapter's own base on the CPU, or merges in place with a warning when that base is itself quantized (a `*-bnb-4bit` repo). Ignored for full-precision runs and by `export_format` auto-export. See [merged pushes of a 4-bit or 8-bit run](user-guide/model-management.md#merged-pushes-of-a-4-bit-or-8-bit-run) |
 
 ### Evaluation Configuration (`EvaluationConfig`)
 
@@ -363,6 +364,7 @@ processed `DatasetDict` to the trainer.
 | `use_liger_loss` | bool | `None` | Use Liger loss |
 | `gradient_checkpointing_kwargs` | Dict | `{"use_reentrant": False}` | Gradient checkpointing args |
 | `group_by_length` | bool | `False` | Group sequences by length |
+| `merge_base_model` | str | `None` | The unquantized base (path or Hub id) a 4-bit or 8-bit LoRA run is merged into for `push_merged_to_hub`, `push_quantized_to_hub` and `push_gguf_to_hub`. `None` reloads the adapter's own base on the CPU, or merges in place with a warning when that base is itself quantized (a `*-bnb-4bit` repo). Ignored for full-precision runs and by `export_format` auto-export. See [merged pushes of a 4-bit or 8-bit run](user-guide/model-management.md#merged-pushes-of-a-4-bit-or-8-bit-run) |
 
 ### Sample Logging Configuration (`SampleLoggingConfig`)
 

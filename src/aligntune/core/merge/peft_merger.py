@@ -161,6 +161,42 @@ def _grow_embeddings_for_adapter(model, adapter_path: str, tokenizer: Optional[o
         model.resize_token_embeddings(target)
 
 
+def _is_bnb_quantized(model) -> bool:
+    """True for a model loaded in 4-bit or 8-bit by bitsandbytes (PeftModel forwards the attribute)."""
+    return bool(getattr(model, "is_loaded_in_4bit", False) or getattr(model, "is_loaded_in_8bit", False))
+
+
+def _adapter_base_ref(model) -> Optional[str]:
+    peft_cfg = model.peft_config
+    adapter_cfg = peft_cfg.get("default") or next(iter(peft_cfg.values()))
+    return getattr(adapter_cfg, "base_model_name_or_path", None)
+
+
+def _unquantized_base(model, base_ref, transformers) -> Optional[str]:
+    """The base to reload on the CPU for a quantized model's merge, or None to merge it in place.
+
+    ``base_ref`` is a path or Hub id the caller gave, or True for the adapter's own base.
+    """
+    if not isinstance(base_ref, str):
+        base_ref = _adapter_base_ref(model)
+    if not base_ref:
+        raise ValueError(
+            "The quantized model's adapter config has no base_model_name_or_path, so its base cannot be "
+            "reloaded for the merge. Pass reload_quantized_base=<unquantized base path or id>, or False to "
+            "merge the quantized model in place."
+        )
+    quantization = getattr(transformers.AutoConfig.from_pretrained(base_ref), "quantization_config", None)
+    if quantization:
+        method = quantization.get("quant_method") if isinstance(quantization, dict) else quantization
+        logger.warning(
+            f"{base_ref} is itself quantized ({method}), so reloading it would load it quantized again: merging "
+            "the quantized model in place. Pass reload_quantized_base=<unquantized base path or id> "
+            "(e.g. the model the -bnb-4bit repo was made from) to merge into full-precision weights."
+        )
+        return None
+    return base_ref
+
+
 class PEFTMerger(BaseMerger):
     """
     Merges a LoRA adapter into its base model using ``peft.PeftModel.merge_and_unload()``.
@@ -182,6 +218,8 @@ class PEFTMerger(BaseMerger):
         provenance: Optional[dict] = None,
         legacy_config_fields: bool = True,
         keep_base_config: bool = False,
+        max_shard_size: Union[int, str] = "5GB",
+        reload_quantized_base: Union[bool, str] = True,
     ) -> str:
         """
         Merge a LoRA adapter into a base model.
@@ -207,6 +245,20 @@ class PEFTMerger(BaseMerger):
                 instead of the re-serialized one (``vocab_size`` and dtype are
                 taken from the merged model). Falls back to the merged config
                 if the base config can't be found.
+            max_shard_size: Largest weight file written (``save_pretrained``'s
+                ``max_shard_size``).
+            reload_quantized_base: An already loaded model is merged where it
+                is (on the device it was trained on: nothing is read again). A
+                4-bit or 8-bit model cannot be merged exactly there, so by
+                default its adapter is saved to a temporary folder and merged
+                into a fresh copy of the base loaded on the CPU in
+                ``torch_dtype``. The base is the adapter's
+                ``base_model_name_or_path``, or the path or Hub id given here
+                instead of True. A base whose own config is quantized (e.g. a
+                ``*-bnb-4bit`` repo) would load quantized again, so the model is
+                then merged in place with a warning: give the unquantized
+                base's path or id to merge into full-precision weights. Set
+                False to always merge the quantized model in place.
 
         Returns:
             Absolute path to the merged model directory
@@ -282,9 +334,18 @@ class PEFTMerger(BaseMerger):
                 tokenizer.pad_token = tokenizer.eos_token
 
         else:
-            # Already loaded model
+            # Already loaded model: merged on the device it is on.
             model = base_model
             base_model_path = None
+
+            if reload_quantized_base and adapter_path is None and isinstance(model, peft.PeftModel) \
+                    and _is_bnb_quantized(model):
+                base_ref = _unquantized_base(model, reload_quantized_base, transformers)
+                if base_ref is not None:
+                    return self._merge_quantized_on_cpu(
+                        model, base_ref, reload_quantized_base, output_path, tokenizer, torch_dtype, provenance,
+                        legacy_config_fields, keep_base_config, max_shard_size,
+                    )
 
             if adapter_path is not None:
                 _apply_adapter_loop_card(adapter_path, model)
@@ -302,7 +363,7 @@ class PEFTMerger(BaseMerger):
         # Check if model is PEFT model
         if not isinstance(model, peft.PeftModel):
             logger.warning("Model is not a PEFT model. Saving without merging.")
-            model.save_pretrained(str(output_path))
+            model.save_pretrained(str(output_path), max_shard_size=max_shard_size)
             if tokenizer:
                 tokenizer.save_pretrained(str(output_path))
             self._finalize_config(output_path, base_model_path, legacy_config_fields, keep_base_config)
@@ -331,7 +392,7 @@ class PEFTMerger(BaseMerger):
 
         # Save merged model
         logger.info(f"Saving merged model to: {output_path}")
-        merged_model.save_pretrained(str(output_path))
+        merged_model.save_pretrained(str(output_path), max_shard_size=max_shard_size)
         _save_merged_loop_card(adapter_path, output_path, merged_model)
 
         if tokenizer:
@@ -344,6 +405,32 @@ class PEFTMerger(BaseMerger):
 
         logger.info(f"✓ LoRA merge complete: {output_path}")
         return str(output_path.resolve())
+
+    def _merge_quantized_on_cpu(self, model, base_ref, explicit_base, output_path, tokenizer, torch_dtype,
+                                provenance, legacy_config_fields, keep_base_config,
+                                max_shard_size) -> str:
+        """Merge the adapter of a 4-bit / 8-bit model into an unquantized base loaded on the CPU."""
+        import tempfile
+
+        from aligntune.core.peft.loop_settings import loop_card_config, write_loop_card
+
+        if provenance is None:
+            # The adapter only exists in memory; its temporary folder is deleted after the merge, so it is
+            # not recorded. The base is: the one the caller gave, else the adapter config's.
+            provenance = build_provenance(
+                "merge_lora", base_model=base_ref if isinstance(explicit_base, str) else _adapter_base_ref(model),
+            )
+        logger.info(f"Model is quantized: merging its adapter into {base_ref} loaded on the CPU")
+        with tempfile.TemporaryDirectory() as adapter_dir:
+            model.save_pretrained(adapter_dir)
+            # Keep the trained loop depth: the reload applies the adapter folder's card.
+            write_loop_card(adapter_dir, loop_card_config(model))
+            return self.merge_lora(
+                base_model=str(base_ref), output_path=str(output_path), adapter_path=adapter_dir,
+                tokenizer=tokenizer, torch_dtype=torch_dtype, provenance=provenance,
+                legacy_config_fields=legacy_config_fields, keep_base_config=keep_base_config,
+                max_shard_size=max_shard_size,
+            )
 
     @staticmethod
     def _finalize_config(

@@ -294,6 +294,10 @@ class TrainingConfig:
     enable_thinking: bool = False
     gradient_checkpointing: bool = False # Added
     gradient_checkpointing_kwargs: Dict[str, Any] = field(default_factory=dict) # Added
+    # The unquantized base a 4-bit / 8-bit LoRA run is merged into for push_merged_to_hub,
+    # push_quantized_to_hub and push_gguf_to_hub (a path or Hub id, e.g. the model a *-bnb-4bit repo was
+    # made from). None: the adapter's own base, or an in-place merge when that base is itself quantized.
+    merge_base_model: Optional[str] = None
     extra_params: Dict[str, Any] = field(default_factory=dict)
 
     # Speed optimization flags

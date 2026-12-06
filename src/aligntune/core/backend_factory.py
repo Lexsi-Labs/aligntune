@@ -1228,6 +1228,7 @@ def create_sft_trainer(
             gradient_checkpointing=kwargs.get('gradient_checkpointing', False),
             gradient_checkpointing_kwargs=kwargs.get('gradient_checkpointing_kwargs', {"use_reentrant": False}),
             use_liger_kernel=kwargs.get('use_liger_kernel', False),
+            merge_base_model=kwargs.get('merge_base_model'),
             extra_params=kwargs,
             seed=seed,
             data_seed=kwargs.get('data_seed'),
@@ -1778,6 +1779,7 @@ def create_rl_trainer(
             gspo_gamma=kwargs.get('gspo_gamma', 0.1),
             gspo_delta=kwargs.get('gspo_delta', 0.1),
             group_by_length=kwargs.get('group_by_length', False),
+            merge_base_model=kwargs.get('merge_base_model'),
             extra_params=kwargs, 
             use_rewards_directly=kwargs.get('use_rewards_directly', None),
 
@@ -1948,6 +1950,7 @@ def create_distill_trainer(
             max_completion_length=kwargs.get('max_completion_length', 256),
             use_successful_as_teacher=kwargs.get('use_successful_as_teacher', True),
             include_environment_feedback=kwargs.get('include_environment_feedback', False),
+            merge_base_model=kwargs.get('merge_base_model'),
             extra_params=distill_extra_params,
         ),
         logging=DistillLoggingConfig(

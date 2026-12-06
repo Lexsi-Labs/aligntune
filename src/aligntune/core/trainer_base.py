@@ -466,13 +466,16 @@ class UnifiedTrainerBase(ABC):
 
         The merge is the peak-memory step shared by the merged / quantized /
         GGUF paths, so it is cached and the training model is moved off the
-        accelerator afterwards to leave room for the next load.
+        accelerator afterwards to leave room for the next load. A 4-bit / 8-bit
+        run is merged into ``train.merge_base_model`` when it is set.
         """
         cached = getattr(self, '_merged_path', None)
         if cached:
             return cached
 
-        path = self.merge_adapters()
+        train_cfg = getattr(self.config, 'train', getattr(self.config, 'training', None))
+        merge_base = getattr(train_cfg, 'merge_base_model', None)
+        path = self.merge_adapters(reload_quantized_base=merge_base) if merge_base else self.merge_adapters()
         self._merged_path = path
 
         try:
@@ -673,14 +676,19 @@ class UnifiedTrainerBase(ABC):
     def merge_adapters(
         self,
         output_path: Optional[str] = None,
-        adapter_path: Optional[str] = None
+        adapter_path: Optional[str] = None,
+        **merge_kwargs: Any,
     ) -> str:
         """
         Merge LoRA adapters into base model.
 
         Args:
             output_path: Directory to save merged model. Defaults to output_dir/merged
-            adapter_path: Path to LoRA adapter checkpoint. If None, merges current model after training
+            adapter_path: Path to LoRA adapter checkpoint. If None, merges current model after training,
+                on the device it was trained on (a 4-bit / 8-bit model is merged into a base reloaded on the CPU,
+                unless that base is itself quantized: see ``reload_quantized_base``)
+            **merge_kwargs: Passed to ``PEFTMerger.merge_lora`` (e.g. ``max_shard_size``,
+                ``torch_dtype``, ``reload_quantized_base``)
 
         Returns:
             Path to merged model directory
@@ -720,6 +728,7 @@ class UnifiedTrainerBase(ABC):
             adapter_path=adapter_path,
             tokenizer=self.tokenizer,
             provenance=provenance,
+            **merge_kwargs,
         )
 
     def _auto_export(self) -> None:

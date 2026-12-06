@@ -103,7 +103,8 @@ class SFTConfigLoader:
             assistant_only_loss=train_data.get("assistant_only_loss", False),
             loss_type=train_data.get("loss_type", "nll"),
             activation_offloading=train_data.get("activation_offloading", False),
-            use_flash_attention_2=train_data.get("use_flash_attention_2")
+            use_flash_attention_2=train_data.get("use_flash_attention_2"),
+            merge_base_model=train_data.get("merge_base_model"),
         )
         
         # Convert logging config

@@ -78,6 +78,28 @@ url = trainer.push_to_hub(
 print(f"Model available at: {url}")
 ```
 
+### Merged pushes of a 4-bit or 8-bit run
+
+`push_merged_to_hub`, `push_quantized_to_hub` and `push_gguf_to_hub` merge the LoRA adapter first.
+A full-precision run is merged where it is. A 4-bit or 8-bit run cannot be merged exactly in place,
+so its adapter is merged into a full-precision copy of the base, loaded on the CPU. That base is the
+adapter's own (`base_model_name_or_path`) unless you name one:
+
+```python
+trainer = create_sft_trainer(
+ model_name="unsloth/Qwen3-4B-bnb-4bit",
+ merge_base_model="Qwen/Qwen3-4B", # or `train: {merge_base_model: ...}` in a config file
+ ...
+)
+```
+
+When the adapter's base is itself pre-quantized (an Unsloth or other `*-bnb-4bit` repo) and
+`merge_base_model` is not set, reloading it would load it quantized again, so the model is merged in
+place and a warning names the base. `trainer.merge_adapters(reload_quantized_base=...)` takes the
+same value for a single merge. `export_format` auto-export merges from the saved checkpoint
+instead and does not use this setting. Merged weights are saved as safetensors in shards of at most
+5GB (`trainer.merge_adapters(max_shard_size=...)` changes it).
+
 ### Private Repository
 
 ```python
