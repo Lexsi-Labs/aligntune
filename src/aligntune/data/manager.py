@@ -277,11 +277,30 @@ class DataManager:
         if not columns_to_flatten:
             return dataset
 
+        def join(turns: list) -> str:
+            return "\n\n".join(str(turn.get("content", "")) for turn in turns)
+
+        pairs = {"chosen", "rejected"} <= set(columns_to_flatten)
+
         def flatten_row(example: Dict[str, Any]) -> Dict[str, Any]:
+            if pairs:
+                # chosen/rejected as whole conversations repeat the prompt
+                # turns: the shared leading turns are the prompt, and each
+                # side keeps only what follows (the model's reply).
+                chosen, rejected = as_chat_list(example.get("chosen")), as_chat_list(example.get("rejected"))
+                if chosen is not None and rejected is not None:
+                    shared = 0
+                    while shared < min(len(chosen), len(rejected)) - 1 and chosen[shared] == rejected[shared]:
+                        shared += 1
+                    if shared:
+                        prompt = example.get("prompt")
+                        if as_chat_list(prompt) is None and not str(prompt or "").strip():
+                            example["prompt"] = join(chosen[:shared])
+                        example["chosen"], example["rejected"] = join(chosen[shared:]), join(rejected[shared:])
             for column in columns_to_flatten:
                 turns = as_chat_list(example.get(column))
                 if turns is not None:
-                    example[column] = "\n\n".join(str(turn.get("content", "")) for turn in turns)
+                    example[column] = join(turns)
             return example
 
         return dataset.map(flatten_row, desc="Flattening chat-format columns for curation")
