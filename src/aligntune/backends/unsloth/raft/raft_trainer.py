@@ -284,6 +284,7 @@ def _attach_unsloth_lora(
     lora_alpha: int = 32,
     lora_dropout: float = 0.0,
     target_modules: Optional[list] = None,
+    use_rslora: bool = False,
 ):
     """Attach LoRA adapters to an Unsloth-loaded model.
 
@@ -301,6 +302,7 @@ def _attach_unsloth_lora(
         target_modules=target_modules
         or ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
         use_gradient_checkpointing="unsloth",
+        use_rslora=use_rslora,
     )
 
 

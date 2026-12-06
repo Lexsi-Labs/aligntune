@@ -187,3 +187,113 @@ def test_unsloth_rl_trainer_takes_the_configured_lora_settings(unsloth_rl_asked,
 def test_unsloth_counterfact_dict_model_config_keeps_its_lora_values(unsloth_rl_asked):
     asked = unsloth_rl_asked["dict"]
     assert (asked["r"], asked["lora_dropout"], asked["target_modules"]) == (8, 0.2, ["q_proj"])
+
+
+# --- RAFT: built outside the trainer registry ----------------------------------
+
+class _Reached(Exception):
+    pass
+
+
+@pytest.fixture
+def raft_trl(monkeypatch):
+    """create_raft_trainer(backend="trl") with the model load replaced by a stop."""
+    import aligntune.core.backend_factory as factory
+
+    def stop(*args, **kwargs):
+        raise _Reached
+
+    monkeypatch.setattr(factory, "load_causal_lm", stop)
+    monkeypatch.setattr("transformers.AutoTokenizer.from_pretrained", stop)
+
+    def build(**kwargs):
+        return factory.create_raft_trainer(model_name="never-loaded", train_examples=[], backend="trl", **kwargs)
+
+    return build
+
+
+@pytest.mark.parametrize("lora, named", [
+    ({"lora_r": 8}, "lora_r"), ({"rank": 8}, "lora_r"), ({"use_lora": True}, "use_lora"),
+    ({"lora_target_modules": ["q_proj"]}, "lora_target_modules"), ({"use_rslora": True}, "use_rslora"),
+], ids=["lora_r", "rank", "use_lora", "lora_target_modules", "use_rslora"])
+def test_raft_on_trl_refuses_lora_settings_it_would_ignore(raft_trl, lora, named):
+    # The TRL route trains every weight; these were dropped by the TrainingArguments filter.
+    with pytest.raises(NotImplementedError, match=named):
+        raft_trl(**lora)
+
+
+def test_raft_rank_names_that_disagree_raise(raft_trl):
+    with pytest.raises(ValueError, match="lora_r=8.*rank=4"):
+        raft_trl(lora_r=8, rank=4)
+
+
+@pytest.mark.parametrize("no_op", [{"use_rslora": False}, {"use_dora": False}, {"init_lora_weights": True},
+                                   {"use_lora": False}])
+def test_raft_on_trl_accepts_values_that_change_nothing(raft_trl, no_op):
+    with pytest.raises(_Reached):  # past the LoRA checks, at the model load
+        raft_trl(**no_op)
+
+
+UNSLOTH_RAFT_CHILD = """
+import json, types, sys
+
+class Asked(Exception):
+    pass
+
+class FastLanguageModel:
+    @staticmethod
+    def from_pretrained(**kwargs):
+        return object(), types.SimpleNamespace(pad_token="<pad>")
+
+    @staticmethod
+    def get_peft_model(model, **kwargs):
+        raise Asked(kwargs)
+
+import aligntune.core.backend_factory as factory
+
+sys.modules["unsloth"] = types.SimpleNamespace(FastLanguageModel=FastLanguageModel)
+factory._check_unsloth_available = lambda: True
+
+CASES = {
+    "defaults": {},
+    "set": {"rank": 8, "lora_dropout": 0.2, "use_rslora": True},
+    "targets": {"lora_target_modules": ["q_proj"]},
+    "dora": {"use_dora": True},
+    "no_op": {"use_rslora": False, "use_dora": False, "init_lora_weights": True},
+}
+results = {}
+for case, lora in CASES.items():
+    try:
+        factory.create_raft_trainer(model_name="never-loaded", train_examples=[], backend="unsloth", **lora)
+        results[case] = {"built": True}
+    except Asked as reached:
+        results[case] = {"asked": reached.args[0]}
+    except Exception as error:
+        results[case] = {"raised": type(error).__name__, "message": str(error)}
+print("RAFT " + json.dumps(results))
+"""
+
+
+@pytest.fixture(scope="module")
+def unsloth_raft():
+    done = subprocess.run([sys.executable, "-c", UNSLOTH_RAFT_CHILD], capture_output=True, text=True)
+    lines = [line for line in done.stdout.splitlines() if line.startswith("RAFT ")]
+    assert done.returncode == 0 and lines, done.stderr[-3000:]
+    return json.loads(lines[-1][len("RAFT "):])
+
+
+@pytest.mark.parametrize("case, expected", [
+    ("defaults", {"r": 16, "lora_alpha": 32, "lora_dropout": 0.0, "use_rslora": False}),
+    ("set", {"r": 8, "lora_dropout": 0.2, "use_rslora": True}),
+    ("targets", {"target_modules": ["q_proj"]}),
+    ("no_op", {"use_rslora": False}),  # reached get_peft_model: nothing was refused
+])
+def test_raft_on_unsloth_passes_the_lora_settings(unsloth_raft, case, expected):
+    asked = unsloth_raft[case].get("asked")
+    assert asked is not None, unsloth_raft[case]
+    assert {key: asked.get(key, False if key == "use_rslora" else None) for key in expected} == expected
+
+
+def test_raft_on_unsloth_refuses_dora(unsloth_raft):
+    assert unsloth_raft["dora"].get("raised") == "NotImplementedError", unsloth_raft["dora"]
+    assert "use_dora" in unsloth_raft["dora"]["message"]

@@ -2206,7 +2206,10 @@ def create_raft_trainer(
         citation_loss_weight: Weight for the (currently metrics-only) citation loss
         config: Unused, kept for interface parity with other create_* functions
         **kwargs: Forwarded to transformers.TrainingArguments (e.g. max_steps,
-            warmup_steps, save_strategy, eval_strategy, report_to)
+            warmup_steps, save_strategy, eval_strategy, report_to). LoRA options
+            (lora_r or rank, lora_alpha, lora_dropout, lora_target_modules,
+            use_rslora) apply with backend="unsloth"; backend="trl" trains every
+            weight and raises on them.
 
     Returns:
         Initialized RaftTrainer ready for training via trainer.train()
@@ -2238,6 +2241,43 @@ def create_raft_trainer(
     seed = kwargs.pop('seed', 42)
     set_seed(seed)
 
+    # LoRA options under any of their names, taken out of kwargs so none reaches TrainingArguments.
+    lora = {}
+    for option, names in (
+        ('lora_r', ('lora_r', 'lora_rank', 'rank')),
+        ('lora_alpha', ('lora_alpha', 'alpha')),
+        ('lora_dropout', ('lora_dropout', 'dropout')),
+        ('lora_target_modules', ('lora_target_modules', 'target_modules')),
+        ('use_rslora', ('use_rslora', 'rslora_enabled', 'rslora')),
+        ('use_dora', ('use_dora', 'dora_enabled')),
+        ('init_lora_weights', ('init_lora_weights', 'init_weights')),
+    ):
+        for name in names:
+            value = kwargs.pop(name, None)
+            if value is None:
+                continue
+            if option in lora and lora[option] != value:
+                raise ValueError(f"{option}={lora[option]!r} and {name}={value!r} disagree; give one.")
+            lora[option] = value
+    # A value that asks for what RAFT does anyway (rsLoRA off, DoRA off, default init) is no request.
+    for option, no_op in (('use_rslora', False), ('use_dora', False), ('init_lora_weights', True)):
+        if lora.get(option) is no_op:
+            del lora[option]
+    if backend_type != BackendType.UNSLOTH:
+        asked = sorted(lora) + [name for name in ('use_lora', 'use_peft') if kwargs.pop(name, None)]
+        if asked:
+            raise NotImplementedError(
+                f"{', '.join(asked)}: create_raft_trainer(backend='trl') fine-tunes every weight and puts no "
+                "LoRA adapter on the model, so these would be ignored. Use backend='unsloth' for LoRA."
+            )
+    else:
+        refused = [name for name in ('use_dora', 'init_lora_weights') if name in lora]
+        if refused:
+            raise NotImplementedError(
+                f"{', '.join(refused)}: not applied by create_raft_trainer(backend='unsloth'), which would "
+                "train without it. Leave it out."
+            )
+
     raft_config = RaftTrainerConfig(
         max_golden_docs=max_golden_docs,
         max_distractor_docs=max_distractor_docs,
@@ -2251,8 +2291,6 @@ def create_raft_trainer(
         # adapters; load in the requested precision and attach LoRA instead.
         load_in_4bit = kwargs.pop('load_in_4bit', False)
         use_lora = kwargs.pop('use_lora', True)
-        lora_r = kwargs.pop('lora_r', 16)
-        lora_alpha = kwargs.pop('lora_alpha', 32)
         model, tokenizer = FastLanguageModel.from_pretrained(
             model_name=model_name,
             max_seq_length=kwargs.get('max_seq_length', 2048),
@@ -2260,7 +2298,11 @@ def create_raft_trainer(
         )
         if use_lora or load_in_4bit:
             from aligntune.backends.unsloth.raft.raft_trainer import _attach_unsloth_lora
-            model = _attach_unsloth_lora(model, r=lora_r, lora_alpha=lora_alpha)
+            model = _attach_unsloth_lora(
+                model, r=lora.get('lora_r', 16), lora_alpha=lora.get('lora_alpha', 32),
+                lora_dropout=lora.get('lora_dropout', 0.0), target_modules=lora.get('lora_target_modules'),
+                use_rslora=bool(lora.get('use_rslora', False)),
+            )
     else:
         tokenizer = AutoTokenizer.from_pretrained(model_name)
         model = load_causal_lm(model_name)

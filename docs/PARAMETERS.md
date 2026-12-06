@@ -864,6 +864,8 @@ Config: `RaftTrainerConfig`, subclassing `trl.SFTTrainer` directly. ⚠️ **Not
 
 `create_raft_trainer()` also accepts standard `TrainingArguments`/`SFTConfig`-style kwargs (`num_epochs`, `batch_size`, `learning_rate`, `warmup_steps`, `weight_decay`, `logging_steps`, `eval_strategy`, `save_strategy`, `save_steps`, `gradient_accumulation_steps`, `max_grad_norm`).
 
+LoRA: `backend="trl"` fine-tunes every weight and puts no adapter on the model, so it raises on any LoRA option (`lora_r`/`rank`, `lora_alpha`, `lora_dropout`, `use_rslora`, `use_dora`, `init_lora_weights`, `lora_target_modules`, `use_lora=True`). `backend="unsloth"` attaches LoRA (`use_lora=True` by default) with `lora_r` (16), `lora_alpha` (32), `lora_dropout` (0.0), `use_rslora` and `lora_target_modules`; it raises on `use_dora` and `init_lora_weights`, which it cannot apply. Two names of one option with different values raise before the model loads.
+
 **Unsloth-only quirks**: forces `packing=True, packing_strategy="bfd"` (Unsloth's compiled `SFTTrainer` otherwise raises "max_length is not enforced" whenever `packing=False`); builds an `SFTConfig` rather than plain `TrainingArguments` (a plain one carries fields that don't exist on this trl version's `SFTConfig`).
 
 <!-- --8<-- [end:raft] -->
