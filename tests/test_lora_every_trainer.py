@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -36,7 +37,13 @@ ROW_IDS = ["defaults", "lora_r", "lora_dropout", "lora_target_modules", "use_rsl
            "init_lora_weights"]
 
 
+# The child imports aligntune from this tree's src/, like the test process (see conftest.py).
+_CHILD_ENV = {**os.environ, "PYTHONPATH": os.pathsep.join(
+    [str(Path(__file__).resolve().parent.parent / "src"), *filter(None, [os.environ.get("PYTHONPATH")])])}
+
+
 @pytest.fixture(scope="module")
+
 def tiny(tmp_path_factory):
     from tokenizers import Tokenizer, models, pre_tokenizers
     from transformers import LlamaConfig, LlamaForCausalLM, PreTrainedTokenizerFast
@@ -168,7 +175,7 @@ print("ASKED " + json.dumps(results))
 @pytest.fixture(scope="module")
 def unsloth_rl_asked(tmp_path_factory):
     folder = tmp_path_factory.mktemp("unsloth_rl")
-    done = subprocess.run([sys.executable, "-c", UNSLOTH_RL_CHILD, str(folder)], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "-c", UNSLOTH_RL_CHILD, str(folder)], capture_output=True, text=True, env=_CHILD_ENV)
     lines = [line for line in done.stdout.splitlines() if line.startswith("ASKED ")]
     assert done.returncode == 0 and lines, done.stderr[-3000:]
     return json.loads(lines[-1][len("ASKED "):])
@@ -276,7 +283,7 @@ print("RAFT " + json.dumps(results))
 
 @pytest.fixture(scope="module")
 def unsloth_raft():
-    done = subprocess.run([sys.executable, "-c", UNSLOTH_RAFT_CHILD], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "-c", UNSLOTH_RAFT_CHILD], capture_output=True, text=True, env=_CHILD_ENV)
     lines = [line for line in done.stdout.splitlines() if line.startswith("RAFT ")]
     assert done.returncode == 0 and lines, done.stderr[-3000:]
     return json.loads(lines[-1][len("RAFT "):])

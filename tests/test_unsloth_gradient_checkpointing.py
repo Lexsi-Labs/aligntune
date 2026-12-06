@@ -5,8 +5,10 @@ check runs in a child process with a stand-in ``unsloth`` module, so the real
 Unsloth is never imported into the pytest process (it patches TRL on import).
 """
 import json
+import os
 import subprocess
 import sys
+from pathlib import Path
 
 CHILD = """
 import json, sys, types
@@ -38,9 +40,13 @@ for config in (rl_default, rl_on, sft):
 print("SEEN " + json.dumps([seen, sft.train.gradient_checkpointing]))
 """
 
+# The child imports aligntune from this tree's src/, like the test process (see conftest.py).
+_CHILD_ENV = {**os.environ, "PYTHONPATH": os.pathsep.join(
+    [str(Path(__file__).resolve().parent.parent / "src"), *filter(None, [os.environ.get("PYTHONPATH")])])}
+
 
 def test_gradient_checkpointing_follows_the_config(tmp_path):
-    done = subprocess.run([sys.executable, "-c", CHILD, str(tmp_path)], capture_output=True, text=True)
+    done = subprocess.run([sys.executable, "-c", CHILD, str(tmp_path)], capture_output=True, text=True, env=_CHILD_ENV)
     lines = [line for line in done.stdout.splitlines() if line.startswith("SEEN ")]
     assert done.returncode == 0 and lines, done.stderr[-2000:]
     (rl_default, rl_on, sft), sft_value = json.loads(lines[-1][5:])

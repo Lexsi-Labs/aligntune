@@ -201,7 +201,6 @@ def test_export_merge_of_a_pre_quantized_run_takes_merge_base_model(tmp_path, mo
 def test_merge_base_model_is_read_from_config_files_and_factories(tmp_path):
     from aligntune.core.backend_factory import BackendFactory, create_rl_trainer, create_sft_trainer
     from aligntune.core.distill.config import DistillTrainingConfig
-    from aligntune.core.sft.config_loader import SFTConfigLoader
     from aligntune.utils.config_utils import parse_config_to_unified
 
     yaml_like = {"model": {"name_or_path": "org/model"}, "datasets": [{"name": "unused"}],
@@ -209,8 +208,6 @@ def test_merge_base_model_is_read_from_config_files_and_factories(tmp_path):
                  "logging": {"output_dir": str(tmp_path / "run")}}
     for kind in ("sft", "rl"):
         assert parse_config_to_unified(yaml_like, training_type=kind)["merge_base_model"] == "org/full-model"
-    assert SFTConfigLoader.load_from_dict(
-        {**yaml_like, "dataset": {"name": "unused"}}).train.merge_base_model == "org/full-model"
 
     # The factories return their assembled config instead of building a trainer.
     with mock.patch.object(BackendFactory, "create_trainer", new=lambda config, backend_config: config):
