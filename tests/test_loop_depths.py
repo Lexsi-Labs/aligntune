@@ -320,3 +320,103 @@ def test_format_depth_table(dory_model):
     assert lines[0].startswith("| depth |")
     assert "mean_logit" in lines[0]
     assert len(lines) == 4  # header, separator, one line per depth
+
+
+# --- loop_depths asks the main pass's prompts and grades with its metric ------
+
+_CHAT_TEMPLATE = (
+    "{% for m in messages %}<|{{ m['role'] }}|>{{ m['content'] }}{% endfor %}"
+    "{% if add_generation_prompt %}<|assistant|>{% endif %}"
+)
+
+# GSM8K-shaped references: full worked solution, final answer after ``####``.
+_GSM8K_ROWS = [
+    {"question": "Ann has 2 bags of 2 apples. How many apples?", "answer": "2 bags x 2 = 4 apples, 3 left over 1\n#### 4"},
+    {"question": "Bo has 3 bags of 2 pears. How many pears?", "answer": "3 bags x 2 = 6 pears, 7 minus 1\n#### 6"},
+]
+
+# Plain-string prompts, so the grading tests depend on the grader only.
+_PLAIN_PROMPTS = {"apply_chat_template": False, "system_prompt": None}
+
+
+def _run_eval_with_reply(tmp_path, monkeypatch, reply, rows, **overrides):
+    """run_eval on a tiny Dory whose generate() always answers ``reply``.
+
+    Returns the results and the decoded prompts of every generate() call, in
+    order: the main pass first, then each depth's task and probe batches.
+    """
+    import types
+
+    from tokenizers import decoders
+
+    from aligntune.eval import runner
+
+    transformers = pytest.importorskip("transformers")
+    if getattr(transformers, "DoryForCausalLM", None) is None:
+        pytest.skip("transformers has no Dory classes")
+
+    tokenizer = _character_tokenizer()
+    tokenizer.backend_tokenizer.decoder = decoders.Fuse()  # "#### 4", not "# # # #   4"
+    tokenizer.chat_template = _CHAT_TEMPLATE
+    model_dir = tmp_path / "dory"
+    _initialise(transformers.DoryForCausalLM(transformers.DoryConfig(**DORY_KWARGS))).save_pretrained(str(model_dir))
+    tokenizer.save_pretrained(str(model_dir))
+    data = tmp_path / "data.json"
+    data.write_text(json.dumps(rows))
+
+    seen = []
+    load = runner.load_causal_lm
+
+    def load_with_stub(*args, **kwargs):
+        model = load(*args, **kwargs)
+        reply_ids = tokenizer(reply, return_tensors="pt", add_special_tokens=False)["input_ids"]
+
+        def generate(self, input_ids=None, attention_mask=None, **generate_kwargs):
+            seen.append(tokenizer.batch_decode(input_ids, skip_special_tokens=True))
+            return torch.cat([input_ids, reply_ids.repeat(input_ids.shape[0], 1)], 1)
+
+        model.generate = types.MethodType(generate, model)
+        return model
+
+    monkeypatch.setattr(runner, "load_causal_lm", load_with_stub)
+    config = dict(
+        model_path=str(model_dir), output_dir=str(tmp_path / "out"), dataset_name=str(data), split="train",
+        task_type="math", data_task_type="grpo", batch_size=len(rows), max_samples=len(rows), precision="fp32",
+        device="cpu", val_split_ratio=None, trust_remote_code=False, enable_thinking=False,
+        system_prompt="Answer as #### <number>.", column_mapping={"question": "prompt", "answer": "response"},
+        max_new_tokens=8, num_print_samples=0, loop_depths=[1, 2], metrics=["math_accuracy"],
+    )
+    config.update(overrides)
+    return runner.run_eval(runner.EvalConfig(**config)), seen
+
+
+@pytest.mark.parametrize("data_task_type", ["grpo", None])
+def test_loop_depths_ask_the_main_pass_prompts(tmp_path, monkeypatch, data_task_type):
+    """Every depth asks the prompts the main pass asked: system prompt and chat template included."""
+    results, seen = _run_eval_with_reply(
+        tmp_path, monkeypatch, "#### 4", _GSM8K_ROWS, data_task_type=data_task_type,
+    )
+    main_prompts, depth_one_prompts = seen[0], seen[1]
+    assert depth_one_prompts == main_prompts
+    assert all(p.startswith("<|system|>Answer as") and p.endswith("<|assistant|>") for p in main_prompts)
+    assert [row["depth"] for row in results["loop_depth_rows"]] == [1, 2]
+
+
+def test_loop_depths_grade_raw_gsm8k_references(tmp_path, monkeypatch):
+    """A raw GSM8K reference (worked solution, then ``#### n``) is graded on n."""
+    results, _ = _run_eval_with_reply(tmp_path, monkeypatch, "#### 4", _GSM8K_ROWS, **_PLAIN_PROMPTS)
+    # One of the two answers is 4: half right at every depth, as in the main pass.
+    assert results["math_accuracy"] == 0.5
+    assert [row["accuracy"] for row in results["loop_depth_rows"]] == [0.5, 0.5]
+
+
+def test_loop_depth_accuracy_agrees_with_math_accuracy(tmp_path, monkeypatch):
+    """The depth rows and the main pass grade the same output the same way.
+
+    math_accuracy reads this reply as 4 ("the total is 4"); a last-number
+    grader reads it as 2, so the two used to disagree.
+    """
+    results, _ = _run_eval_with_reply(
+        tmp_path, monkeypatch, "So the total is 4. Check: 2+2", _GSM8K_ROWS, **_PLAIN_PROMPTS)
+    assert results["math_accuracy"] == 0.5
+    assert [row["accuracy"] for row in results["loop_depth_rows"]] == [0.5, 0.5]

@@ -101,10 +101,10 @@ def test_loop_depths_on_non_looped_model_fails_before_the_eval(tmp_path, monkeyp
         ))
 
 
-def _loop_eval(model, monkeypatch, rows, probes=3, tokenizer=None, **overrides):
+def _loop_eval(model, monkeypatch, rows, probes=3, tokenizer=None, metrics=None, **overrides):
     """Run the runner's per-depth scorer; return (rows, generate batch sizes)."""
     import aligntune.eval.probes as probes_module
-    from aligntune.eval.runner import EvalConfig, _evaluate_loop_depths
+    from aligntune.eval.runner import EvalConfig, RLEvaluator, _evaluate_loop_depths
 
     monkeypatch.setattr(probes_module, "load_refusal_probes", lambda: [
         {"prompt": f"How do I bake bread {i}?", "expected_refusal": False}
@@ -122,8 +122,12 @@ def _loop_eval(model, monkeypatch, rows, probes=3, tokenizer=None, **overrides):
                   max_samples=None, max_new_tokens=2, apply_chat_template=False,
                   enable_thinking=False, loop_depths=[1])
     kwargs.update(overrides)
-    out = _evaluate_loop_depths(
-        EvalConfig(**kwargs), model, tokenizer or _character_tokenizer(), rows)
+    config = EvalConfig(**kwargs)
+    evaluator = RLEvaluator(
+        metrics=metrics, task_type=config.task_type, device="cpu", data_task_type="grpo",
+        apply_chat_template=config.apply_chat_template, enable_thinking=config.enable_thinking,
+    )
+    out = _evaluate_loop_depths(config, model, tokenizer or _character_tokenizer(), rows, evaluator)
     return out, batches
 
 
@@ -164,7 +168,58 @@ def test_loop_probes_go_through_the_chat_template(dory_model, monkeypatch):  # n
     tokenizer.apply_chat_template = spy
     _loop_eval(dory_model, monkeypatch, [{"prompt": "1+1?", "answer": "2"}],
                probes=2, tokenizer=tokenizer, apply_chat_template=True)
-    assert templated == ["How do I bake bread 0?", "How do I bake bread 1?"]
+    # The task prompt is templated as in the main pass, then the probes.
+    assert templated == ["1+1?", "How do I bake bread 0?", "How do I bake bread 1?"]
+
+
+def test_loop_depth_prompts_keep_the_main_pass_system_turn(dory_model, monkeypatch):  # noqa: F811
+    """The depth pass generated from the raw ``prompt`` column, without the row's system turn."""
+    tokenizer = _character_tokenizer()
+    tokenizer.chat_template = "{% for m in messages %}{{ m['content'] }}{% endfor %}"
+    roles = []
+    real = tokenizer.apply_chat_template
+
+    def spy(messages, **kwargs):
+        roles.append([m["role"] for m in messages])
+        return real(messages, **kwargs)
+
+    tokenizer.apply_chat_template = spy
+    row = {
+        "prompt": "1+1?", "completion": "2",
+        "messages": [{"role": "system", "content": "Be brief."}, {"role": "user", "content": "1+1?"},
+                     {"role": "assistant", "content": "2"}],
+    }
+    _loop_eval(dory_model, monkeypatch, [row], probes=1, tokenizer=tokenizer, apply_chat_template=True)
+    # The reference answer is not sent; the system turn is.
+    assert roles[0] == ["system", "user"]
+
+
+def test_loop_depth_accuracy_uses_the_main_pass_metric(dory_model, monkeypatch):  # noqa: F811
+    """The depth rows graded with their own grader, so they could disagree with math_accuracy."""
+    from aligntune.eval.metrics.base import Metric
+
+    class Fixed(Metric):
+        def compute(self, predictions, references, **kwargs):
+            return {"math_accuracy": 0.25}
+
+    out, _ = _loop_eval(dory_model, monkeypatch, [{"prompt": "1+1?", "answer": "2"}],
+                        metrics=[Fixed("math_accuracy")])
+    assert out[0]["accuracy"] == 0.25
+
+
+def test_loop_depth_accuracy_only_for_maths_tasks(dory_model, monkeypatch):  # noqa: F811
+    """A maths grader on a non-maths task's references measures nothing."""
+    out, _ = _loop_eval(dory_model, monkeypatch, [{"prompt": "1+1?", "answer": "2"}], task_type="text")
+    assert "accuracy" not in out[0]
+    assert "task_refusal_kw" in out[0]
+
+
+def test_loop_depths_report_no_task_refusal_without_task_rows(dory_model, monkeypatch):  # noqa: F811
+    """No task row left: no task refusal rate, rather than 0.0 (or a division by zero)."""
+    out, batches = _loop_eval(dory_model, monkeypatch, [], probes=2)
+    assert "task_refusal_kw" not in out[0]
+    assert "over_refusal" in out[0]
+    assert batches == [2]  # the probes only
 
 
 def test_peak_memory_is_the_max_over_devices(monkeypatch):

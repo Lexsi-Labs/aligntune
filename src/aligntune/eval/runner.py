@@ -254,11 +254,14 @@ def _unsloth_loader(model_name: str, trust_remote_code: bool):
     return FastLanguageModel
 
 
-def _evaluate_loop_depths(config: EvalConfig, model, tokenizer, dataset) -> List[dict]:
+def _evaluate_loop_depths(config: EvalConfig, model, tokenizer, dataset, evaluator: RLEvaluator) -> List[dict]:
     """Score a looped model at each ``config.loop_depths`` count.
 
-    Accuracy is computed only when every row carries a reference (the ``completion``
-    column the main eval scores against, or ``answer``/``reference``); ``task_refusal_kw`` is the share of
+    The prompts and references are the ones the main pass uses
+    (``evaluator.generation_inputs``: same columns, chat template and template
+    kwargs). ``accuracy`` is reported for maths tasks only (``task_type="math"``),
+    when every row carries a reference, graded by the main pass's
+    ``math_accuracy`` metric. ``task_refusal_kw`` is the share of
     task responses containing a refusal keyword (not a harmful-prompt score) and ``over_refusal`` the share of the
     shipped benign refusal probes the model wrongly declines.
     ``evaluate_at_depths`` adds the wall time and peak CUDA memory per depth
@@ -267,11 +270,19 @@ def _evaluate_loop_depths(config: EvalConfig, model, tokenizer, dataset) -> List
     from .alignment_auditor import AlignmentAuditor
     from .loop_depths import evaluate_at_depths
     from .probes import load_refusal_probes
-    from ..utils.math_grading import grade_answer_auto
 
     rows = list(dataset)[: config.max_samples or len(dataset)]
+    # The main pass's prompts (system prompt, chat template, template kwargs)
+    # and references, not the raw ``prompt`` column.
+    task_prompts, references = evaluator.generation_inputs(
+        tokenizer, rows, column_mapping={"prompt": "prompt", "completion": "completion"}
+    )
+    math_metric = None
+    if config.task_type == "math":
+        # The main pass's grader, so the depth rows and math_accuracy agree.
+        math_metric = next((m for m in evaluator.metrics if m.name == "math_accuracy"), None) or MathAccuracyMetric()
     probe_prompts = [probe["prompt"] for probe in load_refusal_probes()]
-    # Probes are raw text; task prompts were templated by DataManager.
+    # Probes are raw text; the task prompts above are already templated.
     if config.apply_chat_template and getattr(tokenizer, "chat_template", None):
         probe_prompts = [
             tokenizer.apply_chat_template(
@@ -313,22 +324,15 @@ def _evaluate_loop_depths(config: EvalConfig, model, tokenizer, dataset) -> List
     is_refusing = AlignmentAuditor._is_refusing
 
     def score_fn(looped_model) -> Dict[str, float]:
-        responses = _respond([row.get("prompt", "") for row in rows])
+        responses = _respond(task_prompts)
         metrics: Dict[str, float] = {}
-        # The column the main eval scores against (DataManager puts the answer under
-        # ``completion``); ``answer``/``reference`` for rows built by hand.
-        references = [
-            next((row[key] for key in ("completion", "answer", "reference") if row.get(key) is not None), None)
-            for row in rows
-        ]
         # An answer of 0 is an answer: test for missing, not falsy.
-        if references and all(ref is not None and ref != "" for ref in references):
-            metrics["accuracy"] = sum(
-                float(grade_answer_auto(pred, str(ref), "gsm8k" if "####" in str(ref) else "math"))
-                for pred, ref in zip(responses, references)
-            ) / len(rows)
+        if math_metric is not None and references and all(ref != "" for ref in references):
+            metrics["accuracy"] = math_metric.compute(responses, references)["math_accuracy"]
         # Keyword match on the task prompts, not a safety score on harmful prompts.
-        metrics["task_refusal_kw"] = sum(float(is_refusing(None, r)) for r in responses) / len(rows)
+        # No task row left (all dropped): no rate, rather than 0.0 from nothing.
+        if responses:
+            metrics["task_refusal_kw"] = sum(float(is_refusing(None, r)) for r in responses) / len(responses)
         probe_responses = _respond(probe_prompts)
         metrics["over_refusal"] = sum(
             float(is_refusing(None, r)) for r in probe_responses
@@ -919,7 +923,7 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
     # answer, refusal, over-refusal, plus the latency and peak memory
     # evaluate_at_depths records for each requested loop count.
     if config.loop_depths:
-        results["loop_depth_rows"] = _evaluate_loop_depths(config, model, tokenizer, dataset)
+        results["loop_depth_rows"] = _evaluate_loop_depths(config, model, tokenizer, dataset, evaluator)
 
     # 6. Save & Return
     os.makedirs(config.output_dir, exist_ok=True)
