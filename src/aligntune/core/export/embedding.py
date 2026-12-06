@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tupl
 
 import numpy as np
 
-from .gguf import GGUF_QUANT_PRESETS, GGUFExporter, fetch_llama_cpp_source, resolve_llama_cpp_ref
+from .gguf import GGUF_QUANT_PRESETS, GGUFExporter, converter_identity, fetch_llama_cpp_source, resolve_llama_cpp_ref
 
 logger = logging.getLogger(__name__)
 
@@ -561,7 +561,8 @@ def export_serving(
             ``Q4_K_M``, ...). Fails if ``llama-quantize`` is not on PATH.
         llama_cpp_ref: llama.cpp tag for the converter (default
             ``DEFAULT_LLAMA_CPP_REF``), recorded in provenance.
-        llama_cpp_dir: A local llama.cpp checkout to use instead of the download.
+        llama_cpp_dir: A local llama.cpp checkout to use instead of the download;
+            provenance then records its folder name instead of the tag.
         gguf_outtype: ``f16`` (default), ``bf16`` or ``f32``.
         ollama_model_name: Name for ``ollama create`` (default: the folder name).
         ollama_create: Ollama only, run ``ollama create`` (default: when
@@ -645,7 +646,7 @@ def export_serving(
             exporter = GGUFExporter(output_dir=output_dir, quantization=quantization, llama_cpp_ref=ref)
             gguf_path = Path(exporter._quantize_gguf(gguf_path))
         artefact = gguf_path
-        tool = {"name": "llama.cpp", "ref": ref, "converter": "convert_hf_to_gguf.py"}
+        tool = {"name": "llama.cpp", **converter_identity(ref, llama_cpp_dir), "converter": "convert_hf_to_gguf.py"}
         serve = llama_server_command(
             gguf_path.name, pooling=info["pooling"], max_seq_length=info["max_seq_length"]
         )
@@ -937,7 +938,7 @@ def served_embedder(
         if server is None:
             raise RuntimeError(
                 "llama-server not found on PATH: install the llama.cpp release binaries "
-                f"({serving['tool'].get('ref')}) to verify, or pass verify=False"
+                f"({serving['tool'].get('ref') or serving['tool'].get('dir')}) to verify, or pass verify=False"
             )
         cmd = llama_server_command(
             folder / serving["artefact"], pooling=serving["pooling"], max_seq_length=max_len,

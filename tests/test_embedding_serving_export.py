@@ -345,7 +345,8 @@ def test_provenance_has_method_parent_and_tool_ref(tmp_path, fake_llama_cpp, no_
     if target == "vllm":
         assert tool["name"] == "vllm" and "version" in tool
     else:
-        assert tool["name"] == "llama.cpp" and tool["ref"] == "b9999"
+        # a local checkout was used (llama_cpp_dir), so its folder is recorded, not the tag asked for
+        assert tool["name"] == "llama.cpp" and tool["dir"] == fake_llama_cpp.name and "ref" not in tool
 
 
 def test_non_empty_output_needs_overwrite(tmp_path, no_tools):
@@ -786,3 +787,13 @@ def test_trainer_export_serving_rejects_unknown_target_before_exporting(tmp_path
     with pytest.raises(ValueError, match="Unknown serving target"):
         trainer.export_serving(str(tmp_path / "out"), "tei", verify=False)
     assert not (tmp_path / "out").exists()
+
+
+def test_converter_identity_names_a_local_checkout_not_the_pinned_ref(tmp_path, monkeypatch):
+    from aligntune.core.export.gguf import LLAMA_CPP_DIR_ENV, converter_identity
+
+    monkeypatch.delenv(LLAMA_CPP_DIR_ENV, raising=False)
+    assert converter_identity("b12099") == {"ref": "b12099"}
+    assert converter_identity("b12099", llama_cpp_dir=tmp_path / "checkout") == {"dir": "checkout"}
+    monkeypatch.setenv(LLAMA_CPP_DIR_ENV, str(tmp_path / "from-env"))
+    assert converter_identity("b12099") == {"dir": "from-env"}

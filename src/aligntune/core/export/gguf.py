@@ -15,7 +15,7 @@ import tempfile
 import urllib.request
 import tarfile
 from pathlib import Path
-from typing import Optional, Union, Literal, Any
+from typing import Any, Dict, Literal, Optional, Union
 from transformers import AutoTokenizer
 from .base import BaseExporter
 from ..model_classes import load_causal_lm
@@ -59,6 +59,16 @@ LLAMA_CPP_PINS = {
 def resolve_llama_cpp_ref(ref: Optional[str] = None) -> str:
     """The llama.cpp tag to use: ``ref``, else the environment, else the tested default."""
     return ref or os.environ.get(LLAMA_CPP_REF_ENV) or DEFAULT_LLAMA_CPP_REF
+
+
+def converter_identity(ref: str, llama_cpp_dir: Optional[Union[str, Path]] = None) -> Dict[str, str]:
+    """What a provenance record says about the converter that ran: its pinned ``ref``, or a local checkout's folder name.
+
+    A checkout from ``llama_cpp_dir`` or ALIGNTUNE_LLAMA_CPP_DIR is used instead of the tag, so the tag is not
+    claimed for it; only the folder's name is kept (no machine path).
+    """
+    local = llama_cpp_dir or os.environ.get(LLAMA_CPP_DIR_ENV)
+    return {"dir": Path(local).name} if local else {"ref": ref}
 
 
 def fetch_llama_cpp_source(
