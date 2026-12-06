@@ -397,6 +397,20 @@ class RLTrainerBase(UnifiedTrainerBase):
 
         return str(save_path)
 
+    def write_provenance(self, output_dir, **kwargs):
+        """Provenance, then the loop card (looped models only).
+
+        Most RL trainers (GRPO, GBMPO, PACE, PPO, online DPO, ...) save the final
+        model with the HF trainer's ``save_model()``, which writes no loop card,
+        and call this right after, so their final folder had no card. RL
+        trainers record no depth sampling, so the card is the same one the
+        checkpoint callback writes.
+        """
+        path = super().write_provenance(output_dir, **kwargs)
+        if not self.backend or self.backend.is_rank_0():
+            self.save_loop_card(output_dir)
+        return path
+
     def load_model(self, path: str) -> None:
         """Load trained model."""
         from transformers import AutoTokenizer

@@ -616,3 +616,99 @@ def test_system_prompt_injector_keeps_reasoning_effort():
     kwargs = out[0]["chat_template_kwargs"]
     assert kwargs["reasoning_effort"] == "low"
     assert "enable_thinking" in kwargs
+
+
+# --- the RL trainers' final folder gets the loop card -------------------------
+
+
+def test_grpo_final_save_writes_loop_card(tmp_path, dory_model, monkeypatch):
+    """GRPO's final folder had no aligntune_loop.json.
+
+    Runs TRLGRPOTrainer.train's save path with the TRL trainer stubbed: the
+    final save goes through the HF trainer's save_model(), which knows no card.
+    """
+    from types import SimpleNamespace
+
+    from aligntune.backends.trl.rl.grpo.grpo import TRLGRPOTrainer
+    from aligntune.core.trainer_base import UnifiedTrainerBase
+
+    monkeypatch.setattr(UnifiedTrainerBase, "write_provenance", lambda self, output_dir, **kwargs: None)
+    saved = []
+    hf_trainer = SimpleNamespace(
+        train=lambda resume_from_checkpoint=None: SimpleNamespace(metrics={}, training_loss=0.5),
+        save_model=saved.append,
+        add_callback=lambda callback: None,
+    )
+    trainer = object.__new__(TRLGRPOTrainer)
+    for step in ("setup_model", "setup_data", "setup_rewards", "setup_trainer"):
+        setattr(trainer, step, lambda: None)
+    trainer.config = SimpleNamespace(logging=SimpleNamespace(output_dir=str(tmp_path)), train=SimpleNamespace())
+    trainer.backend = None
+    trainer.trainer = hf_trainer
+    trainer.model = dory_model
+    trainer.tokenizer = SimpleNamespace(save_pretrained=lambda path: None)
+    trainer.train_dataset = []
+    trainer.reward_functions = []
+    trainer.get_hf_callbacks = lambda: []
+
+    trainer.train()
+    assert saved == [str(tmp_path)]
+    assert read_loop_card(tmp_path) == {**loop_state(dory_model.config), "sampling": None}
+
+
+def _rl_trainer(cls, model, monkeypatch, rank_zero=True):
+    from types import SimpleNamespace
+
+    from aligntune.core.trainer_base import UnifiedTrainerBase
+
+    monkeypatch.setattr(UnifiedTrainerBase, "write_provenance", lambda self, output_dir, **kwargs: None)
+    trainer = object.__new__(cls)
+    trainer.backend = SimpleNamespace(is_rank_0=lambda: rank_zero)
+    trainer.model = model
+    return trainer
+
+
+_RL_TRAINERS = [
+    "aligntune.backends.trl.rl.grpo.grpo:TRLGRPOTrainer",
+    "aligntune.backends.trl.rl.gbmpo.gbmpo:TRLGBMPOTrainer",
+    "aligntune.backends.trl.rl.pace.pace:TRLPaceTrainer",
+    "aligntune.backends.trl.rl.ppo.ppo:TRLPPOTrainer",
+    "aligntune.backends.trl.rl.online_dpo.online_dpo:TRLOnlineDPOTrainer",
+    "aligntune.backends.unsloth.rl.grpo.grpo:UnslothGRPOTrainer",
+    "aligntune.backends.unsloth.rl.gbmpo.gbmpo:UnslothGBMPOTrainer",
+    "aligntune.backends.unsloth.rl.pace.pace:UnslothPaceTrainer",
+    "aligntune.backends.unsloth.rl.ppo.ppo:UnslothPPOTrainer",
+    "aligntune.backends.unsloth.rl.online_dpo.online_dpo:UnslothOnlineDPOTrainer",
+]
+
+
+@pytest.mark.parametrize("path", _RL_TRAINERS, ids=[p.split(":")[1] for p in _RL_TRAINERS])
+def test_rl_trainers_write_the_loop_card_with_provenance(path, dory_model, tmp_path, monkeypatch):
+    import importlib
+
+    from aligntune.core.rl.trainer_base import RLTrainerBase
+
+    module, name = path.split(":")
+    try:
+        cls = getattr(importlib.import_module(module), name)
+    except ModuleNotFoundError as error:  # Unsloth's trainers need unsloth installed
+        pytest.skip(f"{module} needs {error.name}")
+    assert cls.write_provenance is RLTrainerBase.write_provenance  # one writer, on both backends
+    _rl_trainer(cls, dory_model, monkeypatch).write_provenance(tmp_path)
+    assert read_loop_card(tmp_path) is not None
+
+
+def test_no_loop_card_from_another_rank_or_without_a_model(dory_model, tmp_path, monkeypatch):
+    from aligntune.backends.trl.rl.grpo.grpo import TRLGRPOTrainer
+
+    other_rank = tmp_path / "other_rank"
+    other_rank.mkdir()
+    _rl_trainer(TRLGRPOTrainer, dory_model, monkeypatch, rank_zero=False).write_provenance(other_rank)
+    assert read_loop_card(other_rank) is None
+
+    no_model = tmp_path / "no_model"
+    no_model.mkdir()
+    trainer = _rl_trainer(TRLGRPOTrainer, dory_model, monkeypatch)
+    del trainer.model  # the attribute is missing altogether, not just None
+    trainer.write_provenance(no_model)  # no crash, no card
+    assert read_loop_card(no_model) is None
