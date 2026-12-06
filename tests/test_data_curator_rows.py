@@ -124,3 +124,11 @@ def test_multi_turn_messages_target_the_last_assistant_turn(tmp_path, task_type,
 
     assert (train[0]["prompt"], train[0]["completion"]) == ("U2", "TARGET")
     assert train[0]["messages"] == turns
+
+
+def test_data_manager_logs_instead_of_printing():
+    from pathlib import Path
+
+    import aligntune.data.manager as manager
+
+    assert "print(" not in Path(manager.__file__).read_text(encoding="utf-8")

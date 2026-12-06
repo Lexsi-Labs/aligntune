@@ -579,9 +579,7 @@ class DataManager:
         # only performs the final trainer normalization and prompt injection.
         processed_splits = {}
         for split_name, dataset in raw_data.items():
-            print(f"\n{'='*60}")
-            print(f"Processing {split_name} split ({len(dataset)} examples)")
-            print(f"{'='*60}")
+            logger.info("Processing %s split (%d examples)", split_name, len(dataset))
 
             dataset = self._run_curator(dataset)
             dataset = self._apply_privileged_context(dataset)
@@ -597,7 +595,7 @@ class DataManager:
             if self.task_type != TaskType.PRETRAINING:
                 dataset = self.injector.process(dataset)
             
-            print(f"Final columns: {dataset.column_names}")
+            logger.info("%s split columns: %s", split_name, dataset.column_names)
             processed_splits[split_name] = dataset
         
         dataset_dict = DatasetDict(processed_splits)
