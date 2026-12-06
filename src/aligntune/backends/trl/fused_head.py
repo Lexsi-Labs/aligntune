@@ -22,7 +22,6 @@ import functools
 import logging
 import sys
 import types
-import weakref
 from dataclasses import dataclass
 
 import torch
@@ -43,7 +42,18 @@ _TRL_MODULES = (
 )
 
 _WRAPPER_FLAG = "_aligntune_full_logits_head"
-_logged_models: "weakref.WeakSet" = weakref.WeakSet()
+_logged: set = set()  # the reasons already logged in this process: a run logs each once, not once per model
+
+
+def _warn_once(reason: str, message: str, *args) -> None:
+    """Log the fallback once per run (the policy and the reference model share it), on rank 0 only."""
+    if reason in _logged:
+        return
+    _logged.add(reason)
+    from ...utils.rank import is_rank_zero
+
+    if is_rank_zero():
+        logger.warning(message, *args)
 
 
 def head_needs_full_logits(model) -> bool:
@@ -261,13 +271,12 @@ def install() -> bool:
                 "so trl's fused head would skip it"
             )
         if reason is not None:
-            if model not in _logged_models:
-                _logged_models.add(model)
-                logger.warning(
-                    "%s: %s; using a full-logits head instead (memory cost of full logits)",
-                    type(model).__name__,
-                    reason,
-                )
+            _warn_once(
+                reason,
+                "%s: %s; using a full-logits head instead (memory cost of full logits)",
+                type(model).__name__,
+                reason,
+            )
             add_full_logits_head(
                 model, temperature=temperature, cast_lm_head_to_fp32=cast_lm_head_to_fp32, outputs=outputs
             )
@@ -303,13 +312,12 @@ def _add_per_call_dispatch(model, original, temperature, cast_lm_head_to_fp32, o
     @functools.wraps(type(model).forward)
     def _dispatch(self, *args, **kwargs):
         if kwargs.get("fused_lm_head") and self.get_output_embeddings().weight.device.type != "cuda":
-            if self not in _logged_models:
-                _logged_models.add(self)
-                logger.warning(
-                    "%s: lm_head is not on a CUDA device; trl's fused-head kernel needs Triton and CUDA; "
-                    "using a full-logits head instead (memory cost of full logits)",
-                    type(self).__name__,
-                )
+            _warn_once(
+                "lm_head is not on a CUDA device",
+                "%s: lm_head is not on a CUDA device; trl's fused-head kernel needs Triton and CUDA; "
+                "using a full-logits head instead (memory cost of full logits)",
+                type(self).__name__,
+            )
             return full_forward(*args, **kwargs)
         return fused_forward(*args, **kwargs)
 

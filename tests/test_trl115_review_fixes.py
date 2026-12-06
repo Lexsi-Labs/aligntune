@@ -189,10 +189,52 @@ def test_loop_modules_import_without_pypdf_or_python_docx():
     assert result.returncode == 0, result.stderr[-2000:]
 
 
-def test_full_logits_fallback_is_a_warning(fake_trl_head, monkeypatch, caplog):
+@pytest.fixture
+def fresh_fused_log(monkeypatch):
+    """No fallback reason logged yet in this process, and rank 0."""
+    monkeypatch.setattr(fused_head, "_logged", set(), raising=False)
+    monkeypatch.delenv("RANK", raising=False)
+    return fused_head
+
+
+def test_full_logits_fallback_is_a_warning(fake_trl_head, fresh_fused_log, monkeypatch, caplog):
     """The fallback was logged at INFO, below the aligntune logger's WARNING level, so nobody saw it."""
     monkeypatch.setattr(fake_trl_head, "_ChunkedLogProbFunction", None, raising=False)
     assert fused_head.install()
     with caplog.at_level(logging.WARNING, logger=fused_head.__name__):
         fake_trl_head.add_fused_lm_head(_llama(), outputs=("log_probs",))
     assert any(r.levelno == logging.WARNING and "full-logits head" in r.getMessage() for r in caplog.records)
+
+
+def test_full_logits_fallback_is_logged_once_for_policy_and_reference(fake_trl_head, fresh_fused_log, monkeypatch,
+                                                                    caplog):
+    """One warning per run, not one per patched model (trl patches the policy and the reference model)."""
+    monkeypatch.setattr(fake_trl_head, "_ChunkedLogProbFunction", None, raising=False)
+    assert fused_head.install()
+    with caplog.at_level(logging.WARNING, logger=fused_head.__name__):
+        fake_trl_head.add_fused_lm_head(_llama(), outputs=("log_probs",))
+        fake_trl_head.add_fused_lm_head(_llama(), outputs=("log_probs",))  # the reference model
+    assert [r.levelno for r in caplog.records if "full-logits head" in r.getMessage()] == [logging.WARNING]
+
+
+def test_full_logits_fallback_is_silent_off_rank_zero(fake_trl_head, fresh_fused_log, monkeypatch, caplog):
+    """Every process of a distributed launch logged the same fallback warning."""
+    monkeypatch.setattr(fake_trl_head, "_ChunkedLogProbFunction", None, raising=False)
+    monkeypatch.setenv("RANK", "1")
+    assert fused_head.install()
+    with caplog.at_level(logging.WARNING, logger=fused_head.__name__):
+        fake_trl_head.add_fused_lm_head(_llama(), outputs=("log_probs",))
+    assert not [r for r in caplog.records if "full-logits head" in r.getMessage()]
+
+
+def test_is_rank_zero_reads_rank(monkeypatch):
+    from aligntune.utils.rank import is_rank_zero
+
+    monkeypatch.setenv("RANK", "3")
+    assert not is_rank_zero()
+    monkeypatch.setenv("RANK", "")
+    assert is_rank_zero()
+    monkeypatch.setenv("RANK", "oops")
+    assert is_rank_zero()
+    monkeypatch.delenv("RANK")
+    assert is_rank_zero()
