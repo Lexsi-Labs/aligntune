@@ -13,7 +13,8 @@ jobs:
   github:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
@@ -22,4 +23,9 @@ jobs:
       - name: Create new release
         run: .github/scripts/release.py
         env:
-          GITHUB_TOKEN: ${{ secrets.PERSONAL_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+      # A release created with GITHUB_TOKEN does not start publish.yml, so start it here.
+      - name: Publish the new release to PyPI
+        run: gh workflow run publish.yml -f tag="$(gh release view --json tagName --jq .tagName)"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
