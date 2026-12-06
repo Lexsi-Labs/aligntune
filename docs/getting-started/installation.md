@@ -91,6 +91,10 @@ downgrade transformers. Unsloth is under its own licence (see
 `THIRD_PARTY_LICENSES.md`). Without it, everything except `backend="unsloth"`
 works.
 
+The `unsloth` extra also installs the packages Unsloth imports at run time but that `--no-deps` skips (`json5`, `structlog`, `einops`, and `typer<0.29`).
+
+**Colab:** installing AlignTune can replace Colab's preinstalled `torch` (AlignTune supports `torch>=2.11,<2.14`). Restart the runtime (*Runtime → Restart session*) after installing, then import AlignTune.
+
 Unsloth still requires a CUDA-capable GPU at run time; without one AlignTune
 falls back to the TRL backend. See
 [Unsloth Compatibility](../unsloth_compatibility.md).

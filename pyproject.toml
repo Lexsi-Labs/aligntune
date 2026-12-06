@@ -232,6 +232,12 @@ tokenizer = ["PyICU>=2.10"]
 unsloth = [
     "xformers>=0.0.27.post2; (\"linux\" in sys_platform or sys_platform == \"win32\") and (platform_machine == \"AMD64\" or platform_machine == \"x86_64\")",
     "diffusers",
+    # Unsloth is installed with --no-deps (its metadata caps transformers below AlignTune's pin), so the
+    # packages it imports at run time are listed here instead.
+    "json5",
+    "structlog",
+    "einops",
+    "typer<0.29",
 ]
 all = ["aligntune[vllm,eval,wandb,tokenizer,unsloth]"]
 dev = [
