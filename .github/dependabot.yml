@@ -8,6 +8,11 @@ updates:
     groups:
       python-dependencies:
         patterns: ["*"]
+    # torch is capped below 2.14 and trl is pinned on purpose (see pyproject.toml); a bump
+    # to either is a maintainer decision made together with the CI environment.
+    ignore:
+      - dependency-name: "torch"
+      - dependency-name: "trl"
   - package-ecosystem: github-actions
     directory: /
     schedule:
