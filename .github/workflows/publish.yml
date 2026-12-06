@@ -3,6 +3,16 @@ name: Publish to PyPI
 on:
   release:
     types: [created]
+  # release.yml starts this for the release it creates: a release made with the built-in
+  # GITHUB_TOKEN does not trigger the `release` event above.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (for example 0.1.36)"
+        required: true
+
+permissions:
+  contents: read
 
 jobs:
   pypi:
@@ -10,13 +20,14 @@ jobs:
     permissions:
       contents: read
     env:
-      SETUPTOOLS_SCM_PRETEND_VERSION: ${{ github.event.release.tag_name }}
+      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      SETUPTOOLS_SCM_PRETEND_VERSION: ${{ inputs.tag || github.event.release.tag_name }}
     steps:
       - name: Checkout
         uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
         with:
           fetch-depth: 0
-          ref: ${{ github.event.release.tag_name }}
+          ref: ${{ env.RELEASE_TAG }}
 
       - name: Clean build artefacts
         run: rm -rf dist build ./*.egg-info
@@ -53,8 +64,8 @@ jobs:
               raise SystemExit(f"Refusing to publish dev version: {v}")
           PY
           built=$(ls dist/*.whl | head -1)
-          if [[ "$(basename "$built")" != "aligntune-${{ github.event.release.tag_name }}-"* ]]; then
-            echo "Built artifact $built does not match release tag ${{ github.event.release.tag_name }} — refusing to publish."
+          if [[ "$(basename "$built")" != "aligntune-${RELEASE_TAG}-"* ]]; then
+            echo "Built artifact $built does not match release tag ${RELEASE_TAG} — refusing to publish."
             exit 1
           fi
 
@@ -81,14 +92,14 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Version:* ${{ github.event.release.tag_name }}"
+                    "text": "*Version:* ${{ env.RELEASE_TAG }}"
                   }
                 },
                 {
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*PyPI URL:* https://pypi.org/project/aligntune/${{ github.event.release.tag_name }}"
+                    "text": "*PyPI URL:* https://pypi.org/project/aligntune/${{ env.RELEASE_TAG }}"
                   }
                 }
               ]
