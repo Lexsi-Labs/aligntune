@@ -427,7 +427,10 @@ class LoraAdapter:
             lora_alpha=lora_alpha,
             lora_dropout=lora_dropout,
             bias=bias,
-            use_gradient_checkpointing=getattr(train_config, 'gradient_checkpointing', "unsloth"),
+            # SFT configs keep gradient_checkpointing on `.train`, RL and distill configs on `.model`.
+            use_gradient_checkpointing=getattr(
+                train_config, 'gradient_checkpointing',
+                getattr(getattr(self.config, 'model', None), 'gradient_checkpointing', "unsloth")),
             random_state=getattr(train_config, 'seed', 3407),
             use_rslora=get_peft_value(self.config, 'use_rslora', 'rslora_enabled', 'rslora', default=False),
             use_dora=use_dora,
