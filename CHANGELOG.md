@@ -9,7 +9,48 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 
 ## [Unreleased]
 
+### Added
+- TRL SFT can resume an interrupted run: `create_sft_trainer(..., resume_from_checkpoint="output/checkpoint-500")`, or `True` for the latest checkpoint in `output_dir` (also `train.resume_from_checkpoint` in a config), is passed to `Trainer.train()`, which restores the weights, optimizer, scheduler and step count. A missing folder, or `True` with no checkpoint, stops with a `ValueError` before the model loads. The default `None` keeps the current behaviour. From the command line, `aligntune train --resume latest` (or a checkpoint folder) does the same, and `python -m aligntune.cli.finetune --resume` now reaches it too. The Unsloth SFT trainers and the classification tasks do not support it yet and raise a `ValueError`, from `create_sft_trainer` and from `BackendFactory.create_trainer`, instead of starting again from step 0 (#74, @W-OK-E).
+
 ### Fixed
+- DPO, distillation, SDFT and counterfactual GRPO train on a machine with no GPU. TRL's configs default `bf16` to `True`, and `TrainingArguments` stopped these trainers with "Your setup doesn't support bf16/gpu. You need to assign use_cpu ...", even with `device_map="cpu"`. With no CUDA device and no other bf16-capable accelerator they now set `bf16=False`, `fp16=False` and `use_cpu=True` (`PrecisionHandler.cpu_only_training_args()`). Runs with a GPU, including Apple MPS, are unchanged. The other TRL trainers (SFT, GRPO, PPO, ORPO, online DPO, PACE, SPIN) already turned `bf16` off without a GPU.
+- `backend="auto"` no longer picks Unsloth for a model whose tokenizer Unsloth refuses. Unsloth needs a pad token distinct from eos; for a tokenizer with none and no reserved or unk token to reuse (SmolLM2, for example) it stopped with "Could not find a valid pad token". `auto` now checks the tokenizer first, with Unsloth's own pad-token check and before Unsloth is imported (importing it patches TRL), and uses TRL for such models, with a warning; `backend="unsloth"` still uses Unsloth.
+- SFT runs from a config file on the TRL backend no longer import Unsloth. Config files default `chat_template` to `"auto"`, which the model loader treated as an Unsloth template name, so it imported `unsloth.chat_templates`, and that replaced TRL's `SFTTrainer` (on macOS with MLX installed, training then stopped with `NotImplementedError: Unsloth MLX: callbacks requires ...`). `"auto"` now keeps the tokenizer's own template on every backend; it was never an Unsloth template name, so nothing was applied before either. A named Unsloth template such as `"chatml"` is applied on the Unsloth backend only; on TRL it logs a warning and keeps the tokenizer's template. A `chat_template` set on a dataset in a config file is no longer replaced by the top-level default.
+- `python -m aligntune.cli.finetune` always failed, for every `--method`: building its config stopped with `TypeError: DistributedConfig.__init__() got an unexpected keyword argument 'num_gpus'`, and that config was then passed to `create_sft_trainer` / `create_rl_trainer` as the model name. It now passes its options to the factories as keyword arguments (`--rewards length:1.0` becomes a reward entry; `--rl-loss-type` and `--rl-loss-weight` apply to DPO only, so GRPO and PPO keep their own loss). `--num-gpus` and `--distributed` are not used by the factories; their help now says so (launch with accelerate or torchrun for multi-GPU).
+- **Code rewards: the child that runs model-written code is confined more tightly on Linux.** Landlock used to let it read
+  all of `/proc`, `/dev`, `/sys`, `/etc`, `/opt` and every `sys.path` entry, so a completion could read other processes'
+  `/proc` entries, the trainer's command line among them. Reads are now limited to the interpreter's prefixes and library
+  paths, the system library directories, the child's own `/proc/<pid>` and a short list of files (`/dev/urandom`,
+  `/proc/cpuinfo`, `/etc/ld.so.cache` and the like); the user's home, a repository checkout and other `sys.path` entries are
+  refused too. The seccomp filter also refuses calls that act on other processes or on objects shared with them
+  (`prlimit64` and the `sched_set*` calls on any process but the caller, `setpriority`, `ioprio_set`, `migrate_pages`,
+  `move_pages`, `process_madvise`, `perf_event_open`, `kcmp`, SysV IPC and POSIX message queues, namespace, mount and
+  file-handle calls, `bpf`, `userfaultfd`, keyrings, `F_SETOWN`/`FIOSETOWN`) and the file changes Landlock does not cover
+  (`chown`, extended-attribute writes, `truncate` by path; `chmod` and timestamps are still allowed). The child drops every
+  capability before the completion runs. Each child, in both places that start one (asserts and input/output tests, and
+  HumanEval `check()` programs), reports the isolation it got over a pipe it closes before the completion runs, and the
+  trainer decides on that report instead of on a probe or on a reply the completion could write. The trainer marks
+  itself non-dumpable while a child is alive, and where seccomp is missing it also kills the child's leftover processes,
+  found by a marker in their environment. Replies from a HumanEval child are read with `selectors`, so a trainer with
+  more than 1024 open files no longer fails to grade.
+- **Results change for code rewards on Linux without seccomp.** A child that reports no seccomp is refused: the completion
+  is not run, scores 0, and one error names the reason. `ALIGNTUNE_SANDBOX_ALLOW_NO_SECCOMP=1` restores the best-effort
+  behaviour. `ALIGNTUNE_SANDBOX_REQUIRE_ISOLATION=1` (or `true`, `yes`, `full`) now needs seccomp and Landlock both and the
+  capabilities gone; `=any` needs one of the two, which is what `1` meant before. macOS and Windows have no seccomp and keep
+  the process limits and a warning.
+- Code rewards no longer score correct answers 0 or partly when the answer returns a `collections.Counter`, an
+  `OrderedDict`, a `defaultdict` or a complex number (these now cross as plain data and are rebuilt in the trainer), or
+  an object that a test only checks for truth (`assert f(x)` on an `re.Match`: only its truth value crosses, and it
+  equals nothing), or when the task's function shares a builtin's name (MBPP's `sum(a, b)`). For the last, the completion's
+  definition is used only as the function under test (the whole assert, or one whole side of a single comparison, named
+  nowhere else in the assert, in an assert that names nothing else of the completion's); a builtin the completion redefines anywhere
+  else, on the expected side or around its answer, still fails the test.
+- `mbpp_reward`, and the code reward of the counterfactual GRPO trainer, find the function under test from the assert's
+  syntax tree. They took the first name before a `(`, so `assert set(f(x)) == ...` named the builtin `set` (and
+  `assert f (x) == ...` named nothing in `mbpp_reward`), and correct answers scored below 0.
+- **Results change for `mbpp_reward`: scores are clipped to [0, 1]** (they were [-0.5, 1]), last, after the tie-breaker. A
+  wrong answer, a crash, a timeout and a row with no tests all score 0, and the format penalties and the brevity bonus only move passing
+  answers (a correct answer in a code fence still scores 0.98).
 - Text and token classification keep the class names: with text labels, the trainers (including `ClassificationTrainer` in `Classification_trainer.py`, for TRL and Unsloth) save `model.config.id2label` and `label2id` (padded to the model's number of outputs with `LABEL_i`, so `num_labels` and the saved model are unchanged), and a saved model's predictions read back as names. LoRA runs save only the adapter, so there the names stay on the in-memory model. Numeric labels (text "2" and "10", or floats such as `10.0`) get ids in numeric order, not text order; if any label is not a number, all labels sort as text. Labels that need more classes than the model has outputs stop with a clear `ValueError` before training, in `ClassificationTrainer` too.
 - Text and token classification train on transformers 5: the trainers passed `tokenizer=` to `Trainer`, which transformers 5 removed, so every run stopped with a `TypeError`. They pass `processing_class=`.
 - Text classification with text labels ("positive", or "0"/"1") no longer raises a `TypeError`: `Classification_trainer.py` encodes labels with `ClassificationLabelEncoder` over the whole dataset. `sft_classification.py` no longer shifts already-encoded labels again for a batch that has no 0, which put those rows in the wrong class.
