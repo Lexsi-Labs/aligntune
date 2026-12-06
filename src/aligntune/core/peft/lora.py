@@ -13,20 +13,23 @@ logger = logging.getLogger(__name__)
 def get_peft_value(config: Any, *names: str, default: Any = None) -> Any:
     """Resolve a PEFT option from explicit factory kwargs or config fields."""
     extra_params = getattr(getattr(config, "train", None), "extra_params", {}) or {}
-    peft_config = getattr(getattr(config, "model", None), "peft", None)
     model_config = getattr(config, "model", None)
+    peft_config = _field(model_config, "peft")
     for name in names:
         if name in extra_params:
             return extra_params[name]
-        if peft_config is not None and hasattr(peft_config, name):
-            value = getattr(peft_config, name)
-            if value is not None:
-                return value
-        if model_config is not None and hasattr(model_config, name):
-            value = getattr(model_config, name)
+        for source in (peft_config, model_config):
+            value = _field(source, name)
             if value is not None:
                 return value
     return default
+
+
+def _field(obj: Any, name: str) -> Any:
+    """``obj.name``, or ``obj[name]`` for a dict model config."""
+    if isinstance(obj, dict):
+        return obj.get(name)
+    return getattr(obj, name, None)
 
 
 class LoraAdapter:
@@ -49,7 +52,11 @@ class LoraAdapter:
             if getattr(self.config.model.peft, 'target_modules', None) is not None:
                 return self.config.model.peft.target_modules
 
-        target_modules = getattr(self.config.model, 'target_modules', getattr(self.config.model, 'lora_target_modules', None))
+        model_config = self.config.model
+        if isinstance(model_config, dict):
+            target_modules = model_config.get('target_modules', model_config.get('lora_target_modules'))
+        else:
+            target_modules = getattr(model_config, 'target_modules', getattr(model_config, 'lora_target_modules', None))
         # Looped models resolve default targets to their own linears (loop_targets.with_loop_targets).
         self._default_targets = target_modules is None
         if target_modules is None:

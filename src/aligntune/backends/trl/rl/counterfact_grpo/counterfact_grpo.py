@@ -307,38 +307,16 @@ class TRLCounterFactGRPOTrainer(TrainerBase):
         # Apply PEFT if specified or if quantization is used
         if use_peft:
             logger.info("Applying PEFT (LoRA) configuration...")
-            from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-            
+            from peft import prepare_model_for_kbit_training
+            from aligntune.core.peft.factory import PEFTFactory
+
             # Prepare model for k-bit training if using quantization
             if load_in_4bit or load_in_8bit:
                 logger.info("Preparing model for k-bit training...")
                 self.model = prepare_model_for_kbit_training(self.model)
-            
-            # Extract PEFT config values safely
-            lora_r = self._get_config_value(self.config.model, 'lora_r', 'r', default=16)
-            lora_alpha = self._get_config_value(self.config.model, 'lora_alpha', 'alpha', default=32)
-            lora_target_modules = self._get_config_value(
-                self.config.model,
-                'lora_target_modules',
-                'target_modules',
-                default=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]  # All 7 modules like training_script.py
-            )
-            lora_dropout = self._get_config_value(self.config.model, 'lora_dropout', 'dropout', default=0.1)  # Match training_script.py
-            
-            logger.info(f"LoRA config: r={lora_r}, alpha={lora_alpha}, dropout={lora_dropout}")
-            logger.info(f"Target modules: {lora_target_modules}")
-            
-            peft_config = LoraConfig(
-                r=lora_r,
-                lora_alpha=lora_alpha,
-                target_modules=lora_target_modules,
-                lora_dropout=lora_dropout,
-                bias="none",
-                task_type="CAUSAL_LM",
-            )
-            
-            self.model = get_peft_model(self.model, peft_config)
-            self.model.print_trainable_parameters()
+
+            # The shared adapter path, so rsLoRA, init and the other LoRA options apply here too.
+            self.model = PEFTFactory.get_adapter(self.config).apply_to_transformers(self.model)
             logger.info("PEFT adapters applied successfully")
             log_gpu_memory("After PEFT setup")
 

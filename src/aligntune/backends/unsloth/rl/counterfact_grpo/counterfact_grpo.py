@@ -120,22 +120,10 @@ class UnslothCounterFactGRPOTrainer(TrainerBase):
                 model_name = self.config.model.get('name_or_path')
                 max_seq_length = self.config.model.get('max_seq_length', 2048)
                 quantization = self.config.model.get('quantization', {})
-                lora_r = self.config.model.get('lora_r', 32)
-                lora_alpha = self.config.model.get('lora_alpha', 32)
-                lora_dropout = self.config.model.get('lora_dropout', 0.1)
-                lora_target_modules = self.config.model.get(
-                    'lora_target_modules', [
-                        "q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])
             else:
                 model_name = self.config.model.name_or_path
                 max_seq_length = self.config.model.max_seq_length
                 quantization = getattr(self.config.model, 'quantization', {})
-                lora_r = getattr(self.config.model, 'lora_r', 32)
-                lora_alpha = getattr(self.config.model, 'lora_alpha', 32)
-                lora_dropout = getattr(self.config.model, 'lora_dropout', 0.1)
-                lora_target_modules = getattr(
-                    self.config.model, 'lora_target_modules', [
-                        "q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"])
 
             logger.info("=" * 80)
             logger.info(
@@ -187,22 +175,13 @@ class UnslothCounterFactGRPOTrainer(TrainerBase):
                 if plain_tokenizer.chat_template is not None:
                     self.tokenizer.chat_template = plain_tokenizer.chat_template
 
-            # Configure model for training with LoRA
-            logger.info(
-                f"LoRA config: r={lora_r}, alpha={lora_alpha}, dropout={lora_dropout}")
-            logger.info(f"Target modules: {lora_target_modules}")
-
-            self.unsloth_model = FastLanguageModel.get_peft_model(
-                self.unsloth_model,
-                r=lora_r,
-                target_modules=lora_target_modules,
-                lora_alpha=lora_alpha,
-                lora_dropout=lora_dropout,
-                bias="none",
-                use_gradient_checkpointing="unsloth",
-                random_state=3407,
-                use_rslora=False,
-                loftq_config=None,
+            # The shared adapter path (as model_loader.build_model uses for Unsloth), so rsLoRA,
+            # gradient checkpointing, seed and the other LoRA options apply here too.
+            from aligntune.core.peft.factory import PEFTFactory
+            self.unsloth_model = PEFTFactory.get_adapter(self.config).apply_to_unsloth(
+                model=self.unsloth_model,
+                model_type=self.unsloth_model.config.model_type.lower(),
+                available_modules=[name for name, _ in self.unsloth_model.named_modules()],
             )
 
             logger.info(
