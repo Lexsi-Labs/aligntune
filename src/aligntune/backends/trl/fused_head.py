@@ -263,7 +263,7 @@ def install() -> bool:
         if reason is not None:
             if model not in _logged_models:
                 _logged_models.add(model)
-                logger.info(
+                logger.warning(
                     "%s: %s; using a full-logits head instead (memory cost of full logits)",
                     type(model).__name__,
                     reason,
@@ -305,7 +305,7 @@ def _add_per_call_dispatch(model, original, temperature, cast_lm_head_to_fp32, o
         if kwargs.get("fused_lm_head") and self.get_output_embeddings().weight.device.type != "cuda":
             if self not in _logged_models:
                 _logged_models.add(self)
-                logger.info(
+                logger.warning(
                     "%s: lm_head is not on a CUDA device; trl's fused-head kernel needs Triton and CUDA; "
                     "using a full-logits head instead (memory cost of full logits)",
                     type(self).__name__,

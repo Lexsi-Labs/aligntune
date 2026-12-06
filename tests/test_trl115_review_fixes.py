@@ -187,3 +187,12 @@ def test_loop_modules_import_without_pypdf_or_python_docx():
     )
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=REPO)
     assert result.returncode == 0, result.stderr[-2000:]
+
+
+def test_full_logits_fallback_is_a_warning(fake_trl_head, monkeypatch, caplog):
+    """The fallback was logged at INFO, below the aligntune logger's WARNING level, so nobody saw it."""
+    monkeypatch.setattr(fake_trl_head, "_ChunkedLogProbFunction", None, raising=False)
+    assert fused_head.install()
+    with caplog.at_level(logging.WARNING, logger=fused_head.__name__):
+        fake_trl_head.add_fused_lm_head(_llama(), outputs=("log_probs",))
+    assert any(r.levelno == logging.WARNING and "full-logits head" in r.getMessage() for r in caplog.records)
