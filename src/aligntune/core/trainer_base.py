@@ -2,6 +2,7 @@ import functools
 import logging
 import os
 import time
+import traceback
 import torch
 import json
 from abc import ABC, abstractmethod
@@ -18,7 +19,11 @@ _MODEL_ATTRS = ("model", "policy_model", "student_model", "unsloth_model", "base
 
 
 def _checked_train(train):
-    """Refuse reentrant gradient checkpointing under DDP for looped models before ``train`` runs."""
+    """Refuse reentrant gradient checkpointing under DDP for looped models before ``train`` runs.
+
+    An out-of-memory error from ``train`` frees the failed step's memory, logs what to
+    change and is raised as ``torch.cuda.OutOfMemoryError``.
+    """
 
     @functools.wraps(train)
     def checked(self, *args: Any, **kwargs: Any):
@@ -31,7 +36,29 @@ def _checked_train(train):
             getattr(self, "model", None),
             getattr(getattr(self, "config", None), "train", None) or getattr(self, "config", None),
         )
-        return train(self, *args, **kwargs)
+        # A subclass's train() may call its parent's, which is wrapped too: only the outermost handles the error.
+        self._train_depth = getattr(self, "_train_depth", 0) + 1
+        try:
+            return train(self, *args, **kwargs)
+        except (torch.cuda.OutOfMemoryError, RuntimeError) as error:
+            # auto_find_batch_size (accelerate) ends with a plain RuntimeError once no batch size fits.
+            ran_out = isinstance(error, torch.cuda.OutOfMemoryError) or "No executable batch size found" in str(error)
+            if not ran_out or self._train_depth != 1:
+                raise
+            # The finished frames under train() still hold the step's activations through the
+            # traceback; drop their locals so the cache can actually be returned.
+            traceback.clear_frames(error.__traceback__)
+            self._free_accelerator_memory()
+            logger.error(
+                "Training ran out of GPU memory. Lower per_device_batch_size or max_seq_length, turn on "
+                "gradient_checkpointing, or set auto_find_batch_size=True (not on GRPO-family trainers) "
+                "to retry with a smaller batch."
+            )
+            if isinstance(error, torch.cuda.OutOfMemoryError):
+                raise  # unchanged: callers classify it by its type
+            raise torch.cuda.OutOfMemoryError(f"CUDA out of memory: {error}") from error
+        finally:
+            self._train_depth -= 1
 
     return checked
 

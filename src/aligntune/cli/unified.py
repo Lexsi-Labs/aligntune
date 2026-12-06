@@ -159,7 +159,9 @@ def _apply_resume(final_config: Dict[str, Any], algo: str, resume: Optional[str]
         typer.echo(f"Error: --resume is supported for SFT only, not '{algo}'.")
         raise typer.Exit(1)
     value = True if resume.lower() in ("latest", "true") else resume
-    final_config.setdefault("train", {})["resume_from_checkpoint"] = value
+    # The section the parser reads: `train`, else `training`.
+    key = "training" if final_config.get("training") and not final_config.get("train") else "train"
+    final_config[key] = {**(final_config.get(key) or {}), "resume_from_checkpoint": value}
 
 
 def merge_configs(yaml_config: Dict[str, Any], cli_args: Dict[str, Any]) -> Dict[str, Any]:

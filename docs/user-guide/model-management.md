@@ -231,6 +231,8 @@ trainer = create_sft_trainer(
 trainer.train()
 ```
 
+Text-generation SFT keeps one checkpoint on disk by default (`save_total_limit=1`; pass a larger number to keep more).
+
 ### Resume From a Checkpoint
 
 An interrupted TRL SFT run continues from a saved checkpoint: the weights, optimizer,
@@ -249,7 +251,8 @@ trainer.train()
 ```
 
 In a config file, set `train.resume_from_checkpoint`. From the command line, add
-`--resume latest` (or `--resume ./output/checkpoint-1000`) to `aligntune train`. Keep the other training settings
+`--resume latest` (or `--resume ./output/checkpoint-1000`) to `aligntune train`
+or `python -m aligntune.cli.finetune`. Keep the other training settings
 (`max_steps` or `epochs`, batch size, learning rate) the same as in the interrupted run.
 A missing folder, or `True` with no checkpoint in `output_dir`, stops with a `ValueError`
 before the model loads. Other backends and the classification tasks do not support it yet

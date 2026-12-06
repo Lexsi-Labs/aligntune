@@ -171,6 +171,12 @@ def build_sft_config(
     # not enforced.` Setting it explicitly opts out of that auto-detection.
     config_dict["padding_free"] = getattr(train_cfg, 'padding_free', False) if train_cfg else False
 
+    # One checkpoint on disk (transformers also keeps the best one when it differs).
+    # A `save_total_limit` the caller set wins; None means unset.
+    explicit = (getattr(train_cfg, 'extra_params', None) or {}) if train_cfg else {}
+    save_total_limit = explicit.get("save_total_limit")
+    config_dict["save_total_limit"] = 1 if save_total_limit is None else save_total_limit
+
     # Apply kwargs overrides (e.g. optimizer, dataloader_pin_memory, etc)
     config_dict.update(kwargs)
 
