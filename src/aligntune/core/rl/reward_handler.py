@@ -110,10 +110,39 @@ class RewardBridge:
         Every batch-aligned dataset column is reduced to the row that belongs to
         the generated completion.  ``None`` is preserved because TRL uses it to
         represent rewards that do not apply to a particular sample.
+
+        A reward with a batched model path (``_batch_compute_pipeline``, the
+        classifier rewards) is scored with one ``batch_compute`` call per batch
+        instead of one call per completion; set ``batch_scoring = False`` on the
+        reward object to score it one completion at a time. An error the reward
+        raises fails the step.
         """
         scorer = getattr(reward_object, "compute", reward_object)
         if not callable(scorer):
             raise TypeError(f"Registry reward '{reward_name}' has no callable compute method.")
+        batch_scorer = None
+        if getattr(reward_object, "batch_scoring", True) and callable(
+            getattr(reward_object, "_batch_compute_pipeline", None)
+        ):
+            batch_scorer = getattr(reward_object, "batch_compute", None)
+
+        def warn_if_unsloth_patched(exc: Exception) -> None:
+            if "apply_qkv" in str(exc) or "apply_o" in str(exc):
+                logger.warning(
+                    f"Registry reward '{reward_name}' runs a model of the same family as "
+                    f"the Unsloth policy; Unsloth patches that family's attention for the "
+                    f"whole process. Use backend='trl' for rewards that run a model."
+                )
+
+        def checked(score: Any, index: int) -> Optional[float]:
+            if score is None:
+                return None
+            if isinstance(score, Real):
+                return float(score)
+            raise TypeError(
+                f"Registry reward '{reward_name}' returned {type(score).__name__} "
+                f"for completion {index}; expected float or None."
+            )
 
         @wraps(scorer)
         def trl_reward(
@@ -126,36 +155,49 @@ class RewardBridge:
                 return []
 
             batch_size = len(completions)
-            rewards: List[Optional[float]] = []
 
-            for index, completion in enumerate(completions):
+            def row_kwargs_of(index: int) -> dict:
                 row_kwargs = slice_batch_kwargs_for_sample(kwargs, index, batch_size)
                 prompt = RewardBridge._sample_value(prompts, index, batch_size)
                 if prompt is not None and "prompt" not in row_kwargs:
                     row_kwargs["prompt"] = prompt
+                return row_kwargs
+
+            if batch_scorer is not None and batch_size:
+                # One call for the batch: texts and references (with the same alias
+                # resolution as the per-completion path) in completion order.
+                references = [
+                    resolve_reward_call_kwargs(scorer, completions[i], **row_kwargs_of(i)).get("reference")
+                    for i in range(batch_size)
+                ]
+                texts = [extract_completion_text(c) for c in completions]
+                try:
+                    raw = batch_scorer(texts, references, batch_size=batch_size)
+                except Exception as exc:
+                    warn_if_unsloth_patched(exc)
+                    raise RuntimeError(
+                        f"Registry reward '{reward_name}' failed on a batch of {batch_size} completions: {exc}"
+                    ) from exc
+                if raw is None or len(raw) != batch_size:
+                    raise RuntimeError(
+                        f"Registry reward '{reward_name}' returned {0 if raw is None else len(raw)} "
+                        f"scores for {batch_size} completions."
+                    )
+                return [checked(score, i) for i, score in enumerate(raw)]
+
+            rewards: List[Optional[float]] = []
+            for index, completion in enumerate(completions):
+                row_kwargs = row_kwargs_of(index)
 
                 try:
                     score = call_reward_safely(scorer, completion, **row_kwargs)
                 except Exception as exc:
-                    if "apply_qkv" in str(exc) or "apply_o" in str(exc):
-                        logger.warning(
-                            f"Registry reward '{reward_name}' runs a model of the same family as "
-                            f"the Unsloth policy; Unsloth patches that family's attention for the "
-                            f"whole process. Use backend='trl' for rewards that run a model."
-                        )
+                    warn_if_unsloth_patched(exc)
                     raise RuntimeError(
                         f"Registry reward '{reward_name}' failed for completion {index}: {exc}"
                     ) from exc
 
-                if score is None:
-                    rewards.append(None)
-                elif isinstance(score, Real):
-                    rewards.append(float(score))
-                else:
-                    raise TypeError(
-                        f"Registry reward '{reward_name}' returned {type(score).__name__} "
-                        f"for completion {index}; expected float or None."
-                    )
+                rewards.append(checked(score, index))
 
             return rewards
 
