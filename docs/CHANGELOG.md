@@ -8,7 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [0.2.0] — 2026-12-07
+## [0.2.1] — 2026-12-07
+
+The first PyPI release of the changes below: PyPI does not accept a file named for 0.2.0, so there is no 0.2.0 package.
 
 **Contributors:** thanks to Saksham Bansal ([@skb-nitrix](https://github.com/skb-nitrix)) for their work on looped models, embedding distillation and the trl 1.15 follow-ups.
 
