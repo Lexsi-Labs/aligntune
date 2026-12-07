@@ -425,7 +425,9 @@ def build_model(
             return model, tokenizer
             
         except ImportError as e:
-            raise ImportError("Unsloth not available.") from e
+            from .._imports import UNSLOTH_INSTALL_HINT
+
+            raise ImportError(f"Unsloth not available. {UNSLOTH_INSTALL_HINT}") from e
 
     else:
         # TRL (Standard Transformers)
@@ -886,7 +888,9 @@ def build_reward_model(config: Any) -> Any:
                 import torch
                 reward_model.score = torch.nn.Linear(reward_model.config.hidden_size, 1, bias=False)
         except ImportError:
-            logger.warning("Unsloth not available for reward model, falling back to standard TRL.")
+            from .._imports import UNSLOTH_INSTALL_HINT
+
+            logger.warning(f"Unsloth not available for reward model, falling back to standard TRL. {UNSLOTH_INSTALL_HINT}")
             loading_type = 'standard'
             
     if loading_type == 'standard':

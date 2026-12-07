@@ -530,9 +530,9 @@ class UnslothExtractionTrainer:
         try:
             from unsloth import FastLanguageModel
         except ImportError as e:
-            raise ImportError(
-                "Unsloth is not installed. Install with: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13"
-            ) from e
+            from aligntune._imports import UNSLOTH_INSTALL_HINT
+
+            raise ImportError(f"Unsloth is not installed. {UNSLOTH_INSTALL_HINT}") from e
 
         self.model, self.tokenizer = FastLanguageModel.from_pretrained(
             model_name=self.config.model_name,

@@ -187,7 +187,8 @@ def _lazy_import_unsloth_trainer(algorithm: str, training_type: str):
                 error_msg += f"  - {suggestion}\n"
             error_msg += "\nAlternatively, use TRL backends instead: --backend trl"
         else:
-            error_msg = "Unsloth not available. Install with: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13\nAlternatively, use TRL backends instead: --backend trl"
+            from .._imports import UNSLOTH_INSTALL_HINT
+            error_msg = f"Unsloth not available. {UNSLOTH_INSTALL_HINT}"
         
         raise ImportError(error_msg)
     
@@ -270,10 +271,8 @@ def _lazy_import_unsloth_distill_trainer(distill_type: str):
         UNSLOTH_AVAILABLE = _check_unsloth_available()
 
     if not UNSLOTH_AVAILABLE:
-        raise ImportError(
-            "Unsloth not available. Install with: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13\n"
-            "Alternatively, use TRL backend instead: --backend trl"
-        )
+        from .._imports import UNSLOTH_INSTALL_HINT
+        raise ImportError(f"Unsloth not available. {UNSLOTH_INSTALL_HINT}")
 
     import unsloth  # noqa: F401  (must import before transformers/trl)
 
@@ -525,10 +524,8 @@ def validate_backend_selection(backend: str, training_type: str = "RL") -> Backe
                 "Alternatively, use Unsloth backend: --backend unsloth"
             )
         elif backend_type == BackendType.UNSLOTH:
-            raise ImportError(
-                "Unsloth backend not available. Install with: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13\n"
-                "Alternatively, use TRL backend: --backend trl"
-            )
+            from .._imports import UNSLOTH_INSTALL_HINT
+            raise ImportError(f"Unsloth backend not available. {UNSLOTH_INSTALL_HINT}")
     
     return backend_type
 
@@ -740,13 +737,17 @@ class BackendFactory:
         
         # Check if backend is available
         if not trainer_class.is_available():
+            hint = ""
+            if backend_config.backend == BackendType.UNSLOTH:
+                from .._imports import UNSLOTH_INSTALL_HINT
+                hint = f". {UNSLOTH_INSTALL_HINT}"
             if backend_config.fallback_enabled:
                 # Try fallback backends
                 fallback_config = cls.get_recommended_backend(backend_config.training_type, backend_config.algorithm)
                 if fallback_config != backend_config:
-                    logger.warning(f"Backend {backend_config.backend} not available, falling back to {fallback_config.backend}")
+                    logger.warning(f"Backend {backend_config.backend} not available, falling back to {fallback_config.backend}{hint}")
                     return cls.create_trainer(config, fallback_config)
-            raise RuntimeError(f"Backend {backend_config.backend} is not available")
+            raise RuntimeError(f"Backend {backend_config.backend} is not available{hint}")
         
         return trainer_class(config)
 
@@ -2219,10 +2220,8 @@ def create_raft_trainer(
     backend_type = BackendType(backend.lower()) if not hasattr(backend, 'value') else backend
     if backend_type == BackendType.UNSLOTH:
         if not _check_unsloth_available():
-            raise ImportError(
-                "Unsloth not available. Install with: pip install 'aligntune[unsloth]', then pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13\n"
-                "Alternatively, use backend='trl' instead."
-            )
+            from .._imports import UNSLOTH_INSTALL_HINT
+            raise ImportError(f"Unsloth not available. {UNSLOTH_INSTALL_HINT}")
         import unsloth  # noqa: F401  (must import before transformers/trl)
         from unsloth import FastLanguageModel
         from aligntune.backends.unsloth.raft.raft_trainer import (

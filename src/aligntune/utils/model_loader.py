@@ -68,7 +68,9 @@ class ModelLoader:
                     import unsloth
                     can_use_unsloth = True
                 except ImportError:
-                    logger.warning("Unsloth requested but not installed. Falling back to Transformers.")
+                    from .._imports import UNSLOTH_INSTALL_HINT
+
+                    logger.warning(f"Unsloth requested but not installed. Falling back to Transformers. {UNSLOTH_INSTALL_HINT}")
             
             if can_use_unsloth:
                 return self._load_with_unsloth(

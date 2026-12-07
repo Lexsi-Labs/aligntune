@@ -526,7 +526,9 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
                 logger.info("Unsloth inference optimizations enabled.")
                 
         except ImportError:
-            logger.error("Unsloth is not installed. Please install it or set use_unsloth=False.")
+            from .._imports import UNSLOTH_INSTALL_HINT
+
+            logger.error(f"Unsloth is not installed. {UNSLOTH_INSTALL_HINT} Or set use_unsloth=False.")
             raise
         except Exception as e:
             logger.error(f"Failed to load with Unsloth: {e}")

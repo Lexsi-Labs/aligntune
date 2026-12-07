@@ -248,7 +248,9 @@ class GGUFExporter(BaseExporter):
             logger.info(f"Unsloth version {unsloth.__version__} is available")
             return True
         except ImportError:
-            logger.warning("Unsloth is not installed. Cannot use Unsloth converter.")
+            from ..._imports import UNSLOTH_INSTALL_HINT
+
+            logger.warning(f"Unsloth is not installed. Cannot use Unsloth converter. {UNSLOTH_INSTALL_HINT}")
             return False
 
     def _export_via_unsloth(
@@ -430,7 +432,9 @@ class GGUFExporter(BaseExporter):
         # Determine which converter to use
         if self.converter == "unsloth":
             if not self._check_unsloth_available():
-                raise RuntimeError("Unsloth converter requested but not installed")
+                from ..._imports import UNSLOTH_INSTALL_HINT
+
+                raise RuntimeError(f"Unsloth converter requested but not installed. {UNSLOTH_INSTALL_HINT}")
             return self._export_via_unsloth(model, output_path, **kwargs)
 
         elif self.converter == "llama-cpp":

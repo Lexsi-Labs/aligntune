@@ -49,6 +49,7 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 - The standard and SDFT distillation trainers (TRL and Unsloth) apply the configured `lora_r`, `lora_alpha`, `lora_dropout`, `lora_target_modules`, `use_rslora` and `init_lora_weights` to the student; before, the student adapter always used its own defaults.
 - TRL counterfactual GRPO, Unsloth counterfactual GRPO and Unsloth PACE build their adapter through the shared LoRA path, so rsLoRA and `init_lora_weights` apply there.
 - `create_raft_trainer(backend="unsloth")` passes `lora_dropout`, `lora_target_modules`, `use_rslora` and `rank` to the adapter instead of failing in `SFTConfig`, and raises on `use_dora` and `init_lora_weights`, which it cannot apply.
+- Every message that tells you to install Unsloth gives the same two commands, `pip install "aligntune[unsloth]"` then `pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13`, says the backend needs a CUDA GPU and that `backend="trl"` or `backend="auto"` works without it (`aligntune._imports.UNSLOTH_INSTALL_HINT`). This covers the error and the fallback warning for `backend="unsloth"`, `aligntune info` and the environment diagnostics, model loading, the GGUF converter, the eval runner and Unsloth-only optimizers. One diagnostic used to suggest `pip install --upgrade torch unsloth`, which installs Unsloth's own pins and downgrades transformers.
 
 ## [0.1.36] — 2026-12-06
 

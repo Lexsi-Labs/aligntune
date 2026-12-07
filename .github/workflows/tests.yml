@@ -113,6 +113,7 @@ jobs:
             tests/test_sft_router_aux_loss.py \
             tests/test_trl115_compat.py \
             tests/test_trl115_review_fixes.py \
+            tests/test_unsloth_install_hint.py \
             tests/test_unsloth_patches.py \
             tests/test_unsloth_sft_final_loop_card.py
 
