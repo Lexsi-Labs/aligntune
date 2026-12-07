@@ -12,8 +12,7 @@ Unsloth provides faster training with memory optimizations, but requires specifi
 
 | PyTorch | CUDA | Unsloth | Status |
 |---------|------|---------|--------|
-| 2.0.0-2.7.0 | 11.8, 12.1, 12.4 | latest | Optimal |
-| 2.8.0+ | 12.8+ | latest | Known Issues |
+| 2.11 to 2.13 (`torch>=2.11,<2.14`, required by AlignTune) | matching your driver | 2026.11.13 | Supported |
 
 ### Python Requirements
 - Python 3.11+ (matching `pyproject.toml`'s `requires-python`)
@@ -50,10 +49,10 @@ These were found and fixed via end-to-end training runs, not code review alone. 
 ### 1. CUDA Symbol Errors
 **Error**: `undefined symbol: _ZN3c104cuda9SetDeviceEa`
 
-**Cause**: Version incompatibility between PyTorch 2.8.0+ and Unsloth's CUDA extensions.
+**Cause**: The PyTorch build and Unsloth's CUDA extensions do not match.
 
 **Solutions**:
-- Use PyTorch 2.7.0 or earlier
+- Reinstall PyTorch (`torch>=2.11,<2.14`) from the wheel index that matches your driver
 - Use TRL backends instead: `--backend trl`
 
 ### 2. Flash Attention Issues
@@ -121,7 +120,7 @@ python -c "import torch; print(f'PyTorch: {torch.__version__}, CUDA: {torch.vers
 ```
 
 #### CUDA Symbol Errors
-- **Solution 1**: Downgrade PyTorch to 2.7.0
+- **Solution 1**: Reinstall PyTorch (`torch>=2.11,<2.14`) from the wheel index that matches your driver
 - **Solution 2**: Use TRL backends: `--backend trl`
 
 #### Flash Attention Issues

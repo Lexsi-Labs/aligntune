@@ -67,6 +67,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - SFT runs from a config file on the TRL backend no longer import Unsloth. Config files default `chat_template` to `"auto"`, which the model loader treated as an Unsloth template name, so it imported `unsloth.chat_templates`, and that replaced TRL's `SFTTrainer` (on macOS with MLX installed, training then stopped with `NotImplementedError: Unsloth MLX: callbacks requires ...`). `"auto"` now keeps the tokenizer's own template on every backend; it was never an Unsloth template name, so nothing was applied before either. A named Unsloth template such as `"chatml"` is applied on the Unsloth backend only; on TRL it logs a warning and keeps the tokenizer's template. A `chat_template` set on a dataset in a config file is no longer replaced by the top-level default.
 - `python -m aligntune.cli.finetune` always failed, for every `--method`: building its config stopped with `TypeError: DistributedConfig.__init__() got an unexpected keyword argument 'num_gpus'`, and that config was then passed to `create_sft_trainer` / `create_rl_trainer` as the model name. It now passes its options to the factories as keyword arguments (`--rewards length:1.0` becomes a reward entry; `--rl-loss-type` and `--rl-loss-weight` apply to DPO only, so GRPO and PPO keep their own loss). `--num-gpus` and `--distributed` are not used by the factories; their help now says so (launch with accelerate or torchrun for multi-GPU).
 
+## [0.1.35] — 2026-11-10
+
+### Fixed
+- Text and token classification train on transformers 5: the trainers passed `tokenizer=` to `Trainer`, which transformers 5 removed, so every run stopped with a `TypeError`. They pass `processing_class=`.
+- Text classification with text labels ("positive", or "0"/"1") no longer raises a `TypeError`: `Classification_trainer.py` encodes labels with `ClassificationLabelEncoder` over the whole dataset. `sft_classification.py` no longer shifts already-encoded labels again for a batch that has no 0, which put those rows in the wrong class.
+
+## [0.1.34] — 2026-11-10
+
+### Fixed
+- Multi-turn `messages` SFT data trains on the conversation's last assistant turn: `prompt` and `completion` came from the first exchange, and `instruction_following` dropped `messages`, so it trained on the first reply. `prompt` is now the last user turn, `completion` the last assistant turn, and `messages` is kept for `instruction_following` as for `sft` (#64).
+
 ## [0.1.33] — 2026-11-10
 
 ### Fixed

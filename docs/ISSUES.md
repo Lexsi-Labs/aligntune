@@ -7,7 +7,6 @@ This document tracks known issues, common problems, and their solutions.
 If you encounter an issue not listed here, please report it:
 
 - **GitHub Issues**: [Open an issue](https://github.com/Lexsi-Labs/aligntune/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/Lexsi-Labs/aligntune/discussions)
 
 ## Common Issues
 

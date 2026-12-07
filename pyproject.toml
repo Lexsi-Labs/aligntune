@@ -266,7 +266,6 @@ Repository = "https://github.com/Lexsi-Labs/aligntune"
 Documentation = "https://aligntune.lexsi.ai"
 "Bug Tracker" = "https://github.com/Lexsi-Labs/aligntune/issues"
 "Changelog" = "https://github.com/Lexsi-Labs/aligntune/blob/main/CHANGELOG.md"
-"Discussions" = "https://github.com/Lexsi-Labs/aligntune/discussions"
 
 [project.scripts]
 aligntune = "aligntune.cli:main"

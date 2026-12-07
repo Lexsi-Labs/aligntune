@@ -350,8 +350,13 @@ change the config, so set `model.loop` to match the card.
   ```python
   sample_check={"enabled": True, "n": 16, "max_new_tokens": 128, "max_broken_share": 0.25,
                 "on_fail": None,  # "error" or "warn"; None: error for looped models only
-                "loop_depth": None}
+                "loop_depth": None,
+                "seed": None,  # None: the training seed
+                "batch_size": 4}
   ```
+
+  `ALIGNTUNE_SAMPLE_CHECK=0` in the environment turns the check off by default; an explicit
+  `enabled` setting still wins.
 
   Prompts come from the evaluation split, topped up with training rows when it has fewer than 8.
   The rules are English-oriented and have known false positives (tag strings, symbol-only answers);

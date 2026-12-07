@@ -77,6 +77,9 @@ For developers and researchers, here is the direct mapping of features to the Al
 
 ### Supervised Fine-Tuning (SFT)
 
+This example and the CLI command below use the Unsloth backend, which needs a CUDA GPU and
+Unsloth installed (see [Installation](#installation)); without it they raise an error.
+
 ```python
 from aligntune.core.backend_factory import create_sft_trainer
 
@@ -296,7 +299,7 @@ Interactive Colab notebooks covering SFT, RL, distillation, tokenization, embedd
 ## Key Capabilities
 
 - **Multiple Training Paradigms**: SFT, DPO, PPO, GRPO, RAFT, and 15+ other RL algorithms
-- **Backend Flexibility**: TRL, Unsloth, and ES backends with automatic fallback
+- **Backend Flexibility**: TRL, Unsloth, and ES backends; `backend="auto"` picks one that can run
 - **Reward Model Training**: Train custom reward models, including verifiable (RLVR) rewards
 - **Comprehensive Evaluation**: Multi-level evaluation with lm-eval integration and Indic-language benchmarks
 - **Production Ready**: Model serialization, reproducible training, and deployment-ready pipelines (GGUF/Ollama/HF Hub export)
@@ -378,7 +381,6 @@ AlignTune is built upon the excellent work of the following projects:
 
 - **Documentation**: [aligntune.lexsi.ai/](https://aligntune.lexsi.ai/)
 - **GitHub Issues**: [github.com/Lexsi-Labs/aligntune/issues](https://github.com/Lexsi-Labs/aligntune/issues)
-- **Discussions**: [github.com/Lexsi-Labs/aligntune/discussions](https://github.com/Lexsi-Labs/aligntune/discussions)
 - **Email**: [hello@lexsi.ai](mailto:hello@lexsi.ai)
 - **Discord**: [Discord Lexsi Labs](https://discord.gg/MhVUGVYE8q)
 

@@ -314,7 +314,7 @@ processed `DatasetDict` to the trainer.
 | `ds3_gather_for_generation` | bool | `True` | DeepSpeed Stage 3 gather |
 | `generation_kwargs` | Dict | `None` | Generation arguments |
 | `max_length` | int | `1024` | Max sequence length |
-| `max_prompt_length` | int | `512` | Max prompt length. **Removed from `GRPOConfig`/`DPOConfig`/`ORPOConfig`/`CPOConfig` in the pinned `trl==1.7.1`**, still read for logging/internal truncation in every GRPO-family and DPO trainer, but never forwarded to the underlying TRL config object; passing it directly (bypassing the wrapper) raises `TypeError: ...__init__() got an unexpected keyword argument 'max_prompt_length'`. |
+| `max_prompt_length` | int | `512` | Max prompt length. **Removed from `GRPOConfig`/`DPOConfig`/`ORPOConfig`/`CPOConfig` in `trl` 1.7.1 and later (the pin is `trl==1.15.0`)**, still read for logging/internal truncation in every GRPO-family and DPO trainer, but never forwarded to the underlying TRL config object; passing it directly (bypassing the wrapper) raises `TypeError: ...__init__() got an unexpected keyword argument 'max_prompt_length'`. |
 | `max_target_length` | int | `None` | Max target length |
 | `max_completion_length` | int | `256` | Max completion length |
 | `top_p` | float | `0.95` | Nucleus sampling parameter |
@@ -518,7 +518,7 @@ backends.
 | `num_epochs` | int | `1` | Number of training epochs |
 | `max_steps` | int | `-1` | Hard cap on optimizer steps; takes precedence over `num_epochs` when positive |
 
-The installed TRL `ORPOConfig` (`trl==1.7.1`) does **not** accept
+The installed TRL `ORPOConfig` (`trl==1.15.0`) does **not** accept
 `max_prompt_length` or `truncation_mode`; set the overall limit with
 `max_seq_length` only. Passing either directly (bypassing the wrapper) raises
 `TypeError`.
@@ -894,7 +894,7 @@ trainer = create_sft_trainer(..., backend="trl")
 trainer = create_rl_trainer(..., backend="unsloth", algorithm="grpo")
 ```
 
-**Note**: When TRL is selected, Unsloth is disabled to prevent interference. GSPO algorithm is TRL-only. See [Unsloth Compatibility](unsloth_compatibility.md) for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against the currently pinned `trl==1.7.1` + `unsloth==2026.7.2`.
+**Note**: When TRL is selected, Unsloth is disabled to prevent interference. GSPO algorithm is TRL-only. See [Unsloth Compatibility](unsloth_compatibility.md) for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against `trl==1.7.1` + `unsloth==2026.7.2` (the pin is now `trl==1.15.0`).
 
 ---
 

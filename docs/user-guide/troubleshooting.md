@@ -141,7 +141,7 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 2. **Reinstall PyTorch with Matching CUDA**:
  ```bash
- pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+ pip install "torch>=2.11,<2.14" torchvision --index-url https://download.pytorch.org/whl/cu128
  ```
 
 3. **Check Compatibility**:
