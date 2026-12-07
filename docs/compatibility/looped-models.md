@@ -471,8 +471,6 @@ under about 5 points are within noise.
 
 ## Inkling 2 Mini
 
-Author: Pratinav Seth (Lexsi Labs, AI Safety).
-
 Run on one RTX 6000 Ada 48 GB with the official thinkingmachines/Inkling-2-Mini
 checkpoint. transformers 5.24.1 dequantizes the NVFP4/MXFP8 experts to bf16
 (about 53 GB), so the model loads with `device_map="auto"`: 26 GiB on the

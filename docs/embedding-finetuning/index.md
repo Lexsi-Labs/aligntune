@@ -1,7 +1,6 @@
 # Embedding Fine-Tuning
 
-Author: Saksham Bansal (Lexsi Labs). Lead and release author: Pratinav Seth
-(Lexsi Labs, AI Safety), who also ran the 10 November 2026 re-runs.
+Authors: Saksham Bansal and Pratinav Seth (Lexsi Labs).
 
 AlignTune trains embedding models as well as generative ones: dense
 embedders, sparse (SPLADE-style) retrievers and rerankers (cross-encoders).
