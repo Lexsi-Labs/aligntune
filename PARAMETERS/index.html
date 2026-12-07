@@ -9,7 +9,7 @@
         <meta name="description" content="Comprehensive fine-tuning library for SFT and RL training with multi-backend support">
       
       
-        <meta name="author" content="AlignTune Contributors">
+        <meta name="author" content="Pratinav Seth (Lexsi Labs, AI Safety)">
       
       
         <link rel="canonical" href="https://aligntune.lexsi.ai/PARAMETERS/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
 <title>Parameter Reference - AlignTune</title>
@@ -366,6 +366,28 @@
     
   
   Advanced Topics
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../embedding-finetuning/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Embedding Fine-Tuning
 
         </a>
       </li>
@@ -1899,6 +1921,83 @@
     
       
         
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../embedding-finetuning/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding Fine-Tuning
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
       
         
       
@@ -2558,7 +2657,7 @@
 <li><a href="#grpo-base-gspo-dapo-dr-grpo">GRPO (base) / GSPO / DAPO / Dr. GRPO</a></li>
 <li><a href="#gbmpo-group-based-mirror-po">GBMPO</a></li>
 <li><a href="#counterfactual-grpo">Counterfactual GRPO</a></li>
-<li><a href="#pace-bolt">PACE</a></li>
+<li><a href="#pace">PACE</a></li>
 <li><a href="#es-evolution-strategies-non-meta">ES (non-meta)</a></li>
 <li><a href="#distillation-parameters">Distillation Parameters</a></li>
 <li><a href="#standard-offline-distillation">Standard / Offline Distillation</a></li>
@@ -3017,6 +3116,12 @@ processed <code>DatasetDict</code> to the trainer.</p>
 <td>Resume an interrupted run: a Hugging Face checkpoint folder (for example <code>output/checkpoint-500</code>), or <code>True</code> for the latest <code>checkpoint-*</code> folder in <code>output_dir</code>. Passed to <code>Trainer.train()</code>, which restores the weights, optimizer, scheduler, RNG state and step count. TRL SFT only (<code>backend="trl"</code>, text generation tasks); elsewhere it raises a <code>ValueError</code></td>
 </tr>
 <tr>
+<td><code>save_total_limit</code></td>
+<td>int</td>
+<td><code>1</code></td>
+<td>Checkpoints kept on disk (text-generation SFT on the TRL and Unsloth backends; transformers also keeps the best one when it differs). Pass a larger number to keep more</td>
+</tr>
+<tr>
 <td><code>epochs</code></td>
 <td>int</td>
 <td><code>None</code></td>
@@ -3255,6 +3360,12 @@ processed <code>DatasetDict</code> to the trainer.</p>
 <td>Dict</td>
 <td><code>{}</code></td>
 <td>Additional factory keyword arguments forwarded to backend configuration</td>
+</tr>
+<tr>
+<td><code>merge_base_model</code></td>
+<td>str</td>
+<td><code>None</code></td>
+<td>The unquantized base (path or Hub id) a 4-bit or 8-bit LoRA run is merged into for <code>push_merged_to_hub</code>, <code>push_quantized_to_hub</code> and <code>push_gguf_to_hub</code>. <code>None</code> reloads the adapter's own base on the CPU, or merges in place with a warning when that base is itself quantized (a <code>*-bnb-4bit</code> repo). Ignored for full-precision runs and by <code>export_format</code> auto-export. See <a href="../user-guide/model-management/#merged-pushes-of-a-4-bit-or-8-bit-run">merged pushes of a 4-bit or 8-bit run</a></td>
 </tr>
 </tbody>
 </table>
@@ -3945,7 +4056,7 @@ processed <code>DatasetDict</code> to the trainer.</p>
 <td><code>max_prompt_length</code></td>
 <td>int</td>
 <td><code>512</code></td>
-<td>Max prompt length. <strong>Removed from <code>GRPOConfig</code>/<code>DPOConfig</code>/<code>ORPOConfig</code>/<code>CPOConfig</code> in the pinned <code>trl==1.7.1</code></strong>, still read for logging/internal truncation in every GRPO-family and DPO trainer, but never forwarded to the underlying TRL config object; passing it directly (bypassing the wrapper) raises <code>TypeError: ...__init__() got an unexpected keyword argument 'max_prompt_length'</code>.</td>
+<td>Max prompt length. <strong>Removed from <code>GRPOConfig</code>/<code>DPOConfig</code>/<code>ORPOConfig</code>/<code>CPOConfig</code> in <code>trl</code> 1.7.1 and later (the pin is <code>trl==1.15.0</code>)</strong>, still read for logging/internal truncation in every GRPO-family and DPO trainer, but never forwarded to the underlying TRL config object; passing it directly (bypassing the wrapper) raises <code>TypeError: ...__init__() got an unexpected keyword argument 'max_prompt_length'</code>.</td>
 </tr>
 <tr>
 <td><code>max_target_length</code></td>
@@ -4246,6 +4357,12 @@ processed <code>DatasetDict</code> to the trainer.</p>
 <td>bool</td>
 <td><code>False</code></td>
 <td>Group sequences by length</td>
+</tr>
+<tr>
+<td><code>merge_base_model</code></td>
+<td>str</td>
+<td><code>None</code></td>
+<td>The unquantized base (path or Hub id) a 4-bit or 8-bit LoRA run is merged into for <code>push_merged_to_hub</code>, <code>push_quantized_to_hub</code> and <code>push_gguf_to_hub</code>. <code>None</code> reloads the adapter's own base on the CPU, or merges in place with a warning when that base is itself quantized (a <code>*-bnb-4bit</code> repo). Ignored for full-precision runs and by <code>export_format</code> auto-export. See <a href="../user-guide/model-management/#merged-pushes-of-a-4-bit-or-8-bit-run">merged pushes of a 4-bit or 8-bit run</a></td>
 </tr>
 </tbody>
 </table>
@@ -4801,7 +4918,7 @@ backends.</p>
 </tr>
 </tbody>
 </table>
-<p>The installed TRL <code>ORPOConfig</code> (<code>trl==1.7.1</code>) does <strong>not</strong> accept
+<p>The installed TRL <code>ORPOConfig</code> (<code>trl==1.15.0</code>) does <strong>not</strong> accept
 <code>max_prompt_length</code> or <code>truncation_mode</code>; set the overall limit with
 <code>max_seq_length</code> only. Passing either directly (bypassing the wrapper) raises
 <code>TypeError</code>.</p>
@@ -5965,6 +6082,7 @@ an Alpaca-shaped dataset).</p>
 </tbody>
 </table>
 <p><code>create_raft_trainer()</code> also accepts standard <code>TrainingArguments</code>/<code>SFTConfig</code>-style kwargs (<code>num_epochs</code>, <code>batch_size</code>, <code>learning_rate</code>, <code>warmup_steps</code>, <code>weight_decay</code>, <code>logging_steps</code>, <code>eval_strategy</code>, <code>save_strategy</code>, <code>save_steps</code>, <code>gradient_accumulation_steps</code>, <code>max_grad_norm</code>).</p>
+<p>LoRA: <code>backend="trl"</code> fine-tunes every weight and puts no adapter on the model, so it raises on any LoRA option (<code>lora_r</code>/<code>rank</code>, <code>lora_alpha</code>, <code>lora_dropout</code>, <code>use_rslora</code>, <code>use_dora</code>, <code>init_lora_weights</code>, <code>lora_target_modules</code>, <code>use_lora=True</code>). <code>backend="unsloth"</code> attaches LoRA (<code>use_lora=True</code> by default) with <code>lora_r</code> (16), <code>lora_alpha</code> (32), <code>lora_dropout</code> (0.0), <code>use_rslora</code> and <code>lora_target_modules</code>; it raises on <code>use_dora</code> and <code>init_lora_weights</code>, which it cannot apply. Two names of one option with different values raise before the model loads.</p>
 <p><strong>Unsloth-only quirks</strong>: forces <code>packing=True, packing_strategy="bfd"</code> (Unsloth's compiled <code>SFTTrainer</code> otherwise raises "max_length is not enforced" whenever <code>packing=False</code>); builds an <code>SFTConfig</code> rather than plain <code>TrainingArguments</code> (a plain one carries fields that don't exist on this trl version's <code>SFTConfig</code>).</p>
 <hr />
 <h2 id="backend-selection">Backend Selection<a class="headerlink" href="#backend-selection" title="Permanent link">&para;</a></h2>
@@ -6001,7 +6119,7 @@ an Alpaca-shaped dataset).</p>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"trl"</span><span class="p">)</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"unsloth"</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="s2">"grpo"</span><span class="p">)</span>
 </code></pre></div></p>
-<p><strong>Note</strong>: When TRL is selected, Unsloth is disabled to prevent interference. GSPO algorithm is TRL-only. See <a href="../unsloth_compatibility/">Unsloth Compatibility</a> for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against the currently pinned <code>trl==1.7.1</code> + <code>unsloth==2026.7.2</code>.</p>
+<p><strong>Note</strong>: When TRL is selected, Unsloth is disabled to prevent interference. GSPO algorithm is TRL-only. See <a href="../unsloth_compatibility/">Unsloth Compatibility</a> for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against <code>trl==1.7.1</code> + <code>unsloth==2026.7.2</code> (the pin is now <code>trl==1.15.0</code>).</p>
 <hr />
 <h2 id="task-types-sft">Task Types (SFT)<a class="headerlink" href="#task-types-sft" title="Permanent link">&para;</a></h2>
 <table>
@@ -6168,7 +6286,7 @@ an Alpaca-shaped dataset).</p>
       <div class="md-copyright">
   
     <div class="md-copyright__highlight">
-      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a>
+      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a> &middot; Maintained by Pratinav Seth (Lexsi Labs, AI Safety)
 
     </div>
   

@@ -9,7 +9,7 @@
         <meta name="description" content="Comprehensive fine-tuning library for SFT and RL training with multi-backend support">
       
       
-        <meta name="author" content="AlignTune Contributors">
+        <meta name="author" content="Pratinav Seth (Lexsi Labs, AI Safety)">
       
       
         <link rel="canonical" href="https://aligntune.lexsi.ai/user-guide/troubleshooting/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
 <title>Troubleshooting - AlignTune</title>
@@ -366,6 +366,28 @@
     
   
   Advanced Topics
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../embedding-finetuning/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Embedding Fine-Tuning
 
         </a>
       </li>
@@ -1654,6 +1676,83 @@
     
       
         
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../embedding-finetuning/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding Fine-Tuning
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
       
         
       
@@ -2305,9 +2404,10 @@
 - PyTorch version mismatch
 - CUDA version incompatibility</p>
 <blockquote>
-<p>Unsloth itself is vendored inside the <code>aligntune</code> package — there is no
-separate <code>pip install unsloth</code> step, and running one is discouraged (it
-shadows the pinned vendored copy).</p>
+<p>Unsloth is not shipped with AlignTune. Install the tested release with
+<code>pip install "aligntune[unsloth]"</code>, then
+<code>pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13</code>
+(see <a href="../../getting-started/installation/#unsloth">Installation</a>).</p>
 </blockquote>
 <p><strong>Solutions</strong>:</p>
 <ol>
@@ -2417,7 +2517,7 @@ shadows the pinned vendored copy).</p>
 </li>
 <li>
 <p><strong>Reinstall PyTorch with Matching CUDA</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>pip<span class="w"> </span>install<span class="w"> </span>torch<span class="w"> </span>torchvision<span class="w"> </span>torchaudio<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cu118
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"torch&gt;=2.11,&lt;2.14"</span><span class="w"> </span>torchvision<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cu128
 </code></pre></div></p>
 </li>
 <li>
@@ -2856,7 +2956,7 @@ shadows the pinned vendored copy).</p>
       <div class="md-copyright">
   
     <div class="md-copyright__highlight">
-      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a>
+      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a> &middot; Maintained by Pratinav Seth (Lexsi Labs, AI Safety)
 
     </div>
   

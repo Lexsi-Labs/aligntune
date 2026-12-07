@@ -9,7 +9,7 @@
         <meta name="description" content="Comprehensive fine-tuning library for SFT and RL training with multi-backend support">
       
       
-        <meta name="author" content="AlignTune Contributors">
+        <meta name="author" content="Pratinav Seth (Lexsi Labs, AI Safety)">
       
       
         <link rel="canonical" href="https://aligntune.lexsi.ai/backends/overview/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
 <title>Overview - AlignTune</title>
@@ -366,6 +366,28 @@
     
   
   Advanced Topics
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../embedding-finetuning/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Embedding Fine-Tuning
 
         </a>
       </li>
@@ -1514,6 +1536,83 @@
     
       
         
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../embedding-finetuning/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding Fine-Tuning
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
       
         
       
@@ -1817,10 +1916,10 @@ generation outside of ES training:</p>
 </code></pre></div>
 <hr />
 <h2 id="automatic-backend-selection">Automatic Backend Selection<a class="headerlink" href="#automatic-backend-selection" title="Permanent link">&para;</a></h2>
-<p>AlignTune utilizes an intelligent automatic fallback system. If you omit the <code>backend</code> argument, the <code>BackendFactory</code> resolves the optimal backend via the following logic:</p>
+<p>If you omit the <code>backend</code> argument (<code>auto</code>), the <code>BackendFactory</code> chooses a backend and logs why. A backend you name is never replaced (see <a href="../../getting-started/backend-selection/#unsloth-not-available">Backend Selection</a>):</p>
 <ol>
 <li>Triggers Unsloth if the environment has a compatible CUDA GPU and the algorithm chosen is supported by Unsloth.</li>
-<li>Falls back to TRL if Unsloth is missing or unsupported for the given configuration.</li>
+<li>Uses TRL if Unsloth is missing or unsupported for the given configuration.</li>
 </ol>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
@@ -1906,7 +2005,7 @@ generation outside of ES training:</p>
       <div class="md-copyright">
   
     <div class="md-copyright__highlight">
-      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a>
+      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a> &middot; Maintained by Pratinav Seth (Lexsi Labs, AI Safety)
 
     </div>
   

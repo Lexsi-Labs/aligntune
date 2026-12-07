@@ -9,7 +9,7 @@
         <meta name="description" content="Comprehensive fine-tuning library for SFT and RL training with multi-backend support">
       
       
-        <meta name="author" content="AlignTune Contributors">
+        <meta name="author" content="Pratinav Seth (Lexsi Labs, AI Safety)">
       
       
         <link rel="canonical" href="https://aligntune.lexsi.ai/user-guide/evaluation/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
 <title>Evaluation - AlignTune</title>
@@ -366,6 +366,28 @@
     
   
   Advanced Topics
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../embedding-finetuning/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Embedding Fine-Tuning
 
         </a>
       </li>
@@ -942,6 +964,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-training-sample-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Post-training sample check
+      
+    </span>
+  </a>
   
 </li>
       
@@ -1780,6 +1813,83 @@
     
       
         
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../embedding-finetuning/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding Fine-Tuning
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
       
         
       
@@ -2008,6 +2118,17 @@
         
       </ul>
     </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#post-training-sample-check" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Post-training sample check
+      
+    </span>
+  </a>
   
 </li>
       
@@ -2618,6 +2739,11 @@ correctly imports its <code>EvalConfig</code> from <code>aligntune.eval.core</co
 <a id="__codelineno-2-17" name="__codelineno-2-17" href="#__codelineno-2-17"></a><span class="n">results</span> <span class="o">=</span> <span class="n">run_eval</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
 <a id="__codelineno-2-18" name="__codelineno-2-18" href="#__codelineno-2-18"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Win Rate: </span><span class="si">{</span><span class="n">results</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s1">'win_rate'</span><span class="p">,</span><span class="w"> </span><span class="mf">0.0</span><span class="p">)</span><span class="si">:</span><span class="s2">.2%</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
+<h2 id="post-training-sample-check">Post-training sample check<a class="headerlink" href="#post-training-sample-check" title="Permanent link">&para;</a></h2>
+<p>When <code>train()</code> returns, the TRL and Unsloth SFT, DPO and GRPO trainers generate a few answers, flag
+broken ones and write <code>sample_check.jsonl</code> to the output directory. It fails the run on looped models
+and only warns on others. Turn it off with <code>sample_check={"enabled": False}</code> or
+<code>ALIGNTUNE_SAMPLE_CHECK=0</code>; all settings are on the <a href="../../compatibility/looped-models/">Looped Models</a> page.</p>
 <h2 id="evaluation-types">Evaluation Types<a class="headerlink" href="#evaluation-types" title="Permanent link">&para;</a></h2>
 <h3 id="1-training-evaluation">1. Training Evaluation<a class="headerlink" href="#1-training-evaluation" title="Permanent link">&para;</a></h3>
 <p>Automatic evaluation during training:</p>
@@ -3300,7 +3426,7 @@ correctly imports its <code>EvalConfig</code> from <code>aligntune.eval.core</co
       <div class="md-copyright">
   
     <div class="md-copyright__highlight">
-      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a>
+      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a> &middot; Maintained by Pratinav Seth (Lexsi Labs, AI Safety)
 
     </div>
   

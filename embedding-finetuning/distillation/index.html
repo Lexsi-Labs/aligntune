@@ -1,0 +1,2971 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Comprehensive fine-tuning library for SFT and RL training with multi-backend support">
+      
+      
+        <meta name="author" content="Pratinav Seth (Lexsi Labs, AI Safety)">
+      
+      
+        <link rel="canonical" href="https://aligntune.lexsi.ai/embedding-finetuning/distillation/">
+      
+      
+        <link rel="prev" href="../serving-export/">
+      
+      
+        <link rel="next" href="../../examples/overview/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/favicon.ico">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+<title>Distillation - AlignTune</title>
+
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Schibsted+Grotesk:300,300i,400,400i,700,700i%7CIBM+Plex+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Schibsted Grotesk";--md-code-font:"IBM Plex Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/_mkdocstrings.css">
+    
+      <link rel="stylesheet" href="../../assets/extra.css">
+    
+      <link rel="stylesheet" href="../../assets/overrides.css">
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+<!-- Favicons -->
+<link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="../../assets/favicon-16x16.png">
+<link rel="manifest" href="../../assets/site.webmanifest">
+<link rel="shortcut icon" href="../../assets/favicon.ico">
+
+<!-- Android Chrome Icons -->
+<link rel="icon" type="image/png" sizes="192x192" href="../../assets/android-chrome-192x192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="../../assets/android-chrome-512x512.png">
+
+
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#distillation-from-teacher-scores" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow md-header--lifted" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="AlignTune" class="md-header__button md-logo" aria-label="AlignTune" data-md-component="logo">
+      
+  <img src="../../assets/aligntune-logo-on-dark.png" alt="logo">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            AlignTune
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Distillation
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="custom"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+          <a href="javascript:void(0)" class="md-search__icon md-icon" title="Share" aria-label="Share" data-clipboard data-clipboard-text="" data-md-component="search-share" tabindex="-1">
+            
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9a3 3 0 0 0-3 3 3 3 0 0 0 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.15c-.05.21-.08.43-.08.66 0 1.61 1.31 2.91 2.92 2.91s2.92-1.3 2.92-2.91A2.92 2.92 0 0 0 18 16.08"/></svg>
+          </a>
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/Lexsi-Labs/aligntune" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Lexsi-Labs/aligntune
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+    
+      
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../getting-started/installation/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../user-guide/overview/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  User Guide
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../algorithms/overview/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Algorithms
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../PARAMETERS/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  API Reference
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../advanced/architecture/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Advanced Topics
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Embedding Fine-Tuning
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../examples/overview/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Tutorials
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Community
+
+        </a>
+      </li>
+    
+  
+
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+    
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="AlignTune" class="md-nav__button md-logo" aria-label="AlignTune" data-md-component="logo">
+      
+  <img src="../../assets/aligntune-logo-on-dark.png" alt="logo">
+
+    </a>
+    AlignTune
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/Lexsi-Labs/aligntune" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+  </div>
+  <div class="md-source__repository">
+    Lexsi-Labs/aligntune
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../getting-started/installation/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../user-guide/overview/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    User Guide
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../algorithms/overview/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Algorithms
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../PARAMETERS/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API Reference
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../advanced/architecture/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Advanced Topics
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+      
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding Fine-Tuning
+  
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7" id="__nav_7_label" tabindex="">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Embedding Fine-Tuning
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../trainer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Dense Trainer
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../datasets/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Datasets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../losses/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Losses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../evaluation-export/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Evaluation and Export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sparse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sparse Retrieval
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reranker/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Reranker
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../serving-export/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Serving Export
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distillation
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Distillation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        API
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="API">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#teacher-scoring-score_with_teacher" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Teacher scoring: score_with_teacher
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#data-teacher_scorestrue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data: teacher_scores=True
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-three-losses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three losses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fields-and-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fields and defaults
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-kd_weight-1_s2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why kd_weight = 1/τ_S²
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#validation-before-training" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation before training
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logging-and-provenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logging and provenance
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-three-sentence-transformers-traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three Sentence Transformers traps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#requirements-and-acceptance-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requirements and acceptance tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-was-not-done" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What was not done
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#teacher-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Teacher reference
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-1-is-combined-better-than-contrastive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 1: is combined better than contrastive?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-2-does-it-stop-harm-climate-fever" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 2: does it stop harm (Climate-FEVER)?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-3-do-the-published-temperatures-hold" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 3: do the published temperatures hold?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-4-a-teacher-tuned-on-the-target" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 4: a teacher tuned on the target
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-5-what-does-scoring-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 5: what does scoring cost?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#loss-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Loss terms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pass-or-fail-per-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pass or fail per test
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../examples/overview/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorials
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Community
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+  
+
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#api" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        API
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="API">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#teacher-scoring-score_with_teacher" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Teacher scoring: score_with_teacher
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#data-teacher_scorestrue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Data: teacher_scores=True
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-three-losses" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three losses
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#fields-and-defaults" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fields and defaults
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#why-kd_weight-1_s2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Why kd_weight = 1/τ_S²
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#validation-before-training" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Validation before training
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#logging-and-provenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Logging and provenance
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-three-sentence-transformers-traps" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The three Sentence Transformers traps
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#requirements-and-acceptance-tests" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Requirements and acceptance tests
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#what-was-not-done" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What was not done
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#results" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Results
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Results">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#teacher-reference" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Teacher reference
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-1-is-combined-better-than-contrastive" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 1: is combined better than contrastive?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-2-does-it-stop-harm-climate-fever" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 2: does it stop harm (Climate-FEVER)?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-3-do-the-published-temperatures-hold" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 3: do the published temperatures hold?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-4-a-teacher-tuned-on-the-target" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 4: a teacher tuned on the target
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#test-5-what-does-scoring-cost" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Test 5: what does scoring cost?
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#loss-terms" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Loss terms
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#pass-or-fail-per-test" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Pass or fail per test
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/Lexsi-Labs/aligntune/edit/main/docs/embedding-finetuning/distillation.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="distillation-from-teacher-scores">Distillation from teacher scores<a class="headerlink" href="#distillation-from-teacher-scores" title="Permanent link">&para;</a></h1>
+<p>A cross-encoder (reranker) reads a query and a document together and scores
+their relevance. It ranks better than a bi-encoder but is too slow to run over
+a corpus. Distillation carries its graded scores into a fast bi-encoder: each
+training row holds a query, its positive and K hard negatives, plus the
+teacher's raw score for each of those K + 1 documents. The student learns to
+reproduce the teacher's distribution over them.</p>
+<p>This adds a teacher-scoring step and three losses for dense text retrieval
+(<code>modality="text"</code>, <code>task="retrieval"</code>), all built on Sentence Transformers'
+own losses: <code>distill_kl</code>, <code>margin_mse</code> and <code>distill_combined</code> (KL plus
+0.1 x InfoNCE, Tamber et al., arXiv 2505.19274). The existing losses (<code>mnrl</code>,
+<code>cached_mnrl</code>) and the reranker and sparse paths do not change.</p>
+<h2 id="api">API<a class="headerlink" href="#api" title="Permanent link">&para;</a></h2>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">Dataset</span>
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.embedding</span><span class="w"> </span><span class="kn">import</span> <span class="n">EmbeddingConfig</span>
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.backends.unsloth.embedding.embedding</span><span class="w"> </span><span class="kn">import</span> <span class="n">UnslothEmbeddingTrainer</span>
+<a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_embedding_dataset</span><span class="p">,</span> <span class="n">mine_embedding_hard_negatives</span><span class="p">,</span> <span class="n">score_with_teacher</span>
+<a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a>
+<a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">pairs</span> <span class="o">=</span> <span class="n">load_embedding_dataset</span><span class="p">(</span><span class="s2">"pairs.jsonl"</span><span class="p">,</span> <span class="s2">"retrieval"</span><span class="p">)</span>                 <span class="c1"># query, positive</span>
+<a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="n">mined</span> <span class="o">=</span> <span class="n">mine_embedding_hard_negatives</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">student_base</span><span class="p">,</span> <span class="n">num_negatives</span><span class="o">=</span><span class="mi">19</span><span class="p">)</span>  <span class="c1"># + negative_1..19</span>
+<a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="n">scored</span> <span class="o">=</span> <span class="n">score_with_teacher</span><span class="p">(</span>
+<a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">mined</span><span class="p">,</span> <span class="s2">"BAAI/bge-reranker-v2-m3"</span><span class="p">,</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">revision</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>               <span class="c1"># resolved to the Hub commit and recorded</span>
+<a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="n">num_negatives</span><span class="o">=</span><span class="mi">19</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span>
+<a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>    <span class="n">cache_dir</span><span class="o">=</span><span class="s2">"teacher_cache"</span><span class="p">,</span>   <span class="c1"># resumable; writes scored.jsonl + teacher_scores.json</span>
+<a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="p">)</span>                                <span class="c1"># query, positive, negative_1..19, label (20 raw logits)</span>
+<a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>
+<a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a><span class="n">config</span> <span class="o">=</span> <span class="n">EmbeddingConfig</span><span class="p">(</span>
+<a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>    <span class="n">task</span><span class="o">=</span><span class="s2">"retrieval"</span><span class="p">,</span> <span class="n">model_id</span><span class="o">=</span><span class="s2">"BAAI/bge-base-en-v1.5"</span><span class="p">,</span>
+<a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>    <span class="n">loss</span><span class="o">=</span><span class="s2">"distill_combined"</span><span class="p">,</span>                 <span class="c1"># distill_kl | margin_mse | distill_combined</span>
+<a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>    <span class="n">teacher_model</span><span class="o">=</span><span class="s2">"BAAI/bge-reranker-v2-m3"</span><span class="p">,</span> <span class="c1"># must match the scored rows</span>
+<a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>    <span class="n">student_temperature</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">teacher_temperature</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>
+<a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>    <span class="n">contrastive_temperature</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span> <span class="n">contrastive_weight</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
+<a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>    <span class="n">kd_weight</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>                          <span class="c1"># None: 1 / student_temperature**2</span>
+<a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>    <span class="n">teacher_mask_ratio</span><span class="o">=</span><span class="mf">0.6</span><span class="p">,</span>
+<a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a><span class="p">)</span>
+<a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">UnslothEmbeddingTrainer</span><span class="p">(</span><span class="n">config</span><span class="p">)</span>
+<a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a><span class="n">train</span> <span class="o">=</span> <span class="n">load_embedding_dataset</span><span class="p">(</span><span class="s2">"teacher_cache/scored.jsonl"</span><span class="p">,</span> <span class="s2">"retrieval"</span><span class="p">,</span> <span class="n">teacher_scores</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a><span class="n">trainer</span><span class="o">.</span><span class="n">prepare_data</span><span class="p">(</span><span class="n">train</span><span class="p">)</span>    <span class="c1"># validates every score row, the column order and the teacher</span>
+<a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a><span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>                <span class="c1"># logs distill_kl and distill_infonce beside loss</span>
+<a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a><span class="n">trainer</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="s2">"outputs/distilled"</span><span class="p">)</span>   <span class="c1"># provenance carries the teacher and the settings</span>
+</code></pre></div>
+<p>The same settings are in <code>recipes/configs/embedding/retrieval_distill.yaml</code>
+(EmbeddingGemma student, LoRA).</p>
+<h3 id="teacher-scoring-score_with_teacher">Teacher scoring: <code>score_with_teacher</code><a class="headerlink" href="#teacher-scoring-score_with_teacher" title="Permanent link">&para;</a></h3>
+<p><code>aligntune.data.score_with_teacher(dataset, teacher, *, revision, num_negatives=19, batch_size=64, max_length=512, cache_dir=None, device=None, dtype=None, teacher_id=None, rows_per_chunk=256)</code>
+(<code>data/embedding.py</code>).</p>
+<ul>
+<li>Input: <code>query, positive, negative_1 .. negative_K</code> rows from
+  <code>mine_embedding_hard_negatives(num_negatives=K)</code>. Rows without the numbered
+  negatives are refused with a pointer to the mining call.</li>
+<li>Scores: <code>CrossEncoder.predict(..., activation_fn=nn.Identity())</code>, so the
+  label holds raw logits, never Sigmoid outputs (requirement 2; a Sigmoid
+  squashes reranker logits and the temperatures then mean little). Scoring
+  runs on the raw texts; the student's prompts are not applied.</li>
+<li><code>teacher</code> is a Hub id or local path, loaded as a <code>CrossEncoder</code> at
+  <code>revision</code> (bf16 on a GPU that has it, float16 otherwise, float32 on CPU),
+  and refused if it has more than one output label. An already loaded model
+  with <code>predict</code> is accepted too, named by <code>teacher_id</code>.</li>
+<li>Output: the rows plus <code>label = [T(q, positive), T(q, negative_1), ...]</code>.
+  The teacher record is attached to the dataset (<code>teacher_metadata(dataset)</code>)
+  and, with <code>cache_dir</code>, written as <code>teacher_scores.json</code>:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="p">{</span><span class="nt">"teacher"</span><span class="p">:</span><span class="w"> </span><span class="s2">"BAAI/bge-reranker-v2-m3"</span><span class="p">,</span><span class="w"> </span><span class="nt">"revision"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;resolved commit&gt;"</span><span class="p">,</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w"> </span><span class="nt">"activation"</span><span class="p">:</span><span class="w"> </span><span class="s2">"identity"</span><span class="p">,</span><span class="w"> </span><span class="nt">"scale"</span><span class="p">:</span><span class="w"> </span><span class="s2">"raw_logits"</span><span class="p">,</span><span class="w"> </span><span class="nt">"max_length"</span><span class="p">:</span><span class="w"> </span><span class="mi">512</span><span class="p">,</span>
+<a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="w"> </span><span class="nt">"num_negatives"</span><span class="p">:</span><span class="w"> </span><span class="mi">19</span><span class="p">,</span><span class="w"> </span><span class="nt">"rows"</span><span class="p">:</span><span class="w"> </span><span class="mi">3000</span><span class="p">,</span><span class="w"> </span><span class="nt">"rows_sha256"</span><span class="p">:</span><span class="w"> </span><span class="s2">"..."</span><span class="p">,</span><span class="w"> </span><span class="nt">"complete"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a><span class="w"> </span><span class="nt">"stats"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"min"</span><span class="p">:</span><span class="w"> </span><span class="err">...</span><span class="p">,</span><span class="w"> </span><span class="nt">"max"</span><span class="p">:</span><span class="w"> </span><span class="err">...</span><span class="p">,</span><span class="w"> </span><span class="nt">"mean"</span><span class="p">:</span><span class="w"> </span><span class="err">...</span><span class="p">,</span><span class="w"> </span><span class="nt">"p1"</span><span class="p">:</span><span class="w"> </span><span class="err">...</span><span class="p">,</span><span class="w"> </span><span class="nt">"p99"</span><span class="p">:</span><span class="w"> </span><span class="err">...</span><span class="p">,</span><span class="w"> </span><span class="nt">"max_row_spread"</span><span class="p">:</span><span class="w"> </span><span class="err">...</span><span class="p">}}</span>
+</code></pre></div>
+<ul>
+<li>Resumable and batched (requirement 8): rows are scored in blocks of
+  <code>rows_per_chunk</code> with <code>batch_size</code> pairs per forward pass, and each block is
+  saved under <code>cache_dir/chunks/</code> as it finishes. A re-run with the same cache
+  scores only the missing blocks. A cache written for other rows (by
+  <code>rows_sha256</code>), another teacher, revision, activation, <code>max_length</code> or K is
+  refused.</li>
+<li><code>load_embedding_dataset(path, "retrieval", teacher_scores=True)</code> reloads
+  <code>scored.jsonl</code> with the <code>teacher_scores.json</code> beside it as the dataset's
+  teacher record.</li>
+</ul>
+<h3 id="data-teacher_scorestrue">Data: <code>teacher_scores=True</code><a class="headerlink" href="#data-teacher_scorestrue" title="Permanent link">&para;</a></h3>
+<p>By default <code>normalize_embedding_dataset</code> keeps only the canonical retrieval
+columns and drops <code>label</code>; it now logs a warning when it does. With
+<code>teacher_scores=True</code> (retrieval only) it keeps <code>negative_1 .. negative_K</code>
+and a <code>label</code> that must be a list of exactly K + 1 finite numbers per row; a
+row of the wrong width raises with its index. The default path
+(<code>num_negatives=1</code>, <code>query, positive, negative</code>) is unchanged.</p>
+<h3 id="the-three-losses">The three losses<a class="headerlink" href="#the-three-losses" title="Permanent link">&para;</a></h3>
+<p>All are registered under <code>("text", "retrieval")</code> in the existing
+<code>_retrieval_loss</code>, and built in <code>core/embedding/distill.py</code>. Similarity is
+cosine throughout.</p>
+<table>
+<thead>
+<tr>
+<th>loss</th>
+<th>built on</th>
+<th>what it computes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>distill_kl</code></td>
+<td>ST <code>DistillKLDivLoss(student_temperature, teacher_temperature)</code></td>
+<td><code>kd_weight x KL(softmax(t/τ_T) ‖ softmax(s/τ_S))</code> over the positive and the K negatives of each row</td>
+</tr>
+<tr>
+<td><code>margin_mse</code></td>
+<td>ST <code>MarginMSELoss</code></td>
+<td>MSE between the student's cosine margins <code>s_0 − s_j</code> and the teacher's <code>t_0 − t_j</code>; weight 1</td>
+</tr>
+<tr>
+<td><code>distill_combined</code></td>
+<td>ST <code>DistillKLDivLoss</code> + a masked MNRL-style InfoNCE</td>
+<td><code>kd_weight x KL + contrastive_weight x InfoNCE</code> (Tamber et al. Eq. 2-3)</td>
+</tr>
+</tbody>
+</table>
+<p>The InfoNCE term of <code>distill_combined</code> is MNRL's softmax (scale
+<code>1/contrastive_temperature</code> = 100) over the positive, the row's own negatives
+and every other row's documents, except that a row's own negatives the teacher
+rates close to its positive are left out (<code>-inf</code> logit): they are probably
+relevant too. With the mask off it equals ST's <code>MultipleNegativesRankingLoss</code>
+(<code>test_unmasked_infonce_equals_sentence_transformers_mnrl</code>).</p>
+<p>The mask: teacher scores are min-max normalised with bounds clipped at the 1st
+and 99th percentile of the <strong>whole training set's</strong> scores (<code>p1</code>, <code>p99</code>,
+measured in <code>prepare_data</code>), and a negative is masked when
+<code>norm(t_j) &gt; teacher_mask_ratio x norm(t_0)</code>. Clipping keeps one extreme row
+from compressing every other row into a narrow band. Built without
+<code>prepare_data</code> (through <code>build_embedding_loss</code>), the loss clips each batch at
+its own percentiles. <code>teacher_mask_ratio=None</code> masks nothing.</p>
+<h3 id="fields-and-defaults">Fields and defaults<a class="headerlink" href="#fields-and-defaults" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>field</th>
+<th>default</th>
+<th>notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>loss</code></td>
+<td><code>None</code> (MNRL)</td>
+<td><code>distill_kl</code>, <code>margin_mse</code>, <code>distill_combined</code> (aliases <code>kl</code>, <code>distill_kl_div</code>, <code>marginmse</code>, <code>combined</code>). Not yet the default; see Decisions.</td>
+</tr>
+<tr>
+<td><code>teacher_model</code></td>
+<td><code>None</code></td>
+<td>Required for a distillation loss. Checked against the scored dataset and recorded in provenance.</td>
+</tr>
+<tr>
+<td><code>teacher_revision</code></td>
+<td><code>None</code></td>
+<td>When set, a dataset scored at another revision is refused.</td>
+</tr>
+<tr>
+<td><code>student_temperature</code></td>
+<td><code>0.05</code></td>
+<td>τ_S (Tamber et al.).</td>
+</tr>
+<tr>
+<td><code>teacher_temperature</code></td>
+<td><code>0.3</code></td>
+<td>τ_T (Tamber et al.). Also the temperature for the underflow warning.</td>
+</tr>
+<tr>
+<td><code>contrastive_temperature</code></td>
+<td><code>0.01</code></td>
+<td>InfoNCE temperature of <code>distill_combined</code>.</td>
+</tr>
+<tr>
+<td><code>contrastive_weight</code></td>
+<td><code>0.1</code></td>
+<td>Weight of the InfoNCE term; 0 gives KL only.</td>
+</tr>
+<tr>
+<td><code>kd_weight</code></td>
+<td><code>None</code></td>
+<td><code>None</code> resolves to <code>1/student_temperature**2</code> (400 at 0.05).</td>
+</tr>
+<tr>
+<td><code>teacher_mask_ratio</code></td>
+<td><code>0.6</code></td>
+<td>In [0, 1], or <code>None</code> for no mask.</td>
+</tr>
+</tbody>
+</table>
+<p>A distillation loss with <code>task != "retrieval"</code>, without <code>teacher_model</code>, or
+with the MNRL-only options <code>negative_sampling</code>/<code>hardness_strength</code> is refused
+in the config. <code>modality="reranker"</code> keeps its own <code>margin_mse</code> and is not
+affected (<code>test_reranker_margin_mse_is_unaffected</code>).</p>
+<h3 id="why-kd_weight-1_s2">Why <code>kd_weight = 1/τ_S²</code><a class="headerlink" href="#why-kd_weight-1_s2" title="Permanent link">&para;</a></h3>
+<p>ST's <code>DistillKLDivLoss</code> multiplies its loss by <code>student_temperature**2</code>
+(Hinton's gradient-scale correction). At τ_S = 0.05 that is 0.0025, so next to
+an InfoNCE term of order 1 the KL term all but vanishes, while the run still
+looks healthy. Tamber et al.'s text has no such factor. <code>kd_weight=None</code>
+undoes it, which gives their balance of KL + 0.1 x InfoNCE. <code>kd_weight=1</code>
+keeps ST's loss as it is; test 3 runs both (<code>kd on</code> / <code>kd off</code>).</p>
+<h3 id="validation-before-training">Validation before training<a class="headerlink" href="#validation-before-training" title="Permanent link">&para;</a></h3>
+<p><code>prepare_data</code> (<code>STTrainerBase._check_teacher_scores</code>) runs over every row,
+not the first batch as ST's own <code>check_teacher_targets</code> does:</p>
+<ul>
+<li>the text columns are exactly <code>query, positive, negative_1..K</code> in that order
+  (the label's score order), and a <code>label</code> column exists;</li>
+<li>every label is K + 1 wide;</li>
+<li>every score is finite (NaN or inf raises with the row and column);</li>
+<li>the dataset's teacher record names <code>config.teacher_model</code> (and
+  <code>teacher_revision</code>, when set), and its activation is <code>identity</code>;</li>
+<li>rows whose spread <code>(max − min)/τ_T</code> exceeds 100 are counted and warned
+  about: a float32 softmax underflows their weakest candidates to zero. The
+  count is returned in <code>trainer.teacher_stats["underflow_rows"]</code>.</li>
+</ul>
+<p>A dataset without a teacher record (hand-built) trains with a warning that
+its teacher cannot be checked.</p>
+<h3 id="logging-and-provenance">Logging and provenance<a class="headerlink" href="#logging-and-provenance" title="Permanent link">&para;</a></h3>
+<p>Each log entry holds the total <code>loss</code> and the terms as weighted in the loss:
+<code>distill_kl</code> (already times <code>kd_weight</code>) and <code>distill_infonce</code> (already times
+<code>contrastive_weight</code>) for <code>distill_combined</code>, <code>distill_kl</code> or <code>margin_mse</code>
+for the single-term losses (<code>DistillComponentsCallback</code>). Under a Matryoshka
+wrap the terms are summed over the dimensions, as the loss is, so they still
+add up to it (<code>test_combined_composes_with_matryoshka</code>).</p>
+<p><code>export</code> adds <code>params.distillation</code> to <code>lexsi_provenance.json</code>: <code>teacher</code>,
+<code>teacher_revision</code>, the full <code>teacher_record</code>, <code>teacher_score_stats</code>,
+<code>student_temperature</code>, <code>teacher_temperature</code>, <code>contrastive_temperature</code>,
+<code>contrastive_weight</code>, the resolved <code>kd_weight</code> and <code>teacher_mask_ratio</code>. The
+teacher is also listed among the provenance inputs (<code>kind: teacher_model</code>).
+The dataset hash already changes with the scores (<code>utils/provenance.py</code>).</p>
+<h2 id="the-three-sentence-transformers-traps">The three Sentence Transformers traps<a class="headerlink" href="#the-three-sentence-transformers-traps" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th>trap</th>
+<th>how it is handled</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>DistillKLDivLoss</code> needs a label of exactly <code>(B, N)</code> and at least 3 columns</td>
+<td><code>teacher_scores=True</code> and <code>prepare_data</code> refuse a label whose width is not K + 1, and columns out of the label's order; <code>score_with_teacher</code> always writes K + 1 scores.</td>
+</tr>
+<tr>
+<td>ST multiplies the KL loss by <code>student_temperature**2</code></td>
+<td><code>kd_weight=None</code> resolves to <code>1/τ_S²</code>; the resolved value is logged in the loss config and recorded in provenance, and both terms are logged separately so a vanishing term is visible.</td>
+</tr>
+<tr>
+<td><code>check_teacher_targets</code> checks the first batch only, returns on inf and only warns on underflow</td>
+<td><code>check_teacher_scores</code> runs over the whole column in <code>prepare_data</code>, raises on NaN and inf, and counts the underflow rows at the configured τ_T.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="requirements-and-acceptance-tests">Requirements and acceptance tests<a class="headerlink" href="#requirements-and-acceptance-tests" title="Permanent link">&para;</a></h2>
+<p>Tests are in <code>tests/test_embedding_distill.py</code> (offline, CPU, a 1-layer
+random BERT and a stub teacher).</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>requirement</th>
+<th>how it is met</th>
+<th>test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>MUST: scoring step stores teacher id, revision, scale, max length</td>
+<td><code>score_with_teacher</code>, record attached to the dataset and in <code>teacher_scores.json</code></td>
+<td><code>test_scores_are_raw_logits_per_document_in_column_order</code>, <code>test_scored_jsonl_reloads_with_its_teacher_record</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>MUST: raw scores with <code>Identity</code></td>
+<td><code>activation_fn=nn.Identity()</code>; single-label check on load</td>
+<td><code>test_scores_are_raw_logits_per_document_in_column_order</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>MUST: K negatives in schema and mining; <code>num_negatives=1</code> unchanged</td>
+<td><code>teacher_scores=True</code> keeps <code>negative_1..K</code>; K-negative mining from the reranker work</td>
+<td><code>test_single_negative_mining_is_unchanged</code>, <code>test_needs_mined_negatives</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>MUST: <code>distill_kl</code>, <code>margin_mse</code>, <code>distill_combined</code> on ST's losses</td>
+<td><code>core/embedding/distill.py</code>; no handwritten KL</td>
+<td><code>test_combined_is_weighted_st_kl_plus_weighted_infonce</code>, <code>test_unmasked_infonce_equals_sentence_transformers_mnrl</code>, <code>test_each_distill_loss_trains_and_logs_its_terms</code></td>
+</tr>
+<tr>
+<td>5</td>
+<td>MUST: refuse another teacher or a mismatched score shape</td>
+<td><code>_check_teacher_scores</code>, <code>_teacher_row</code></td>
+<td><code>test_scores_from_another_teacher_are_refused</code>, <code>test_label_of_wrong_width_is_refused_on_load</code>, <code>test_label_of_wrong_width_is_refused_by_prepare_data</code>, <code>test_columns_out_of_label_order_are_refused</code>, <code>test_a_cache_for_another_teacher_is_refused</code></td>
+</tr>
+<tr>
+<td>6</td>
+<td>MUST: validate the whole column; warn above spread/τ_T 100</td>
+<td><code>check_teacher_scores</code></td>
+<td><code>test_nan_deep_in_the_scores_is_refused_before_training</code>, <code>test_wide_rows_warn_about_softmax_underflow</code></td>
+</tr>
+<tr>
+<td>7</td>
+<td>MUST: teacher, revision, temperatures, KD weight in provenance</td>
+<td><code>params.distillation</code></td>
+<td><code>test_provenance_records_teacher_temperatures_and_weight</code></td>
+</tr>
+<tr>
+<td>8</td>
+<td>MUST: resumable, batched scoring</td>
+<td>block cache in <code>cache_dir/chunks</code></td>
+<td><code>test_interrupted_scoring_resumes_without_rescoring_finished_rows</code></td>
+</tr>
+<tr>
+<td>9</td>
+<td>SHOULD: <code>distill_combined</code> the recommended corpus loss if test 1 passes</td>
+<td>Test 1 failed, so it is <strong>not</strong> the recommended loss: the config default stays MNRL. The recipe <code>retrieval_distill.yaml</code> stays as an opt-in for the out-of-domain case (test 2)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>10</td>
+<td>SHOULD: sparse students via <code>SparseDistillKLDivLoss</code></td>
+<td><strong>Not done</strong> (see below)</td>
+<td>-</td>
+</tr>
+<tr>
+<td>11</td>
+<td>MAY: import FlagEmbedding <code>pos_scores</code>/<code>neg_scores</code> JSONL</td>
+<td><strong>Not done</strong></td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>acceptance test</th>
+<th>test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A label of the wrong width raises in <code>prepare_data</code> (it used to be dropped silently)</td>
+<td><code>test_label_of_wrong_width_is_refused_by_prepare_data</code>; on load, <code>test_label_of_wrong_width_is_refused_on_load</code>; without <code>teacher_scores=True</code> the drop now warns, <code>test_retrieval_label_is_dropped_with_a_warning_by_default</code></td>
+</tr>
+<tr>
+<td>Scores from teacher A with <code>teacher_model="B"</code> raise when training starts</td>
+<td><code>test_scores_from_another_teacher_are_refused</code></td>
+</tr>
+<tr>
+<td>A NaN in row 5,000 raises before the first step</td>
+<td><code>test_nan_deep_in_the_scores_is_refused_before_training</code></td>
+</tr>
+<tr>
+<td>Tiny model, stub teacher, <code>distill_combined</code>: both terms in the loss, provenance lists teacher, temperatures and weight</td>
+<td><code>test_each_distill_loss_trains_and_logs_its_terms</code>, <code>test_combined_is_weighted_st_kl_plus_weighted_infonce</code>, <code>test_provenance_records_teacher_temperatures_and_weight</code></td>
+</tr>
+<tr>
+<td>Interrupted scoring re-run with the same cache does not rescore finished rows</td>
+<td><code>test_interrupted_scoring_resumes_without_rescoring_finished_rows</code></td>
+</tr>
+<tr>
+<td><code>num_negatives=1</code> mining is identical to before</td>
+<td><code>test_single_negative_mining_is_unchanged</code> (compares with ST's <code>mine_hard_negatives(num_negatives=1, output_format="triplet")</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Also covered: config refusals (<code>test_distill_loss_needs_a_teacher_model</code>,
+<code>test_distill_loss_is_retrieval_only</code>), the defaults and the resolved KD weight
+(<code>test_defaults_follow_tamber_and_kd_weight_undoes_st_factor</code>), the recipe
+(<code>test_recipe_builds_a_valid_config</code>), the mask
+(<code>test_mask_leaves_out_negatives_the_teacher_rates_close_to_the_positive</code>)
+and Matryoshka composition (point 9 of the plan,
+<code>test_combined_composes_with_matryoshka</code>).</p>
+<h2 id="what-was-not-done">What was not done<a class="headerlink" href="#what-was-not-done" title="Permanent link">&para;</a></h2>
+<ul>
+<li><strong>SHOULD 10, sparse students.</strong> <code>SparseDistillKLDivLoss</code> is not wired to
+  <code>modality="sparse"</code>; <code>config.distill_loss</code> is <code>None</code> for any modality but
+  <code>text</code>, so a sparse config never reaches the distillation path. A follow-up once
+  the dense result is in.</li>
+<li><strong>MAY 11, FlagEmbedding import.</strong> No reader for its <code>pos_scores</code> /
+  <code>neg_scores</code> JSONL. Converting one by hand into <code>negative_1..K</code> and <code>label</code>
+  with a <code>teacher_scores.json</code> beside it works with the same loader.</li>
+<li><strong>Unsloth.</strong> The Colab runs used the plain Sentence Transformers path
+  (<code>UnslothEmbeddingTrainer</code> without Unsloth installed loads a plain
+  <code>SentenceTransformer</code>). Nothing in the distillation code depends on
+  Unsloth, but the combination was not run (an earlier experiment found Unsloth 2026.7.2
+  fails to load a model under ST 6.2).</li>
+<li><strong>Three seeds for the best sweep setting.</strong> Test 3's best setting has one
+  seed; three are needed before adopting it. Not run, because the
+  KD-off rows are effectively InfoNCE-only training (see test 3), so the
+  setting is not a distillation setting to adopt.</li>
+<li><strong>Known limits found in review, not fixed in this PR:</strong></li>
+<li><code>margin_mse</code> fits the student's cosine margins (at most 2) to the
+    teacher's raw-logit margins (up to about 20), with no scale on the
+    student side, so it cannot fit and collapses (test 1). A student-side
+    scale is the fix; until then <code>margin_mse</code> should not be used.</li>
+<li>SciFact: 181 documents relevant to test queries are also training
+    positives (the standard BEIR train/test split), which favours arms that
+    memorise positives (Gemma MNRL, 0.871).</li>
+<li>Test 2 measures FiQA to Climate-FEVER drift, not exactly the harm setting
+    in Tamber et al.</li>
+<li>The mask's score bounds come from the whole dataset in <code>prepare_data</code> but
+    from each batch when the loss is built outside the trainer.</li>
+<li>Offline runs record the teacher revision as <code>None</code>; online runs record
+    the hash, so the two do not match each other's sidecar.</li>
+<li>The dense plain-ST path loads weights in bf16 when <code>config.bf16</code> is set;
+    the runs used fp32 weights with bf16 autocast (<code>extra_training_args</code>).</li>
+</ul>
+<h2 id="results">Results<a class="headerlink" href="#results" title="Permanent link">&para;</a></h2>
+<p>nDCG@10 is on a 0-1 scale; 1 point = 0.01.</p>
+<p><strong>Summary.</strong> With an off-the-shelf teacher that is barely better than the
+student, distillation does not beat plain contrastive training (MNRL) on the
+target data (test 1 fails). It does protect the student on an unseen domain
+(test 2 passes, strongly for EmbeddingGemma). A FiQA-tuned teacher brings
+<code>distill_combined</code> level with MNRL, not above it (test 4). The published
+temperatures are not the best setting, but the settings that score higher
+are the ones with the teacher term switched off (test 3).</p>
+<h3 id="setup">Setup<a class="headerlink" href="#setup" title="Permanent link">&para;</a></h3>
+<ul>
+<li>GPU: one NVIDIA L4 (24 GB), Google Colab. BGE: fp32 weights with bf16
+  autocast and gradient checkpointing. Packages: Python 3.13.16, torch
+  2.14.1+cu130, transformers 5.22.1, sentence-transformers 6.2.0, datasets
+  4.8.5, peft 0.21.2; no Unsloth.</li>
+<li>Teacher <code>BAAI/bge-reranker-v2-m3</code> at revision
+  <code>953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e</code>, raw logits, max length 512. On
+  the FiQA rows its scores run from -11.06 to 10.5 (p1 -9.88, p99 3.83;
+  widest row spread 19.5).</li>
+<li>Students <code>BAAI/bge-base-en-v1.5</code> (full fine-tuning, batch 16, lr 2e-5, 1
+  epoch, max length 256, seeds 42/43/44) and <code>google/embeddinggemma-300m</code>
+  (LoRA r16, lr 1e-4, batch 8, 1 epoch, seed 42 only).</li>
+<li>Data: FiQA split (400 held-out queries, 5,061 passages, 3,000
+  training rows); SciFact, the official test qrels (300 queries, 5,183
+  documents, 916 training rows after 3 rows without enough negatives were
+  dropped). K = 19 negatives mined by each student's base model (top of the
+  first 100, no margin filter) from a pool without eval passages; 0 known
+  positives among the negatives. Climate-FEVER (1,000 queries, 47,416
+  documents) is used for evaluation only.</li>
+<li>Verdicts: paired bootstrap over queries, 2,000 resamples, 95% interval,
+  per seed and on seed-averaged per-query scores.</li>
+</ul>
+<h3 id="teacher-reference">Teacher reference<a class="headerlink" href="#teacher-reference" title="Permanent link">&para;</a></h3>
+<p>The teacher reranking BGE's top 100 is not significantly better than BGE
+alone: FiQA 0.6691 vs 0.6539 (+0.0152 [-0.0096, +0.0396] n.s.), SciFact
+0.7401 vs 0.7344 (+0.0057 [-0.0230, +0.0372] n.s.). The pass rule says to
+stop if the teacher does not beat the student; it is not significantly
+better, so the runs went ahead to measure whether that matters, and it does
+(test 1).</p>
+<h3 id="test-1-is-combined-better-than-contrastive">Test 1: is combined better than contrastive?<a class="headerlink" href="#test-1-is-combined-better-than-contrastive" title="Permanent link">&para;</a></h3>
+<p>nDCG@10, BGE mean ± sd over 3 seeds; EmbeddingGemma one seed.</p>
+<table>
+<thead>
+<tr>
+<th>arm (loss)</th>
+<th>BGE FiQA</th>
+<th>BGE SciFact</th>
+<th>Gemma FiQA</th>
+<th>Gemma SciFact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base (no training)</td>
+<td>0.6539</td>
+<td>0.7344</td>
+<td>0.7062</td>
+<td>0.7723</td>
+</tr>
+<tr>
+<td>mnrl (contrastive, in-batch + mined negatives)</td>
+<td><strong>0.6720 ± 0.0024</strong></td>
+<td><strong>0.7857 ± 0.0023</strong></td>
+<td><strong>0.7031</strong></td>
+<td><strong>0.8706</strong></td>
+</tr>
+<tr>
+<td>distill_combined (KL × kd_weight + 0.1 × masked InfoNCE)</td>
+<td>0.6356 ± 0.0059</td>
+<td>0.7742 ± 0.0023</td>
+<td>0.7016</td>
+<td>0.7802</td>
+</tr>
+<tr>
+<td>distill_kl (KL only)</td>
+<td>0.6054 ± 0.0029</td>
+<td>0.7585 ± 0.0011</td>
+<td>0.6680</td>
+<td>0.7715</td>
+</tr>
+<tr>
+<td>margin_mse (score-gap MSE)</td>
+<td>0.2264 ± 0.0069</td>
+<td>0.6607 ± 0.0027</td>
+<td>0.1313</td>
+<td>0.4681</td>
+</tr>
+<tr>
+<td>teacher_rerank (reference)</td>
+<td>0.6691</td>
+<td>0.7401</td>
+<td>-</td>
+<td>-</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>comparison (seed-averaged)</th>
+<th>BGE FiQA</th>
+<th>BGE SciFact</th>
+<th>Gemma FiQA</th>
+<th>Gemma SciFact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>combined − MNRL</td>
+<td>-0.0365 [-0.0542, -0.0190] sig −</td>
+<td>-0.0114 [-0.0264, +0.0027] n.s.</td>
+<td>-0.0015 n.s.</td>
+<td>-0.0904 sig −</td>
+</tr>
+<tr>
+<td>distill_kl − MNRL</td>
+<td>-0.0666 sig −</td>
+<td>-0.0272 sig −</td>
+<td>-0.0351 sig −</td>
+<td>-0.0991 sig −</td>
+</tr>
+<tr>
+<td>margin_mse − MNRL</td>
+<td>-0.4456 sig −</td>
+<td>-0.1250 sig −</td>
+<td>-0.5717 sig −</td>
+<td>-0.4025 sig −</td>
+</tr>
+<tr>
+<td>MNRL − base</td>
+<td>+0.0181 sig +</td>
+<td>+0.0513 sig +</td>
+<td>-0.0031 n.s.</td>
+<td>+0.0982 sig +</td>
+</tr>
+<tr>
+<td>combined − base</td>
+<td>-0.0183 sig −</td>
+<td>+0.0399 sig +</td>
+<td>-0.0046 n.s.</td>
+<td>+0.0078 n.s.</td>
+</tr>
+</tbody>
+</table>
+<p>Every seed agrees in sign. R@100 follows the same order (BGE FiQA: MNRL
+0.9235, combined 0.9024, base 0.9081). <strong>Verdict: fail</strong> (combined ≤ MNRL on
+both datasets for BGE). Gemma SciFact MNRL (+0.098) is likely inflated by the
+train/test document overlap noted above.</p>
+<h3 id="test-2-does-it-stop-harm-climate-fever">Test 2: does it stop harm (Climate-FEVER)?<a class="headerlink" href="#test-2-does-it-stop-harm-climate-fever" title="Permanent link">&para;</a></h3>
+<p>Trained on FiQA, evaluated on Climate-FEVER (nDCG@10).</p>
+<table>
+<thead>
+<tr>
+<th>arm</th>
+<th>BGE (3 seeds)</th>
+<th>Gemma (seed 42)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base</td>
+<td>0.2691</td>
+<td>0.2505</td>
+</tr>
+<tr>
+<td>mnrl</td>
+<td>0.2573 ± 0.0067</td>
+<td>0.1211</td>
+</tr>
+<tr>
+<td>distill_combined</td>
+<td><strong>0.2883 ± 0.0025</strong></td>
+<td><strong>0.2594</strong></td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>comparison</th>
+<th>BGE</th>
+<th>Gemma</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MNRL − base</td>
+<td>-0.0118 [-0.0196, -0.0038] sig −</td>
+<td>-0.1294 [-0.1424, -0.1167] sig −</td>
+</tr>
+<tr>
+<td>combined − base</td>
+<td>+0.0191 [+0.0125, +0.0260] sig +</td>
+<td>+0.0089 [+0.0016, +0.0161] sig +</td>
+</tr>
+<tr>
+<td>combined − MNRL</td>
+<td>+0.0309 [+0.0240, +0.0377] sig +</td>
+<td>+0.1383 [+0.1249, +0.1516] sig +</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Verdict: pass.</strong> MNRL fine-tuning hurts the unseen domain (badly for
+Gemma: 481 queries worse, 63 better); <code>distill_combined</code> does not hurt it and
+slightly improves it, on every seed.</p>
+<h3 id="test-3-do-the-published-temperatures-hold">Test 3: do the published temperatures hold?<a class="headerlink" href="#test-3-do-the-published-temperatures-hold" title="Permanent link">&para;</a></h3>
+<p>BGE, FiQA, seed 42. τ_T teacher temperature, τ_S student temperature; "KD
+weight on" is <code>kd_weight = 1/τ_S²</code> (the published balance), "off" is
+<code>kd_weight = 1</code> (ST as it is).</p>
+<table>
+<thead>
+<tr>
+<th>τ_T</th>
+<th>τ_S</th>
+<th>KD weight</th>
+<th>nDCG@10</th>
+<th>R@100</th>
+<th>underflow rows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1</td>
+<td>0.02</td>
+<td>on</td>
+<td>0.6380</td>
+<td>0.8977</td>
+<td>708</td>
+</tr>
+<tr>
+<td>0.1</td>
+<td>0.02</td>
+<td>off</td>
+<td>0.6786</td>
+<td>0.9233</td>
+<td>708</td>
+</tr>
+<tr>
+<td>0.1</td>
+<td>0.05</td>
+<td>on</td>
+<td>0.6296</td>
+<td>0.9019</td>
+<td>708</td>
+</tr>
+<tr>
+<td>0.1</td>
+<td>0.05</td>
+<td>off</td>
+<td>0.6790</td>
+<td>0.9233</td>
+<td>708</td>
+</tr>
+<tr>
+<td>0.3</td>
+<td>0.02</td>
+<td>on</td>
+<td>0.6381</td>
+<td>0.8977</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0.3</td>
+<td>0.02</td>
+<td>off</td>
+<td>0.6795</td>
+<td>0.9233</td>
+<td>0</td>
+</tr>
+<tr>
+<td><strong>0.3</strong></td>
+<td><strong>0.05</strong></td>
+<td><strong>on (published)</strong></td>
+<td><strong>0.6338</strong></td>
+<td>0.9015</td>
+<td>0</td>
+</tr>
+<tr>
+<td>0.3</td>
+<td>0.05</td>
+<td>off</td>
+<td>0.6793</td>
+<td>0.9233</td>
+<td>0</td>
+</tr>
+<tr>
+<td>1.0</td>
+<td>0.02</td>
+<td>on</td>
+<td>0.6457</td>
+<td>0.9030</td>
+<td>0</td>
+</tr>
+<tr>
+<td>1.0</td>
+<td>0.02</td>
+<td>off</td>
+<td>0.6795</td>
+<td>0.9233</td>
+<td>0</td>
+</tr>
+<tr>
+<td>1.0</td>
+<td>0.05</td>
+<td>on</td>
+<td>0.6422</td>
+<td>0.9081</td>
+<td>0</td>
+</tr>
+<tr>
+<td>1.0</td>
+<td>0.05</td>
+<td>off</td>
+<td>0.6797</td>
+<td>0.9233</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Best <code>tt1.0_ts0.05_kdoff</code>, +0.0458 [+0.0303, +0.0611] over the published
+setting; swing 0.050. <strong>Verdict: not pass, warn (swing ≥ 3 points).</strong> But
+the six KD-off rows are the same run in effect: with <code>kd_weight = 1</code> the KL
+term is multiplied by τ_S² (0.0025 or 0.0004), so it is about 1% of the loss
+or less and the temperatures change nothing (identical R@100, nDCG within
+0.001). They are InfoNCE-only training at τ_c = 0.01 with the teacher mask,
+which scores slightly above MNRL (0.679 vs 0.672). Among the KD-on settings
+a softer teacher helps a little (τ_T = 1.0: 0.642-0.646 vs 0.630-0.638); none
+reaches MNRL. τ_T = 0.1 puts 708 of 3,000 rows past the underflow warning.</p>
+<h3 id="test-4-a-teacher-tuned-on-the-target">Test 4: a teacher tuned on the target<a class="headerlink" href="#test-4-a-teacher-tuned-on-the-target" title="Permanent link">&para;</a></h3>
+<p>A separate run fine-tuned bge-reranker-v2-m3 on FiQA training rows (MNRL,
+4 negatives, 1 epoch, lr 1e-5), cross-fitted in two folds by a hash of the
+query (each fold's teacher scores only the other fold; 1,516 / 1,484 rows), and
+rescored the same 3,000 rows. <code>distill_combined</code> with these scores, BGE, FiQA,
+3 seeds: <strong>0.6688 ± 0.0003</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>comparison (seed-averaged)</th>
+<th>nDCG@10 delta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tuned-teacher combined − off-the-shelf combined</td>
+<td>+0.0333 [+0.0165, +0.0503] sig +</td>
+</tr>
+<tr>
+<td>tuned-teacher combined − MNRL</td>
+<td>-0.0032 [-0.0137, +0.0065] n.s.</td>
+</tr>
+<tr>
+<td>tuned-teacher combined − base</td>
+<td>+0.0150 [+0.0014, +0.0292] sig +</td>
+</tr>
+</tbody>
+</table>
+<p>A better teacher closes the gap to MNRL but does not pass it. Tuning and
+rescoring took 2,731 s on the L4.</p>
+<h3 id="test-5-what-does-scoring-cost">Test 5: what does scoring cost?<a class="headerlink" href="#test-5-what-does-scoring-cost" title="Permanent link">&para;</a></h3>
+<p>Scoring 3,000 FiQA rows × 20 documents (60,000 pairs) took 339 s on the L4
+(5.65 s per 1,000 pairs); K = 7 would be about 24,000 pairs, about 136 s
+(estimated from that rate). Training with K = 7 took 257 s against 879 s for
+K = 19. nDCG@10 at K = 7 is 0.6382 against 0.6335 at K = 19 (same seed):
+K19 − K7 -0.0047 [-0.0124, +0.0030] n.s. Seven negatives are enough here.</p>
+<h3 id="loss-terms">Loss terms<a class="headerlink" href="#loss-terms" title="Permanent link">&para;</a></h3>
+<p>Logged terms, as weighted in the loss (KL already times <code>kd_weight</code>, InfoNCE
+times 0.1), mean over training for <code>distill_combined</code>:</p>
+<table>
+<thead>
+<tr>
+<th>run</th>
+<th>KL mean</th>
+<th>InfoNCE mean</th>
+<th>KL / InfoNCE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BGE FiQA (3 seeds)</td>
+<td>1.96</td>
+<td>0.28-0.29</td>
+<td>6.7-6.9</td>
+</tr>
+<tr>
+<td>BGE SciFact (3 seeds)</td>
+<td>1.19-1.21</td>
+<td>0.075-0.082</td>
+<td>14.7-16.1</td>
+</tr>
+<tr>
+<td>Gemma FiQA</td>
+<td>1.51</td>
+<td>0.23</td>
+<td>6.6</td>
+</tr>
+<tr>
+<td>Gemma SciFact</td>
+<td>0.69</td>
+<td>0.014</td>
+<td>48.7</td>
+</tr>
+</tbody>
+</table>
+<p>With the KD weight on, the teacher term is 7-50 times the label term, so the
+student mostly copies the teacher. With it off, the ratio falls by 1/τ_S²
+(400 at τ_S = 0.05), to well under 0.1. <code>margin_mse</code> stays at a mean loss of
+about 20-38, which is the scale mismatch above.</p>
+<h3 id="pass-or-fail-per-test">Pass or fail per test<a class="headerlink" href="#pass-or-fail-per-test" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th>test</th>
+<th>result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><strong>Fail</strong>: combined below MNRL on FiQA (sig) and SciFact (n.s.) for BGE</td>
+</tr>
+<tr>
+<td>2</td>
+<td><strong>Pass</strong>: combined does not drop on Climate-FEVER; MNRL does (BGE and Gemma)</td>
+</tr>
+<tr>
+<td>3</td>
+<td><strong>Not pass, warn</strong>: best setting +4.6 points, but it is the KD-off (InfoNCE-only) regime; swing 5 points</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Tuned teacher: +3.3 points over the off-the-shelf teacher, level with MNRL (n.s.)</td>
+</tr>
+<tr>
+<td>5</td>
+<td>K = 7 as good as K = 19 (n.s.), about 3× cheaper to train, 2.5× fewer pairs to score</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+  <script>var tabs=__md_get("__tabs");if(Array.isArray(tabs))e:for(var set of document.querySelectorAll(".tabbed-set")){var labels=set.querySelector(".tabbed-labels");for(var tab of tabs)for(var label of labels.getElementsByTagName("label"))if(label.innerText.trim()===tab){var input=document.getElementById(label.htmlFor);input.checked=!0;continue e}}</script>
+
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../serving-export/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Serving Export">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Serving Export
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../../examples/overview/" class="md-footer__link md-footer__link--next" aria-label="Next: Overview">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Overview
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 11v2h12l-5.5 5.5 1.42 1.42L19.84 12l-7.92-7.92L10.5 5.5 16 11z"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a> &middot; Maintained by Pratinav Seth (Lexsi Labs, AI Safety)
+
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+        
+<div class="md-social">
+  
+    
+    
+    
+    
+    <a href="https://github.com/Lexsi-Labs/aligntune" target="_blank" rel="noopener" title="AlignTune on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://pypi.org/project/aligntune/" target="_blank" rel="noopener" title="AlignTune on PyPI" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.8 200.5c-7.7-30.9-22.3-54.2-53.4-54.2h-40.1v47.4c0 36.8-31.2 67.8-66.8 67.8H172.7c-29.2 0-53.4 25-53.4 54.3v101.8c0 29 25.2 46 53.4 54.3 33.8 9.9 66.3 11.7 106.8 0 26.9-7.8 53.4-23.5 53.4-54.3v-40.7H226.2v-13.6h160.2c31.1 0 42.6-21.7 53.4-54.2 11.2-33.5 10.7-65.7 0-108.6M286.2 444.7a20.4 20.4 0 1 1 0-40.7 20.4 20.4 0 1 1 0 40.7M167.8 248.1h106.8c29.7 0 53.4-24.5 53.4-54.3V91.9c0-29-24.4-50.7-53.4-55.6-35.8-5.9-74.7-5.6-106.8.1-45.2 8-53.4 24.7-53.4 55.6v40.7h106.9v13.6h-147c-31.1 0-58.3 18.7-66.8 54.2-9.8 40.7-10.2 66.1 0 108.6 7.6 31.6 25.7 54.2 56.8 54.2H101v-48.8c0-35.3 30.5-66.4 66.8-66.4m-6.6-183.4a20.4 20.4 0 1 1 0 40.8 20.4 20.4 0 1 1 0-40.8"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://discord.gg/MhVUGVYE8q" target="_blank" rel="noopener" title="AlignTune on Discord" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M492.5 69.8c-.2-.3-.4-.6-.8-.7-38.1-17.5-78.4-30-119.7-37.1-.4-.1-.8 0-1.1.1s-.6.4-.8.8c-5.5 9.9-10.5 20.2-14.9 30.6-44.6-6.8-89.9-6.8-134.4 0-4.5-10.5-9.5-20.7-15.1-30.6-.2-.3-.5-.6-.8-.8s-.7-.2-1.1-.2C162.5 39 122.2 51.5 84.1 69c-.3.1-.6.4-.8.7C7.1 183.5-13.8 294.6-3.6 404.2c0 .3.1.5.2.8s.3.4.5.6c44.4 32.9 94 58 146.8 74.2.4.1.8.1 1.1 0s.7-.4.9-.7c11.3-15.4 21.4-31.8 30-48.8.1-.2.2-.5.2-.8s0-.5-.1-.8-.2-.5-.4-.6-.4-.3-.7-.4c-15.8-6.1-31.2-13.4-45.9-21.9-.3-.2-.5-.4-.7-.6s-.3-.6-.3-.9 0-.6.2-.9.3-.5.6-.7c3.1-2.3 6.2-4.7 9.1-7.1.3-.2.6-.4.9-.4s.7 0 1 .1c96.2 43.9 200.4 43.9 295.5 0 .3-.1.7-.2 1-.2s.7.2.9.4c2.9 2.4 6 4.9 9.1 7.2.2.2.4.4.6.7s.2.6.2.9-.1.6-.3.9-.4.5-.6.6c-14.7 8.6-30 15.9-45.9 21.8-.2.1-.5.2-.7.4s-.3.4-.4.7-.1.5-.1.8.1.5.2.8c8.8 17 18.8 33.3 30 48.8.2.3.6.6.9.7s.8.1 1.1 0c52.9-16.2 102.6-41.3 147.1-74.2.2-.2.4-.4.5-.6s.2-.5.2-.8c12.3-126.8-20.5-236.9-86.9-334.5zm-302 267.7c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.4 59.2-52.8 59.2m195.4 0c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.2 59.2-52.8 59.2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://github.com/Lexsi-Labs" target="_blank" rel="noopener" title="Lexsi Labs on GitHub" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M173.9 397.4c0 2-2.3 3.6-5.2 3.6-3.3.3-5.6-1.3-5.6-3.6 0-2 2.3-3.6 5.2-3.6 3-.3 5.6 1.3 5.6 3.6m-31.1-4.5c-.7 2 1.3 4.3 4.3 4.9 2.6 1 5.6 0 6.2-2s-1.3-4.3-4.3-5.2c-2.6-.7-5.5.3-6.2 2.3m44.2-1.7c-2.9.7-4.9 2.6-4.6 4.9.3 2 2.9 3.3 5.9 2.6 2.9-.7 4.9-2.6 4.6-4.6-.3-1.9-3-3.2-5.9-2.9M252.8 8C114.1 8 8 113.3 8 252c0 110.9 69.8 205.8 169.5 239.2 12.8 2.3 17.3-5.6 17.3-12.1 0-6.2-.3-40.4-.3-61.4 0 0-70 15-84.7-29.8 0 0-11.4-29.1-27.8-36.6 0 0-22.9-15.7 1.6-15.4 0 0 24.9 2 38.6 25.8 21.9 38.6 58.6 27.5 72.9 20.9 2.3-16 8.8-27.1 16-33.7-55.9-6.2-112.3-14.3-112.3-110.5 0-27.5 7.6-41.3 23.6-58.9-2.6-6.5-11.1-33.3 2.6-67.9 20.9-6.5 69 27 69 27 20-5.6 41.5-8.5 62.8-8.5s42.8 2.9 62.8 8.5c0 0 48.1-33.6 69-27 13.7 34.7 5.2 61.4 2.6 67.9 16 17.7 25.8 31.5 25.8 58.9 0 96.5-58.9 104.2-114.8 110.5 9.2 7.9 17 22.9 17 46.4 0 33.7-.3 75.4-.3 83.6 0 6.5 4.6 14.4 17.3 12.1C436.2 457.8 504 362.9 504 252 504 113.3 391.5 8 252.8 8M105.2 352.9c-1.3 1-1 3.3.7 5.2 1.6 1.6 3.9 2.3 5.2 1 1.3-1 1-3.3-.7-5.2-1.6-1.6-3.9-2.3-5.2-1m-10.8-8.1c-.7 1.3.3 2.9 2.3 3.9 1.6 1 3.6.7 4.3-.7.7-1.3-.3-2.9-2.3-3.9-2-.6-3.6-.3-4.3.7m32.4 35.6c-1.6 1.3-1 4.3 1.3 6.2 2.3 2.3 5.2 2.6 6.5 1 1.3-1.3.7-4.3-1.3-6.2-2.2-2.3-5.2-2.6-6.5-1m-11.4-14.7c-1.6 1-1.6 3.6 0 5.9s4.3 3.3 5.6 2.3c1.6-1.3 1.6-3.9 0-6.2-1.4-2.3-4-3.3-5.6-2"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://x.com/Lexsi_labs" target="_blank" rel="noopener" title="Lexsi Labs on X" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M357.2 48h70.6L273.6 224.2 455 464H313L201.7 318.6 74.5 464H3.8l164.9-188.5L-5.2 48h145.6l100.5 132.9zm-24.8 373.8h39.1L119.1 88h-42z"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://www.linkedin.com/company/lexsi-labs/" target="_blank" rel="noopener" title="Lexsi Labs on LinkedIn" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M416 32H31.9C14.3 32 0 46.5 0 64.3v383.4C0 465.5 14.3 480 31.9 480H416c17.6 0 32-14.5 32-32.3V64.3c0-17.8-14.4-32.3-32-32.3M135.4 416H69V202.2h66.5V416zM102.2 96a38.5 38.5 0 1 1 0 77 38.5 38.5 0 1 1 0-77m282.1 320h-66.4V312c0-24.8-.5-56.7-34.5-56.7-34.6 0-39.9 27-39.9 54.9V416h-66.4V202.2h63.7v29.2h.9c8.9-16.8 30.6-34.5 62.9-34.5 67.2 0 79.7 44.3 79.7 101.9z"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://huggingface.co/Lexsi" target="_blank" rel="noopener" title="Lexsi Labs on Hugging Face" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12.025 1.13c-5.77 0-10.449 4.647-10.449 10.378 0 1.112.178 2.181.503 3.185.064-.222.203-.444.416-.577a.96.96 0 0 1 .524-.15c.293 0 .584.124.84.284.278.173.48.408.71.694.226.282.458.611.684.951v-.014c.017-.324.106-.622.264-.874s.403-.487.762-.543c.3-.047.596.06.787.203s.31.313.4.467c.15.257.212.468.233.542.01.026.653 1.552 1.657 2.54.616.605 1.01 1.223 1.082 1.912.055.537-.096 1.059-.38 1.572.637.121 1.294.187 1.967.187.657 0 1.298-.063 1.921-.178-.287-.517-.44-1.041-.384-1.581.07-.69.465-1.307 1.081-1.913 1.004-.987 1.647-2.513 1.657-2.539.021-.074.083-.285.233-.542.09-.154.208-.323.4-.467a1.08 1.08 0 0 1 .787-.203c.359.056.604.29.762.543s.247.55.265.874v.015c.225-.34.457-.67.683-.952.23-.286.432-.52.71-.694.257-.16.547-.284.84-.285a.97.97 0 0 1 .524.151c.228.143.373.388.43.625l.006.04a10.3 10.3 0 0 0 .534-3.273c0-5.731-4.678-10.378-10.449-10.378M8.327 6.583a1.5 1.5 0 0 1 .713.174 1.487 1.487 0 0 1 .617 2.013c-.183.343-.762-.214-1.102-.094-.38.134-.532.914-.917.71a1.487 1.487 0 0 1 .69-2.803m7.486 0a1.487 1.487 0 0 1 .689 2.803c-.385.204-.536-.576-.916-.71-.34-.12-.92.437-1.103.094a1.487 1.487 0 0 1 .617-2.013 1.5 1.5 0 0 1 .713-.174m-10.68 1.55a.96.96 0 1 1 0 1.921.96.96 0 0 1 0-1.92m13.838 0a.96.96 0 1 1 0 1.92.96.96 0 0 1 0-1.92M8.489 11.458c.588.01 1.965 1.157 3.572 1.164 1.607-.007 2.984-1.155 3.572-1.164.196-.003.305.12.305.454 0 .886-.424 2.328-1.563 3.202-.22-.756-1.396-1.366-1.63-1.32q-.011.001-.02.006l-.044.026-.01.008-.03.024q-.018.017-.035.036l-.032.04a1 1 0 0 0-.058.09l-.014.025q-.049.088-.11.19a1 1 0 0 1-.083.116 1.2 1.2 0 0 1-.173.18q-.035.029-.075.058a1.3 1.3 0 0 1-.251-.243 1 1 0 0 1-.076-.107c-.124-.193-.177-.363-.337-.444-.034-.016-.104-.008-.2.022q-.094.03-.216.087-.06.028-.125.063l-.13.074q-.067.04-.136.086a3 3 0 0 0-.135.096 3 3 0 0 0-.26.219 2 2 0 0 0-.12.121 2 2 0 0 0-.106.128l-.002.002a2 2 0 0 0-.09.132l-.001.001a1.2 1.2 0 0 0-.105.212q-.013.036-.024.073c-1.139-.875-1.563-2.317-1.563-3.203 0-.334.109-.457.305-.454m.836 10.354c.824-1.19.766-2.082-.365-3.194-1.13-1.112-1.789-2.738-1.789-2.738s-.246-.945-.806-.858-.97 1.499.202 2.362c1.173.864-.233 1.45-.685.64-.45-.812-1.683-2.896-2.322-3.295s-1.089-.175-.938.647 2.822 2.813 2.562 3.244-1.176-.506-1.176-.506-2.866-2.567-3.49-1.898.473 1.23 2.037 2.16c1.564.932 1.686 1.178 1.464 1.53s-3.675-2.511-4-1.297c-.323 1.214 3.524 1.567 3.287 2.405-.238.839-2.71-1.587-3.216-.642-.506.946 3.49 2.056 3.522 2.064 1.29.33 4.568 1.028 5.713-.624m5.349 0c-.824-1.19-.766-2.082.365-3.194 1.13-1.112 1.789-2.738 1.789-2.738s.246-.945.806-.858.97 1.499-.202 2.362c-1.173.864.233 1.45.685.64.451-.812 1.683-2.896 2.322-3.295s1.089-.175.938.647-2.822 2.813-2.562 3.244 1.176-.506 1.176-.506 2.866-2.567 3.49-1.898-.473 1.23-2.037 2.16c-1.564.932-1.686 1.178-1.464 1.53s3.675-2.511 4-1.297c.323 1.214-3.524 1.567-3.287 2.405.238.839 2.71-1.587 3.216-.642.506.946-3.49 2.056-3.522 2.064-1.29.33-4.568 1.028-5.713-.624"/></svg>
+    </a>
+  
+    
+    
+    
+    
+    <a href="https://lexsi.ai" target="_blank" rel="noopener" title="Lexsi Labs" class="md-social__link">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M351.9 280H161c2.9 64.5 17.2 123.9 37.5 167.4 11.4 24.5 23.7 41.8 35.1 52.4 11.2 10.5 18.9 12.2 22.9 12.2s11.7-1.7 22.9-12.2c11.4-10.6 23.7-28 35.1-52.4 20.3-43.5 34.6-102.9 37.5-167.4zm-191-48h190.9c-2.8-64.5-17.1-123.9-37.4-167.4-11.4-24.4-23.7-41.8-35.1-52.4C268.1 1.7 260.4 0 256.4 0s-11.7 1.7-22.9 12.2c-11.4 10.6-23.7 28-35.1 52.4-20.3 43.5-34.6 102.9-37.5 167.4m-48 0c3.5-85.6 25.6-165.1 57.9-217.3C78.7 47.3 10.9 131.2 1.5 232zM1.5 280c9.4 100.8 77.2 184.7 169.3 217.3-32.3-52.2-54.4-131.7-57.9-217.3zm398.4 0c-3.5 85.6-25.6 165.1-57.9 217.3 92.1-32.7 159.9-116.5 169.3-217.3zm111.4-48C501.9 131.2 434.1 47.3 342 14.7c32.3 52.2 54.4 131.7 57.9 217.3z"/></svg>
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+      <div class="md-progress" data-md-component="progress" role="progressbar"></div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.instant", "navigation.instant.progress", "navigation.tracking", "navigation.tabs", "navigation.tabs.sticky", "navigation.sections", "navigation.indexes", "navigation.top", "navigation.footer", "navigation.prune", "toc.follow", "search.suggest", "search.highlight", "search.share", "content.code.copy", "content.code.annotate", "content.tabs.link", "content.action.edit"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+        <script src="../../assets/extra.js"></script>
+      
+    
+  </body>
+</html>

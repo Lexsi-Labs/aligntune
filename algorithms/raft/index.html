@@ -9,7 +9,7 @@
         <meta name="description" content="Comprehensive fine-tuning library for SFT and RL training with multi-backend support">
       
       
-        <meta name="author" content="AlignTune Contributors">
+        <meta name="author" content="Pratinav Seth (Lexsi Labs, AI Safety)">
       
       
         <link rel="canonical" href="https://aligntune.lexsi.ai/algorithms/raft/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
 <title>RAFT - AlignTune</title>
@@ -366,6 +366,28 @@
     
   
   Advanced Topics
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../embedding-finetuning/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Embedding Fine-Tuning
 
         </a>
       </li>
@@ -1410,6 +1432,83 @@
     
       
         
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../embedding-finetuning/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding Fine-Tuning
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
       
         
       
@@ -1792,6 +1891,7 @@
 </tbody>
 </table>
 <p><code>create_raft_trainer()</code> also accepts standard <code>TrainingArguments</code>/<code>SFTConfig</code>-style kwargs (<code>num_epochs</code>, <code>batch_size</code>, <code>learning_rate</code>, <code>warmup_steps</code>, <code>weight_decay</code>, <code>logging_steps</code>, <code>eval_strategy</code>, <code>save_strategy</code>, <code>save_steps</code>, <code>gradient_accumulation_steps</code>, <code>max_grad_norm</code>).</p>
+<p>LoRA: <code>backend="trl"</code> fine-tunes every weight and puts no adapter on the model, so it raises on any LoRA option (<code>lora_r</code>/<code>rank</code>, <code>lora_alpha</code>, <code>lora_dropout</code>, <code>use_rslora</code>, <code>use_dora</code>, <code>init_lora_weights</code>, <code>lora_target_modules</code>, <code>use_lora=True</code>). <code>backend="unsloth"</code> attaches LoRA (<code>use_lora=True</code> by default) with <code>lora_r</code> (16), <code>lora_alpha</code> (32), <code>lora_dropout</code> (0.0), <code>use_rslora</code> and <code>lora_target_modules</code>; it raises on <code>use_dora</code> and <code>init_lora_weights</code>, which it cannot apply. Two names of one option with different values raise before the model loads.</p>
 <p><strong>Unsloth-only quirks</strong>: forces <code>packing=True, packing_strategy="bfd"</code> (Unsloth's compiled <code>SFTTrainer</code> otherwise raises "max_length is not enforced" whenever <code>packing=False</code>); builds an <code>SFTConfig</code> rather than plain <code>TrainingArguments</code> (a plain one carries fields that don't exist on this trl version's <code>SFTConfig</code>).</p>
 <h2 id="related">Related<a class="headerlink" href="#related" title="Permanent link">&para;</a></h2>
 <ul>
@@ -1881,7 +1981,7 @@
       <div class="md-copyright">
   
     <div class="md-copyright__highlight">
-      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a>
+      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a> &middot; Maintained by Pratinav Seth (Lexsi Labs, AI Safety)
 
     </div>
   

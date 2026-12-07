@@ -9,7 +9,7 @@
         <meta name="description" content="Comprehensive fine-tuning library for SFT and RL training with multi-backend support">
       
       
-        <meta name="author" content="AlignTune Contributors">
+        <meta name="author" content="Pratinav Seth (Lexsi Labs, AI Safety)">
       
       
         <link rel="canonical" href="https://aligntune.lexsi.ai/getting-started/installation/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
 <title>Installation - AlignTune</title>
@@ -366,6 +366,28 @@
     
   
   Advanced Topics
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../embedding-finetuning/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Embedding Fine-Tuning
 
         </a>
       </li>
@@ -724,6 +746,17 @@
     <span class="md-ellipsis">
       
         Unsloth
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#vllm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        vLLM
       
     </span>
   </a>
@@ -1352,6 +1385,83 @@
     
       
         
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../embedding-finetuning/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Embedding Fine-Tuning
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
       
         
       
@@ -1611,6 +1721,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#vllm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        vLLM
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1835,8 +1956,7 @@
 <h2 id="requirements">Requirements<a class="headerlink" href="#requirements" title="Permanent link">&para;</a></h2>
 <ul>
 <li>Python 3.11 or higher</li>
-<li>PyTorch 2.0 or higher</li>
-<li>Git (required, <code>pip install aligntune</code> resolves direct <code>git+https</code> dependencies such as <code>tokenizer-extension</code>, so <code>git</code> must be installed and on your <code>PATH</code>)</li>
+<li>PyTorch 2.11 to 2.13 (<code>torch&gt;=2.11,&lt;2.14</code>; installed with AlignTune)</li>
 <li>Optional: dataset curation via CuratorKIT — <code>pip install "aligntune[curation]"</code> (CuratorKIT is under the Lexsi Labs Source Available License, noncommercial)</li>
 <li>CUDA-capable GPU (recommended for training, optional for inference)</li>
 </ul>
@@ -1869,8 +1989,13 @@ models. Heavier or platform-specific packages are extras you add when you need t
 <tbody>
 <tr>
 <td><code>aligntune[vllm]</code></td>
-<td><code>trl[vllm]</code></td>
-<td>vLLM generation (Linux with CUDA; it pins its own torch)</td>
+<td><code>vllm</code></td>
+<td>vLLM generation (Linux with CUDA 13; it pins its own torch). See <a href="#vllm">vLLM</a> below</td>
+</tr>
+<tr>
+<td><code>aligntune[trl]</code></td>
+<td><code>trl</code></td>
+<td>The TRL backend (already in the base install; the extra keeps the name stable)</td>
 </tr>
 <tr>
 <td><code>aligntune[eval]</code></td>
@@ -1890,7 +2015,7 @@ models. Heavier or platform-specific packages are extras you add when you need t
 <tr>
 <td><code>aligntune[unsloth]</code></td>
 <td><code>xformers</code>, <code>diffusers</code></td>
-<td>Optional extras for the Unsloth backend on Linux/Windows x86_64</td>
+<td>The Unsloth backend's optional packages (Linux/Windows x86_64); Unsloth itself is a second step, see <a href="#unsloth">Unsloth</a></td>
 </tr>
 <tr>
 <td><code>aligntune[all]</code></td>
@@ -1901,16 +2026,15 @@ models. Heavier or platform-specific packages are extras you add when you need t
 </table>
 <p>Combine them with a comma, for example <code>pip install "aligntune[eval,wandb]"</code>. <code>torch</code> is capped
 below 2.14 in the base install so that Unsloth can import.</p>
-<p>Unsloth (faster training on CUDA GPUs) needs no separate install — it is
-vendored inside the <code>aligntune</code> package. See <a href="#unsloth">Unsloth</a> below.</p>
+<p>Unsloth (faster training on CUDA GPUs) is optional and installed in a second
+step. See <a href="#unsloth">Unsloth</a> below.</p>
 <h3 id="install-with-uv">Install with <code>uv</code><a class="headerlink" href="#install-with-uv" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip<span class="w"> </span>install<span class="w"> </span>uv
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
 </code></pre></div>
-<p>CuratorKIT (data curation: schema gating, cleaning, dedup) and <code>mergekit</code>
-(model merging, notebooks 35-42) are both already included in <code>dependencies</code>
-and install automatically with the single <code>pip install -e .</code> /
-<code>uv pip install -e .</code> above, no separate step needed.</p>
+<p><code>mergekit</code> (model merging, notebooks 35-42) is included and installs with the
+single <code>pip install -e .</code> / <code>uv pip install -e .</code> above. CuratorKIT (data
+curation) is the optional <code>aligntune[curation]</code> extra.</p>
 <h3 id="model-merging-mergekit">Model Merging (mergekit)<a class="headerlink" href="#model-merging-mergekit" title="Permanent link">&para;</a></h3>
 <p><code>mergekit</code> is vendored <em>as part of the <code>aligntune</code> package itself</em> (under
 <code>third_party/mergekit</code>, built into the same wheel/editable install rather
@@ -1920,29 +2044,55 @@ compatibility with this project's transformers/pydantic versions (see
 <code>pip install -e .</code> or <code>uv pip install -e .</code> from <a href="#install-with-uv">above</a>
 already includes it.</p>
 <h3 id="unsloth">Unsloth<a class="headerlink" href="#unsloth" title="Permanent link">&para;</a></h3>
-<p><code>unsloth</code> and <code>unsloth_zoo</code> (<code>2026.7.2</code>) are vendored the same way as mergekit
-— under <code>third_party/unsloth</code>, <code>third_party/unsloth_zoo</code>, built into the same
-wheel/editable install — so faster training needs no separate install step.
-<code>pip install aligntune</code> / <code>pip install -e .</code> already includes it.</p>
-<p>Vendoring is required here, not just convenient: Unsloth's published metadata
-caps <code>transformers&lt;=5.5.0</code> and <code>trl&lt;=0.24.0</code>, while this project pins
-<code>transformers==5.14.1</code> and <code>trl==1.7.1</code>. Letting <code>pip</code>/<code>uv</code> resolve Unsloth's
-declared dependencies normally would downgrade the whole transformers/trl stack
-(breaking everything else) or fail to resolve at all. Do <strong>not</strong> run
-<code>pip install unsloth</code> yourself — a separate copy would shadow the vendored one
-and drag in those incompatible pins.</p>
-<p>Unsloth still requires a CUDA-capable GPU at run time; without one AlignTune
-falls back to the TRL backend. See
+<p>Unsloth is optional and is not shipped with AlignTune. To use the Unsloth
+backend, install it in a second step, at the tested release:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"aligntune[unsloth]"</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>pip<span class="w"> </span>install<span class="w"> </span>--no-deps<span class="w"> </span><span class="nv">unsloth</span><span class="o">==</span><span class="m">2026</span>.11.13<span class="w"> </span><span class="nv">unsloth_zoo</span><span class="o">==</span><span class="m">2026</span>.11.13
+</code></pre></div>
+<p><code>--no-deps</code> is needed because Unsloth's published metadata caps
+<code>transformers&lt;=5.17.0</code>, while AlignTune pins <code>transformers==5.24.1</code> and
+<code>trl==1.15.0</code>; letting pip resolve Unsloth's declared dependencies would
+downgrade transformers. Unsloth is under its own licence (see
+<code>THIRD_PARTY_LICENSES.md</code>). Without it, everything except <code>backend="unsloth"</code>
+works.</p>
+<p>The <code>unsloth</code> extra also installs the packages Unsloth imports at run time but that <code>--no-deps</code> skips (<code>json5</code>, <code>structlog</code>, <code>einops</code>, and <code>typer&lt;0.29</code>).</p>
+<p><strong>Colab:</strong> installing AlignTune can replace Colab's preinstalled <code>torch</code> (AlignTune supports <code>torch&gt;=2.11,&lt;2.14</code>). Restart the runtime (<em>Runtime → Restart session</em>) after installing, then import AlignTune.</p>
+<p>Unsloth still requires a CUDA-capable GPU at run time; without one
+<code>backend="unsloth"</code> raises an error and <code>backend="auto"</code> uses TRL. See
 <a href="../../unsloth_compatibility/">Unsloth Compatibility</a>.</p>
+<h3 id="vllm">vLLM<a class="headerlink" href="#vllm" title="Permanent link">&para;</a></h3>
+<p><code>aligntune[vllm]</code> adds vLLM for generation (rollouts and evaluation). It is
+Linux-only, and the vLLM release it installs is a CUDA 13 build that brings
+its own torch:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"aligntune[vllm]"</span>
+</code></pre></div>
+<p>Three things to check on the machine:</p>
+<ul>
+<li><strong>Driver.</strong> The NVIDIA driver must support CUDA 13 (<code>nvidia-smi</code> shows the
+  highest CUDA version the driver supports).</li>
+<li>
+<p><strong>ninja on <code>PATH</code>.</strong> vLLM calls <code>ninja</code>, which the install puts in the
+  environment's <code>bin</code> folder. If you run the environment's <code>python</code> without
+  activating the environment, put that folder on <code>PATH</code> yourself:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PATH</span><span class="o">=</span><span class="s2">"/path/to/env/bin:</span><span class="nv">$PATH</span><span class="s2">"</span>
+</code></pre></div>
+</li>
+<li>
+<p><strong>System <code>nvcc</code> on CUDA 12.</strong> If the machine's own CUDA toolkit (<code>nvcc
+  --version</code>) is 12.x, turn off vLLM's FlashInfer sampler:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">VLLM_USE_FLASHINFER_SAMPLER</span><span class="o">=</span><span class="m">0</span>
+</code></pre></div>
+</li>
+</ul>
 <h2 id="verify-installation">Verify Installation<a class="headerlink" href="#verify-installation" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># Check installation</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import aligntune; print(aligntune.__version__)"</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="c1"># Check CLI</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>aligntune<span class="w"> </span>--help
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="c1"># Check system information</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>aligntune<span class="w"> </span>info
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Check installation</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import aligntune; print(aligntune.__version__)"</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># Check CLI</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a>aligntune<span class="w"> </span>--help
+<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>
+<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="c1"># Check system information</span>
+<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a>aligntune<span class="w"> </span>info
 </code></pre></div>
 <h2 id="dependencies">Dependencies<a class="headerlink" href="#dependencies" title="Permanent link">&para;</a></h2>
 <h3 id="core-dependencies">Core Dependencies<a class="headerlink" href="#core-dependencies" title="Permanent link">&para;</a></h3>
@@ -1966,58 +2116,55 @@ falls back to the TRL backend. See
 <h2 id="gpu-setup">GPU Setup<a class="headerlink" href="#gpu-setup" title="Permanent link">&para;</a></h2>
 <h3 id="cuda-installation">CUDA Installation<a class="headerlink" href="#cuda-installation" title="Permanent link">&para;</a></h3>
 <p>AlignTune works with CUDA-enabled GPUs. Install PyTorch with CUDA support:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># For CUDA 11.8</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>pip<span class="w"> </span>install<span class="w"> </span>torch<span class="w"> </span>torchvision<span class="w"> </span>torchaudio<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cu118
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>
-<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="c1"># For CUDA 12.1</span>
-<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a>pip<span class="w"> </span>install<span class="w"> </span>torch<span class="w"> </span>torchvision<span class="w"> </span>torchaudio<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cu121
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># AlignTune needs torch 2.11 to 2.13; pick the wheel index that matches your driver</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"torch&gt;=2.11,&lt;2.14"</span><span class="w"> </span>torchvision<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cu128
 </code></pre></div>
 <h3 id="verify-gpu-access">Verify GPU Access<a class="headerlink" href="#verify-gpu-access" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CUDA available: </span><span class="si">{</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CUDA device: </span><span class="si">{</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">get_device_name</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'N/A'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CUDA available: </span><span class="si">{</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CUDA device: </span><span class="si">{</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">get_device_name</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'N/A'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="unsloth-setup">Unsloth Setup<a class="headerlink" href="#unsloth-setup" title="Permanent link">&para;</a></h2>
-<p>Unsloth is vendored inside AlignTune (see <a href="#unsloth">Unsloth</a> above) — there is
-nothing extra to install. It is used automatically when a CUDA-capable GPU is
-available; otherwise AlignTune falls back to the TRL backend.</p>
+<p>Install Unsloth as shown in <a href="#unsloth">Unsloth</a> above. Once installed, it is used
+automatically when a CUDA-capable GPU is available; otherwise AlignTune falls
+back to the TRL backend.</p>
 <h3 id="verify-unsloth">Verify Unsloth<a class="headerlink" href="#verify-unsloth" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_backend_status</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">status</span> <span class="o">=</span> <span class="n">get_backend_status</span><span class="p">()</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsloth available: </span><span class="si">{</span><span class="n">status</span><span class="p">[</span><span class="s1">'unsloth_available'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_backend_status</span>
+<a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
+<a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">status</span> <span class="o">=</span> <span class="n">get_backend_status</span><span class="p">()</span>
+<a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unsloth available: </span><span class="si">{</span><span class="n">status</span><span class="p">[</span><span class="s1">'unsloth_available'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="environment-variables">Environment Variables<a class="headerlink" href="#environment-variables" title="Permanent link">&para;</a></h2>
 <p>Set these environment variables for optimal performance:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># HuggingFace cache directory</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">HF_HOME</span><span class="o">=</span>/path/to/cache
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="c1"># CUDA device selection</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CUDA_VISIBLE_DEVICES</span><span class="o">=</span><span class="m">0</span>,1
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="c1"># Disable tokenizers parallelism (if you see warnings)</span>
-<a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TOKENIZERS_PARALLELISM</span><span class="o">=</span><span class="nb">false</span>
-<a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a>
-<a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="c1"># HuggingFace offline mode (if needed)</span>
-<a id="__codelineno-7-11" name="__codelineno-7-11" href="#__codelineno-7-11"></a><span class="nb">export</span><span class="w"> </span><span class="nv">HF_DATASETS_OFFLINE</span><span class="o">=</span><span class="m">1</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="c1"># HuggingFace cache directory</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">HF_HOME</span><span class="o">=</span>/path/to/cache
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a><span class="c1"># CUDA device selection</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="nb">export</span><span class="w"> </span><span class="nv">CUDA_VISIBLE_DEVICES</span><span class="o">=</span><span class="m">0</span>,1
+<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a>
+<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="c1"># Disable tokenizers parallelism (if you see warnings)</span>
+<a id="__codelineno-11-8" name="__codelineno-11-8" href="#__codelineno-11-8"></a><span class="nb">export</span><span class="w"> </span><span class="nv">TOKENIZERS_PARALLELISM</span><span class="o">=</span><span class="nb">false</span>
+<a id="__codelineno-11-9" name="__codelineno-11-9" href="#__codelineno-11-9"></a>
+<a id="__codelineno-11-10" name="__codelineno-11-10" href="#__codelineno-11-10"></a><span class="c1"># HuggingFace offline mode (if needed)</span>
+<a id="__codelineno-11-11" name="__codelineno-11-11" href="#__codelineno-11-11"></a><span class="nb">export</span><span class="w"> </span><span class="nv">HF_DATASETS_OFFLINE</span><span class="o">=</span><span class="m">1</span>
 </code></pre></div>
 <h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
 <h3 id="import-errors">Import Errors<a class="headerlink" href="#import-errors" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Ensure proper Python path</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">PYTHONPATH</span><span class="si">}</span><span class="s2">:</span><span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span><span class="s2">/src"</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="c1"># Reinstall in development mode</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
+<div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="c1"># Ensure proper Python path</span>
+<a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a><span class="nb">export</span><span class="w"> </span><span class="nv">PYTHONPATH</span><span class="o">=</span><span class="s2">"</span><span class="si">${</span><span class="nv">PYTHONPATH</span><span class="si">}</span><span class="s2">:</span><span class="k">$(</span><span class="nb">pwd</span><span class="k">)</span><span class="s2">/src"</span>
+<a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a>
+<a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a><span class="c1"># Reinstall in development mode</span>
+<a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
 </code></pre></div>
 <h3 id="cuda-issues">CUDA Issues<a class="headerlink" href="#cuda-issues" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="c1"># Check CUDA version</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>nvidia-smi
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="c1"># Verify PyTorch CUDA</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import torch; print(torch.cuda.is_available())"</span>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># Check CUDA version</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>nvidia-smi
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="c1"># Verify PyTorch CUDA</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>python<span class="w"> </span>-c<span class="w"> </span><span class="s2">"import torch; print(torch.cuda.is_available())"</span>
 </code></pre></div>
 <h3 id="unsloth-compatibility">Unsloth Compatibility<a class="headerlink" href="#unsloth-compatibility" title="Permanent link">&para;</a></h3>
-<p>If Unsloth has compatibility issues, AlignTune automatically falls back to TRL backends. See <a href="../../unsloth_compatibility/">Unsloth Compatibility</a> for details.</p>
+<p>If Unsloth has compatibility issues, use <code>backend="trl"</code> or <code>backend="auto"</code>; <code>backend="unsloth"</code> raises rather than switching. See <a href="../../unsloth_compatibility/">Unsloth Compatibility</a> for details.</p>
 <h2 id="next-steps">Next Steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>
 <ul>
 <li><a href="../quickstart/">Quick Start Guide</a> - Get started with your first training</li>
@@ -2101,7 +2248,7 @@ available; otherwise AlignTune falls back to the TRL backend.</p>
       <div class="md-copyright">
   
     <div class="md-copyright__highlight">
-      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a>
+      Copyright &copy; 2026 <a href="https://lexsi.ai" target="_blank" rel="noopener">Lexsi Labs</a> &middot; Maintained by Pratinav Seth (Lexsi Labs, AI Safety)
 
     </div>
   
