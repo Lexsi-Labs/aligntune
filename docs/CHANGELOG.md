@@ -38,6 +38,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - The release workflow releases the version of the changelog's first released heading when it is ahead of the next patch, so a minor release can be made by merging; otherwise it bumps the patch as before.
 
 ### Fixed
+- **The Unsloth notebooks install what they need.** Each notebook in `notebooks/unsloth/` now starts by installing `aligntune[unsloth]` and the pinned `unsloth` and `unsloth_zoo` (`--no-deps`), and stops with a clear message without a CUDA GPU.
 - `create_sft_trainer(config=...)` and `create_rl_trainer(config=...)` read a recipe file (`recipe:` metadata plus a `config:` section, as in `src/aligntune/recipes/configs/`) from its `config:` section; before, every setting in such a file was ignored.
 - `push_merged_to_hub`, `push_quantized_to_hub` and `push_gguf_to_hub` on a 4-bit or 8-bit LoRA run merged the adapter into the quantized weights. The adapter is now merged into a full-precision copy of the base loaded on the CPU (this needs the base's download and CPU memory); a base that is itself pre-quantized (`*-bnb-4bit`) is merged in place with a warning. A full-precision run is still merged where it is. Merged weights are written in shards of at most 5 GB.
 - An out-of-memory error in `train()` frees the failed step's memory, logs what to change, and is raised as `torch.cuda.OutOfMemoryError`, including when `auto_find_batch_size` runs out of batch sizes.

@@ -4,6 +4,7 @@ A plain `pip install unsloth` resolves Unsloth's own pins, which cap transformer
 below what AlignTune needs, so it must not appear as an instruction anywhere in the
 package. CPU only; Unsloth is never imported.
 """
+import json
 import re
 from pathlib import Path
 
@@ -43,3 +44,17 @@ def test_unsloth_backend_error_gives_the_pinned_command(monkeypatch):
     with pytest.raises(ImportError) as error:
         f.validate_backend_selection("unsloth")
     assert f"pip install --no-deps unsloth=={UNSLOTH_VERSION} unsloth_zoo=={UNSLOTH_VERSION}" in str(error.value)
+
+
+def test_every_unsloth_notebook_installs_unsloth_first():
+    from aligntune._imports import UNSLOTH_VERSION
+
+    notebooks = sorted((SRC.parents[1] / "notebooks" / "unsloth").glob("*.ipynb"))
+    assert notebooks
+    for path in notebooks:
+        cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+        first = next("".join(cell["source"]) for cell in cells if cell["cell_type"] == "code")
+        compile(first, path.name, "exec")
+        assert '"aligntune[unsloth]"' in first and "--no-deps" in first, path.name
+        assert f"unsloth=={UNSLOTH_VERSION}" in first and f"unsloth_zoo=={UNSLOTH_VERSION}" in first, path.name
+        assert "torch.cuda.is_available()" in first, path.name
