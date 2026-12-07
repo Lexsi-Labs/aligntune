@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
-## [0.2.0] — 2026-12-08
+## [0.2.0] — 2026-12-07
 
 ### Added
 - **Embedding fine-tuning.** `create_embedding_trainer()` trains dense text embedders (`modality="text"`, on Unsloth's `FastSentenceTransformer` or, with `backend="st"`, a plain Sentence Transformers model), sparse SPLADE-style retrievers (`modality="sparse"`) and rerankers (`modality="reranker"`). It covers the retrieval, similarity, duplicate and class-aware tasks with checked dataset formats (`aligntune.data.load_embedding_dataset`), hard-negative mining (`mine_embedding_hard_negatives`), distillation from cross-encoder teacher scores (`score_with_teacher`; `distill_kl`, `margin_mse`, `distill_combined`), evaluation before and after training, export with a provenance record, and serving export to vLLM, llama.cpp GGUF and Ollama (`aligntune export gguf|ollama|vllm --task embedding`). `python -m aligntune.cli.finetune --method embedding` trains from the command line. Recipes are in `recipes/configs/embedding/`; see [docs/embedding-finetuning/](embedding-finetuning/index.md). Written by Saksham Bansal (Lexsi Labs); released by Pratinav Seth (Lexsi Labs, AI Safety).
