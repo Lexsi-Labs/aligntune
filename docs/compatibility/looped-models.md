@@ -337,8 +337,9 @@ change the config, so set `model.loop` to match the card.
 
 ## Checks around training
 
-- **No silent backend switch.** `backend="auto"` never stops for an Unsloth incompatibility: it
-  trains without Unsloth, with a warning and a record. `backend="unsloth"` (Inkling) without a usable Unsloth, or a model
+- **No silent backend switch.** `backend="auto"` trains without Unsloth where it finds Unsloth cannot
+  train the run, with a warning and a record (see
+  [Backend selection](../getting-started/backend-selection.md) for the exceptions). `backend="unsloth"` (Inkling) without a usable Unsloth, or a model
   Unsloth cannot load, stops with an error saying what failed and how to fix it.
   `allow_backend_fallback=True` lets the run continue on TRL or plain transformers, with a warning
   at setup and again when training ends, and `backend_requested`, `backend_used` and

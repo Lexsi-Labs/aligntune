@@ -110,7 +110,7 @@ trainer = create_sft_trainer(
 )
 ```
 
-With `allow_backend_fallback=True` (default `False`) the run continues on TRL or plain transformers, warns at setup and again when training ends, and records `backend_requested`, `backend_used` and `fallback_reason` in `lexsi_provenance.json`. The same applies to a model Unsloth cannot load. None of this applies to `backend="auto"`, which never raises for an Unsloth incompatibility. A setting that names Unsloth itself, such as `reward_value_loading_type="unsloth"`, still needs Unsloth under `auto`.
+With `allow_backend_fallback=True` (default `False`) the run continues on TRL or plain transformers, warns at setup and again when training ends, and records `backend_requested`, `backend_used` and `fallback_reason` in `lexsi_provenance.json`. The same applies to a model Unsloth cannot load. None of this is needed with `backend="auto"`, which switches by itself. Two cases can still raise under `auto`: trainers that load the model through Unsloth themselves (such as PPO and PACE), and dense text embeddings, when Unsloth cannot load the model. Pass `backend="trl"` (`backend="st"` for embeddings) for those. A setting that names Unsloth itself, such as `reward_value_loading_type="unsloth"`, still needs Unsloth under `auto`.
 
 The Unsloth classification trainers have no Unsloth classification heads: they load with plain transformers and warn at the start and end. For dense text embeddings, `backend="unsloth"` on CPU or MPS raises only when you name it; left unset, it trains a plain Sentence Transformers model with a warning, and loading an exported model always falls back with a warning.
 
