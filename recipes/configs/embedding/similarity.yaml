@@ -1,0 +1,13 @@
+model: google/embeddinggemma-300m
+task: similarity
+dataset: examples/data/embedding/similarity.jsonl
+training:
+  use_lora: true
+  load_in_4bit: true
+  max_seq_length: 512
+  batch_size: 4
+  learning_rate: 0.00002
+  max_steps: 10
+  loss: cosent
+  matryoshka_dims: [768, 512, 256, 128]
+  bf16: true

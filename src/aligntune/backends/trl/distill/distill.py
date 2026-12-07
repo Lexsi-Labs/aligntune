@@ -6,6 +6,7 @@ where a student model learns from a frozen teacher model.
 Supports SOTA modes: forward-KL, reverse-KL, JSD, skew-KL, GKD, and reasoning-trace.
 """
 
+from aligntune.core.model_classes import load_causal_lm
 import logging
 import os
 import torch
@@ -345,7 +346,7 @@ class TRLDistillTrainer(TrainerBase):
             )
             student_dtype = self._get_torch_dtype(self.distill_config.student_dtype)
 
-            self.model = AutoModelForCausalLM.from_pretrained(
+            self.model = load_causal_lm(
                 self.distill_config.student_model,
                 torch_dtype=student_dtype,
                 device_map=self.distill_config.device_map or "auto",
@@ -358,7 +359,7 @@ class TRLDistillTrainer(TrainerBase):
             logger.info(f"Loading teacher model: {self.distill_config.teacher_model}")
             teacher_dtype = self._get_torch_dtype(self.distill_config.teacher_dtype)
 
-            self.teacher_model = AutoModelForCausalLM.from_pretrained(
+            self.teacher_model = load_causal_lm(
                 self.distill_config.teacher_model,
                 torch_dtype=teacher_dtype,
                 device_map=self.distill_config.device_map or "auto",
@@ -594,7 +595,7 @@ class TRLDistillTrainer(TrainerBase):
         logger.info(f"Loading model from {model_dir}")
 
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
-        self.model = AutoModelForCausalLM.from_pretrained(model_dir)
+        self.model = load_causal_lm(model_dir)
 
         logger.info("Model loaded successfully")
 

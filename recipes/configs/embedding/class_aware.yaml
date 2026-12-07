@@ -1,0 +1,14 @@
+model: google/embeddinggemma-300m
+task: class_aware
+dataset: examples/data/embedding/class_aware.jsonl
+training:
+  use_lora: true
+  load_in_4bit: true
+  max_seq_length: 512
+  batch_size: 4
+  learning_rate: 0.00002
+  max_steps: 10
+  loss: batch_hard_triplet
+  triplet_margin: 0.5
+  matryoshka_dims: [768, 512, 256, 128]
+  bf16: true

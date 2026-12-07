@@ -95,6 +95,7 @@ class DistillModelConfig:
     # Advanced PEFT methods
     dora_enabled: bool = False
     rslora_enabled: bool = False
+    init_lora_weights: Union[bool, str] = True
     loftq_init: bool = False
     pissa_init: bool = False
 
@@ -129,6 +130,21 @@ class DistillModelConfig:
 
         if self.device_map is None:
             self.device_map = "auto"
+
+
+def student_peft(model: DistillModelConfig) -> Any:
+    """The student's LoRA settings, in the shape PEFTFactory reads from ``config.model.peft``."""
+    from types import SimpleNamespace
+
+    return SimpleNamespace(
+        enabled=model.use_peft,
+        lora_r=model.lora_r,
+        lora_alpha=model.lora_alpha,
+        lora_dropout=model.lora_dropout,
+        target_modules=model.lora_target_modules,
+        use_rslora=model.rslora_enabled,
+        init_lora_weights=model.init_lora_weights,
+    )
 
 
 @dataclass
@@ -343,6 +359,14 @@ class DistillTrainingConfig:
     # User can add any params here that TRL trainer supports
     # TRL will validate and error if unsupported
     extra_params: Dict[str, Any] = field(default_factory=dict)
+
+    # The unquantized base a 4-bit / 8-bit LoRA run is merged into for push_merged_to_hub,
+    # push_quantized_to_hub and push_gguf_to_hub (a path or Hub id, e.g. the model a *-bnb-4bit repo was
+    # made from). None: the adapter's own base, or an in-place merge when that base is itself quantized.
+    merge_base_model: Optional[str] = None
+    # Unsloth asked for and unusable: error (False), or TRL / transformers with a warning (True).
+    # See core/backend_choice.py.
+    allow_backend_fallback: bool = False
 
     def __post_init__(self):
         """Validate training configuration."""

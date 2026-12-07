@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
+import re
 import subprocess
+from pathlib import Path
 
 default_version = "0.1.0"
+CHANGELOG = Path(__file__).resolve().parents[2] / "CHANGELOG.md"
 
 def get_last_version() -> str:
     """Return the version number of the last release."""
@@ -28,8 +31,22 @@ def bump_patch_number(version_number: str) -> str:
     return f"{major}.{minor}.{int(patch) + 1}"
 
 
+def declared_version(changelog_text: str):
+    """Return the version of the first released heading (``## [X.Y.Z]``) in the changelog, or None."""
+    match = re.search(r"^## \[(\d+\.\d+\.\d+)\]", changelog_text, re.M)
+    return match.group(1) if match else None
+
+
+def next_version(last_version: str, declared) -> str:
+    """The patch after ``last_version``, or ``declared`` when the changelog declares a later version."""
+    bumped = bump_patch_number(last_version)
+    if declared and tuple(map(int, declared.split("."))) > tuple(map(int, bumped.split("."))):
+        return declared
+    return bumped
+
+
 def create_new_patch_release():
-    """Create a new patch release on GitHub."""
+    """Create a new release on GitHub: the next patch, or the version the changelog declares if it is later."""
     try:
         last_version_number = get_last_version()
     except subprocess.CalledProcessError as err: 
@@ -38,7 +55,7 @@ def create_new_patch_release():
         print(err)
         print(f'taking default version: {new_version_number}')
     else:
-        new_version_number = bump_patch_number(last_version_number)
+        new_version_number = next_version(last_version_number, declared_version(CHANGELOG.read_text(encoding="utf-8")))
 
     subprocess.run(
         ["gh", "release", "create", "--generate-notes", f"{new_version_number}"],

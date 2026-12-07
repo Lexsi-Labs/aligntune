@@ -1,6 +1,7 @@
 from enum import Enum
 from typing import List, Dict, Optional
 from dataclasses import dataclass
+from .column_schemas import EMBEDDING_COLUMN_ALIASES
 
 class TaskType(str, Enum):
     SFT = "sft"
@@ -22,6 +23,12 @@ class TaskType(str, Enum):
     DISTILLATION_SDPO = "distillation_sdpo"
     # Evolution Strategies
     ES = "es"
+    EMBEDDING_RETRIEVAL = "embedding_retrieval"
+    EMBEDDING_SIMILARITY = "embedding_similarity"
+    EMBEDDING_DUPLICATE = "embedding_duplicate"
+    EMBEDDING_CLASS_AWARE = "embedding_class_aware"
+    EMBEDDING_RERANK = "embedding_rerank"
+    EMBEDDING_RERANK_PAIRS = "embedding_rerank_pairs"
 
 @dataclass
 class TaskSchema:
@@ -30,6 +37,30 @@ class TaskSchema:
 
 # Define the "Normalized" state for each task
 TASK_SCHEMAS = {
+    TaskType.EMBEDDING_RETRIEVAL: TaskSchema(
+        required_columns=["query", "positive"],
+        column_heuristics=EMBEDDING_COLUMN_ALIASES["retrieval"],
+    ),
+    TaskType.EMBEDDING_SIMILARITY: TaskSchema(
+        required_columns=["sentence1", "sentence2", "score"],
+        column_heuristics=EMBEDDING_COLUMN_ALIASES["similarity"],
+    ),
+    TaskType.EMBEDDING_DUPLICATE: TaskSchema(
+        required_columns=["sentence1", "sentence2", "label"],
+        column_heuristics=EMBEDDING_COLUMN_ALIASES["duplicate"],
+    ),
+    TaskType.EMBEDDING_CLASS_AWARE: TaskSchema(
+        required_columns=["text", "label"],
+        column_heuristics=EMBEDDING_COLUMN_ALIASES["class_aware"],
+    ),
+    TaskType.EMBEDDING_RERANK: TaskSchema(
+        required_columns=["query", "positive"],
+        column_heuristics=EMBEDDING_COLUMN_ALIASES["rerank"],
+    ),
+    TaskType.EMBEDDING_RERANK_PAIRS: TaskSchema(
+        required_columns=["query", "document", "label"],
+        column_heuristics=EMBEDDING_COLUMN_ALIASES["rerank_pairs"],
+    ),
     TaskType.PRETRAINING: TaskSchema(
         required_columns=["text"],
         column_heuristics={

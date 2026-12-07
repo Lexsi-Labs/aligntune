@@ -5,6 +5,45 @@ from __future__ import annotations
 from typing import Dict, Iterable, Optional
 
 
+# Canonical Sentence Transformers columns. Keep labels separate from text
+# columns: its trainer treats label/score as targets and every other column as
+# model input, in the order returned by the dataset.
+EMBEDDING_COLUMN_ALIASES: dict[str, dict[str, list[str]]] = {
+    "retrieval": {
+        "query": ["anchor", "question", "prompt"],
+        "positive": ["document", "passage", "answer", "relevant_document"],
+        "negative": ["hard_negative", "negative_document", "irrelevant_document"],
+    },
+    "similarity": {
+        "sentence1": ["text1", "sentence_a"],
+        "sentence2": ["text2", "sentence_b", "candidate"],
+        "score": ["similarity", "similarity_score"],
+    },
+    "duplicate": {
+        "sentence1": ["text1", "question1", "sentence_a"],
+        "sentence2": ["text2", "question2", "sentence_b"],
+        "label": ["is_duplicate", "duplicate", "target"],
+    },
+    "class_aware": {
+        "text": ["sentence", "document", "content"],
+        "label": ["category", "class_id", "category_id"],
+    },
+    # Reranker (cross-encoder) rows, listwise: query, positive and any number
+    # of hard negatives as negative_1 .. negative_n (or a single negative).
+    "rerank": {
+        "query": ["anchor", "question", "prompt"],
+        "positive": ["relevant_document", "positive_document"],
+        "negative": ["hard_negative", "negative_document", "irrelevant_document"],
+    },
+    # Reranker rows, pairwise (for BCE): one document and a 0/1 (or [0, 1]) label.
+    "rerank_pairs": {
+        "query": ["anchor", "question", "prompt"],
+        "document": ["passage", "candidate", "text"],
+        "label": ["relevance", "is_relevant", "target", "score"],
+    },
+}
+
+
 TASK_FALLBACK_SCHEMAS: dict[str, list[tuple[str, dict[str, str]]]] = {
     "pretraining": [
         ("corpus", {"text": "text"}),

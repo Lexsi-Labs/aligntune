@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 
 class TRLGRPOTrainer(TrainerBase):
     """GRPO trainer using pure TRL GRPOTrainer with math, code, and enhanced rewards."""
+    SAMPLE_CHECK = True  # post-training sample check (aligntune.core.sample_check)
 
     TASK_TYPE = "grpo"  # Used by base class setup_data()
     KEEP_COLUMNS = True
@@ -72,6 +73,8 @@ class TRLGRPOTrainer(TrainerBase):
 
     def setup_model(self) -> None:
         """Setup policy and reference models natively via model_loader."""
+        from aligntune.core.peft.loop_settings import require_no_sampling
+        require_no_sampling(self.config.model, "TRL GRPO")
         logger.info("=" * 80)
         logger.info("Setting up TRL GRPO models via model_loader")
         logger.info("=" * 80)
@@ -275,7 +278,11 @@ class TRLGRPOTrainer(TrainerBase):
             self._get_config_value(self.config.train, 'reward_weights', default=None),
         )
 
+        from aligntune.backends.trl.trl_compat import legacy_defaults, moe_aux_loss_default
+
         grpo_config = GRPOConfig(
+            **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
+            **moe_aux_loss_default(self.model),
             output_dir=output_dir,
             num_train_epochs=num_epochs,
             per_device_train_batch_size=per_device_batch_size,
@@ -373,6 +380,19 @@ class TRLGRPOTrainer(TrainerBase):
         if rollout_func is not None:
             from aligntune.backends.trl.rl.rollout.sglang_rollout import SGLangRolloutCallback
             self.trainer.add_callback(SGLangRolloutCallback(rollout_func))
+
+        # trl's GRPOTrainer takes no ref_model and loads its own reference from the
+        # checkpoint, without the policy's model.loop settings: apply them to it.
+        from aligntune.core.peft.loop_settings import apply_loop_settings_to_reference
+        apply_loop_settings_to_reference(self.trainer, getattr(self.config.model, 'loop', None))
+
+        from aligntune.core.rl.logprob_gap import wire_logprob_gap_logging
+        # Without rollout log-probs from trl, the gap is measured by re-scoring one
+        # completion with cached decoding every N steps (0 turns the probe off).
+        wire_logprob_gap_logging(
+            self.trainer,
+            probe_every=int(self._get_config_value(self.config.train, 'logprob_gap_probe_every', default=10) or 0),
+        )
 
         logger.info("GRPO trainer setup completed successfully!")
 

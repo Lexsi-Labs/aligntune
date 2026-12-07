@@ -1,0 +1,28 @@
+# Dense retrieval distilled from a cross-encoder teacher.
+# Rows: query, positive, negative_1..negative_19, label = 20 raw teacher scores.
+# Build them in two steps (see docs/embedding-finetuning/distillation.md):
+#   mined  = mine_embedding_hard_negatives(pairs, student, num_negatives=19)
+#   scored = score_with_teacher(mined, "BAAI/bge-reranker-v2-m3", cache_dir="teacher_cache")
+# then train on teacher_cache/scored.jsonl, loaded with teacher_scores=True.
+# Loss: KL(teacher || student) + 0.1 * InfoNCE (Tamber et al., arXiv 2505.19274);
+# kd_weight null means 1 / student_temperature**2. Keys map onto EmbeddingConfig.
+model: google/embeddinggemma-300m
+task: retrieval
+dataset: teacher_cache/scored.jsonl
+training:
+  loss: distill_combined
+  teacher_model: BAAI/bge-reranker-v2-m3
+  student_temperature: 0.05
+  teacher_temperature: 0.3
+  contrastive_temperature: 0.01
+  contrastive_weight: 0.1
+  kd_weight: null
+  teacher_mask_ratio: 0.6
+  use_lora: true
+  max_seq_length: 256
+  batch_size: 8
+  learning_rate: 0.0001
+  num_train_epochs: 1
+  query_prompt: "task: search result | query: "
+  doc_prompt: "title: none | text: "
+  bf16: true

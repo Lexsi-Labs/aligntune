@@ -65,4 +65,4 @@ PACE subclasses the GRPO trainer, so it inherits every parameter on the
 ## See Also
 
 - [Algorithms Overview](overview.md)
-- [PACE Parameters](../PARAMETERS.md#pace-bolt) - Full parameter reference, including TRL vs. Unsloth backend differences
+- [PACE Parameters](../PARAMETERS.md#pace) - Full parameter reference, including TRL vs. Unsloth backend differences

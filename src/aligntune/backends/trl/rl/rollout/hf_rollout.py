@@ -9,7 +9,9 @@ vLLM Rollout Backend
 import logging
 from typing import List, Optional, Dict, Any
 import torch
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from transformers import AutoTokenizer
+
+from aligntune.core.model_classes import load_causal_lm
 
 from .base import BaseRolloutBackend
 
@@ -80,7 +82,7 @@ class HFRolloutBackend(BaseRolloutBackend):
         elif self.dtype == "bfloat16":
             model_kwargs["torch_dtype"] = torch.bfloat16
 
-        self.model = AutoModelForCausalLM.from_pretrained(
+        self.model = load_causal_lm(
             self.model_name_or_path,
             **model_kwargs
         )

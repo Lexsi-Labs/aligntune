@@ -124,3 +124,31 @@ def test_multi_turn_messages_target_the_last_assistant_turn(tmp_path, task_type,
 
     assert (train[0]["prompt"], train[0]["completion"]) == ("U2", "TARGET")
     assert train[0]["messages"] == turns
+
+
+def test_data_manager_logs_instead_of_printing():
+    from pathlib import Path
+
+    import aligntune.data.manager as manager
+
+    assert "print(" not in Path(manager.__file__).read_text(encoding="utf-8")
+
+
+def _chat_pair(i, with_prompt=False):
+    user = {"role": "user", "content": f"q{i}"}
+    row = {
+        "chosen": [user, {"role": "assistant", "content": f"good {i}"}],
+        "rejected": [user, {"role": "assistant", "content": f"bad {i}"}],
+    }
+    return {"prompt": f"q{i}", **row} if with_prompt else row
+
+
+@pytest.mark.parametrize("with_prompt", [False, True])
+def test_message_list_pairs_keep_only_the_reply(with_prompt):
+    """Whole-conversation chosen/rejected: the shared user turn is the prompt, not part of each reply."""
+    from datasets import Dataset
+
+    rows = [_chat_pair(i, with_prompt) for i in range(4)]
+    out = DataManager(task_type="dpo").load_dataset(Dataset.from_list(rows))["train"]
+    assert out[0]["prompt"] == "q0"
+    assert (out[0]["chosen"], out[0]["rejected"]) == ("good 0", "bad 0")

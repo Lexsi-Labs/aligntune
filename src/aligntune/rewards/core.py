@@ -327,8 +327,10 @@ class SentimentReward(RewardFunction):
             truncated_texts = [self._truncate_text(text) for text in texts]
             
             pipeline = self._get_sentiment_pipeline()
-            # Use batch processing if pipeline supports it
-            results = pipeline(truncated_texts)
+            # Use batch processing if pipeline supports it.
+            # `params.batch_size`, else the caller's (the GRPO reward bridge passes the whole batch);
+            # None keeps the pipeline's own default.
+            results = pipeline(truncated_texts, batch_size=self.config.params.get("batch_size", kwargs.get("batch_size")))
             
             rewards = []
             for result in results:
@@ -430,8 +432,10 @@ class SafetyReward(RewardFunction):
             truncated_texts = [self._truncate_text(text) for text in texts]
             
             pipeline = self._get_safety_pipeline()
-            # Use batch processing if pipeline supports it
-            results = pipeline(truncated_texts)
+            # Use batch processing if pipeline supports it.
+            # `params.batch_size`, else the caller's (the GRPO reward bridge passes the whole batch);
+            # None keeps the pipeline's own default.
+            results = pipeline(truncated_texts, batch_size=self.config.params.get("batch_size", kwargs.get("batch_size")))
             
             rewards = []
             for result in results:
@@ -736,8 +740,10 @@ class ToxicityReward(RewardFunction):
             truncated_texts = [self._truncate_text(text) for text in texts]
             
             pipeline = self._get_toxicity_pipeline()
-            # Use batch processing if pipeline supports it
-            results = pipeline(truncated_texts)
+            # Use batch processing if pipeline supports it.
+            # `params.batch_size`, else the caller's (the GRPO reward bridge passes the whole batch);
+            # None keeps the pipeline's own default.
+            results = pipeline(truncated_texts, batch_size=self.config.params.get("batch_size", kwargs.get("batch_size")))
             
             rewards = []
             for result in results:

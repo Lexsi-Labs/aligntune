@@ -11,6 +11,17 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
+def unwrap_recipe(config_dict: Dict[str, Any]) -> Dict[str, Any]:
+    """Return the trainer config of a recipe file.
+
+    Recipe files keep metadata under ``recipe:`` and the trainer config under
+    ``config:``. Anything else is returned unchanged.
+    """
+    if isinstance(config_dict, dict) and 'recipe' in config_dict and isinstance(config_dict.get('config'), dict):
+        return config_dict['config']
+    return config_dict
+
+
 def parse_config_to_unified(config_dict: Dict[str, Any], training_type: str = "rl"):
     """
     Parse a config dictionary (from YAML/JSON) into the format expected by UnifiedConfig or SFTConfig.
@@ -19,6 +30,7 @@ def parse_config_to_unified(config_dict: Dict[str, Any], training_type: str = "r
     For ES: Returns UnifiedESConfig object.
     For RL/SFT: Returns a flattened dict suitable for create_rl_trainer/create_sft_trainer kwargs.
     """
+    config_dict = unwrap_recipe(config_dict)
     # Handle ES configuration
     if training_type == "es":
         from aligntune.core.es.config import UnifiedESConfig, ESConfig, ESModelConfig, ESDatasetConfig, ESPeftConfig
@@ -110,6 +122,8 @@ def parse_config_to_unified(config_dict: Dict[str, Any], training_type: str = "r
         parsed['value_model_quantization'] = model.get('value_model_quantization', {})
         parsed['model_init_kwargs'] = model.get('model_init_kwargs', {})
         parsed['ref_model_init_kwargs'] = model.get('ref_model_init_kwargs', {})
+        # Looped models (Inkling, Dory): num_passes, kv_cache_mode, sampling, adapter_dropout
+        parsed['loop'] = model.get('loop') or {}
         parsed['reward_device'] = model.get('reward_device', 'auto')
         parsed['device_map'] = model.get('device_map', 'auto')
         parsed['disable_dropout'] = model.get('disable_dropout', True)

@@ -4,17 +4,143 @@ GGUF exporter for model export pipeline.
 Supports GGUF export from both TRL and Unsloth checkpoints with optional quantization.
 """
 
+import hashlib
+import json
 import logging
+import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 import tarfile
 from pathlib import Path
-from typing import Optional, Union, Literal, Any
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from typing import Any, Dict, Literal, Optional, Union
+from transformers import AutoTokenizer
 from .base import BaseExporter
+from ..model_classes import load_causal_lm
 
 logger = logging.getLogger(__name__)
+
+# llama.cpp release tag whose converter was tested with AlignTune exports.
+# Override per call (``llama_cpp_ref``) or with ALIGNTUNE_LLAMA_CPP_REF.
+DEFAULT_LLAMA_CPP_REF = "b12099"
+LLAMA_CPP_REF_ENV = "ALIGNTUNE_LLAMA_CPP_REF"
+# A local llama.cpp checkout to use instead of downloading the tag's source.
+LLAMA_CPP_DIR_ENV = "ALIGNTUNE_LLAMA_CPP_DIR"
+LLAMA_CPP_REPO = "https://github.com/ggml-org/llama.cpp"
+# Config model_types the llama.cpp converter is not known to support; GGUF
+# export of these fails with a clear error instead of a converter traceback.
+_GGUF_UNSUPPORTED_MODEL_TYPES = {"inkling2_loop", "inkling2_loop_text", "dory"}
+
+
+def _refuse_unsupported_model_type(model_dir) -> None:
+    config_file = Path(model_dir) / "config.json"
+    if not config_file.is_file():
+        return  # nothing to check; the converter reports the missing config
+    model_type = json.loads(config_file.read_text(encoding="utf-8")).get("model_type")
+    if model_type in _GGUF_UNSUPPORTED_MODEL_TYPES:
+        raise ValueError(f"GGUF export does not support model_type '{model_type}' yet")
+
+
+# Tags whose source may be downloaded: tag -> (commit, sha256 of the commit's
+# GitHub archive). The converter is run with this interpreter, so only a
+# tarball with a known hash is used. GitHub does not promise archive bytes
+# never change; if a pinned hash stops matching, check the commit and update it.
+# Any other version: point ALIGNTUNE_LLAMA_CPP_DIR at a checkout you trust.
+LLAMA_CPP_PINS = {
+    "b12099": (
+        "bee23322f1baa3d2dd16b8339bed6aff4a8eb663",
+        "a803792e7a2e5d6d001924170d3964ce1ed9d845abc682126e0160e97916a678",
+    ),
+}
+
+
+def resolve_llama_cpp_ref(ref: Optional[str] = None) -> str:
+    """The llama.cpp tag to use: ``ref``, else the environment, else the tested default."""
+    return ref or os.environ.get(LLAMA_CPP_REF_ENV) or DEFAULT_LLAMA_CPP_REF
+
+
+def converter_identity(ref: str, llama_cpp_dir: Optional[Union[str, Path]] = None) -> Dict[str, str]:
+    """What a provenance record says about the converter that ran: its pinned ``ref``, or a local checkout's folder name.
+
+    A checkout from ``llama_cpp_dir`` or ALIGNTUNE_LLAMA_CPP_DIR is used instead of the tag, so the tag is not
+    claimed for it; only the folder's name is kept (no machine path).
+    """
+    local = llama_cpp_dir or os.environ.get(LLAMA_CPP_DIR_ENV)
+    return {"dir": Path(local).name} if local else {"ref": ref}
+
+
+def fetch_llama_cpp_source(
+    ref: Optional[str] = None,
+    cache_dir: Optional[Union[str, Path]] = None,
+    llama_cpp_dir: Optional[Union[str, Path]] = None,
+) -> Path:
+    """Folder holding ``convert_hf_to_gguf.py`` for ``ref``.
+
+    Recent converters import the ``conversion`` package and ``gguf-py`` that
+    sit beside the script, so the whole source tree of the tag is downloaded
+    (once, into ``cache_dir``), not the script alone. ``llama_cpp_dir`` (or
+    ALIGNTUNE_LLAMA_CPP_DIR) points at an existing checkout instead.
+    """
+    local = llama_cpp_dir or os.environ.get(LLAMA_CPP_DIR_ENV)
+    if local:
+        folder = Path(local)
+        if not (folder / "convert_hf_to_gguf.py").is_file():
+            raise FileNotFoundError(f"No convert_hf_to_gguf.py in llama.cpp folder {folder}")
+        return folder
+    ref = resolve_llama_cpp_ref(ref)
+    root = Path(cache_dir) if cache_dir else Path.home() / ".cache" / "aligntune" / "llama.cpp"
+    folder = root / ref
+    if (folder / "convert_hf_to_gguf.py").is_file():
+        return folder
+    if ref not in LLAMA_CPP_PINS:
+        raise RuntimeError(
+            f"llama.cpp {ref} has no pinned commit and checksum, so its converter is not downloaded "
+            f"(pinned: {', '.join(sorted(LLAMA_CPP_PINS))}). Set {LLAMA_CPP_DIR_ENV} to a llama.cpp "
+            f"checkout of {ref} you trust."
+        )
+    commit, expected = LLAMA_CPP_PINS[ref]
+    url = f"{LLAMA_CPP_REPO}/archive/{commit}.tar.gz"
+    logger.info("Downloading llama.cpp %s (%s) source from %s", ref, commit, url)
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=root) as temp:
+        archive = Path(temp) / "source.tar.gz"
+        try:
+            urllib.request.urlretrieve(url, archive)
+        except Exception as exc:
+            raise RuntimeError(
+                f"Could not download llama.cpp {ref} ({url}): {exc}. "
+                f"Set {LLAMA_CPP_DIR_ENV} to a local llama.cpp checkout."
+            ) from exc
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        if digest != expected:
+            raise RuntimeError(
+                f"llama.cpp {ref} archive sha256 is {digest}, expected {expected} ({url}). "
+                f"Not extracting it. Set {LLAMA_CPP_DIR_ENV} to a checkout you trust."
+            )
+        with tarfile.open(archive) as tar:
+            members = [m for m in tar.getmembers() if m.isfile() or m.isdir()]
+            extract = Path(temp) / "src"
+            if hasattr(tarfile, "data_filter"):
+                tar.extractall(extract, members=members, filter="data")
+            else:  # Python < 3.12 without the backported filter
+                for member in members:
+                    target = (extract / member.name).resolve()
+                    if not str(target).startswith(str(extract.resolve())):
+                        raise RuntimeError(f"Unsafe path in llama.cpp archive: {member.name}")
+                tar.extractall(extract, members=members)
+        (top,) = [entry for entry in extract.iterdir() if entry.is_dir()]
+        if not (top / "convert_hf_to_gguf.py").is_file():
+            raise RuntimeError(f"llama.cpp {ref} has no convert_hf_to_gguf.py")
+        if (folder / "convert_hf_to_gguf.py").is_file():
+            return folder  # another process finished the same download first
+        if folder.exists():
+            # Left over from an interrupted extraction: moving into it would nest the tree.
+            shutil.rmtree(folder)
+        shutil.move(str(top), str(folder))
+    return folder
+
 
 # GGUF quantization presets (keys = AlignTune names, values = llama-quantize types)
 GGUF_QUANT_PRESETS = {
@@ -41,6 +167,7 @@ class GGUFExporter(BaseExporter):
         output_dir: Optional[Union[str, Path]] = None,
         converter: Optional[Literal["llama-cpp", "unsloth"]] = None,
         quantization: Optional[str] = None,
+        llama_cpp_ref: Optional[str] = None,
     ):
         """
         Initialize GGUF exporter.
@@ -50,10 +177,13 @@ class GGUFExporter(BaseExporter):
             converter: Force specific converter ("llama-cpp" or "unsloth")
             quantization: Quantization preset (Q2_K, Q3_K_M, Q4_K_S, Q4_K_M,
                 Q5_K_S, Q5_K_M, Q6_K, Q8_0)
+            llama_cpp_ref: llama.cpp release tag for the converter (default:
+                ALIGNTUNE_LLAMA_CPP_REF, else DEFAULT_LLAMA_CPP_REF)
         """
         super().__init__(output_dir)
         self.converter = converter
         self.quantization = quantization
+        self.llama_cpp_ref = resolve_llama_cpp_ref(llama_cpp_ref)
 
         if quantization and quantization not in GGUF_QUANT_PRESETS:
             logger.warning(
@@ -63,38 +193,34 @@ class GGUFExporter(BaseExporter):
 
     def _download_llama_cpp_converter(self, temp_dir: Path) -> Path:
         """
-        Download llama.cpp converter script from pinned release.
+        Converter script of the pinned llama.cpp release (``self.llama_cpp_ref``).
 
         Args:
-            temp_dir: Temporary directory for download
+            temp_dir: Unused; the source tree is cached per tag instead
 
         Returns:
             Path to converter script
         """
-        converter_path = temp_dir / "convert_hf_to_gguf.py"
+        return fetch_llama_cpp_source(self.llama_cpp_ref) / "convert_hf_to_gguf.py"
 
-        if converter_path.exists():
-            logger.info(f"Using cached converter at {converter_path}")
-            return converter_path
+    def _get_llama_quantize(self) -> Optional[Path]:
+        """
+        Find llama-quantize executable in PATH or download it.
 
-        # Pinned llama.cpp release
-        release_url = (
-            "https://github.com/ggerganov/llama.cpp/releases/download/b3691/"
-            "llama-3691-bin-win-x64.zip"
-        )
-        converter_script_url = (
-            "https://raw.githubusercontent.com/ggerganov/llama.cpp/refs/tags/b3691/"
-            "convert_hf_to_gguf.py"
-        )
+        Returns:
+            Path to quantize executable or None if not available
+        """
+        import shutil
 
-        logger.info("Downloading llama.cpp converter script...")
-        try:
-            urllib.request.urlretrieve(converter_script_url, converter_path)
-            logger.info(f"Downloaded converter to {converter_path}")
-            return converter_path
-        except Exception as e:
-            logger.error(f"Failed to download converter: {e}")
-            raise
+        # Try to find in PATH
+        quantize_exe = shutil.which("llama-quantize")
+        if quantize_exe:
+            logger.info(f"Found llama-quantize at {quantize_exe}")
+            return Path(quantize_exe)
+
+        # Try to download with llama.cpp release
+        logger.warning("llama-quantize not found in PATH. Quantization may not be available.")
+        return None
 
     def _get_llama_quantize(self) -> Optional[Path]:
         """
@@ -122,7 +248,9 @@ class GGUFExporter(BaseExporter):
             logger.info(f"Unsloth version {unsloth.__version__} is available")
             return True
         except ImportError:
-            logger.warning("Unsloth is not installed. Cannot use Unsloth converter.")
+            from ..._imports import UNSLOTH_INSTALL_HINT
+
+            logger.warning(f"Unsloth is not installed. Cannot use Unsloth converter. {UNSLOTH_INSTALL_HINT}")
             return False
 
     def _export_via_unsloth(
@@ -196,7 +324,7 @@ class GGUFExporter(BaseExporter):
 
             # Run converter
             cmd = [
-                "python",
+                sys.executable,
                 str(converter_script),
                 str(model_dir),
                 "--outfile",
@@ -269,9 +397,10 @@ class GGUFExporter(BaseExporter):
             model_dir = checkpoint_path
 
         logger.info(f"Loading model from {model_dir}")
+        _refuse_unsupported_model_type(model_dir)
 
         try:
-            model = AutoModelForCausalLM.from_pretrained(
+            model = load_causal_lm(
                 model_dir,
                 trust_remote_code=True,
                 torch_dtype="auto",
@@ -303,7 +432,9 @@ class GGUFExporter(BaseExporter):
         # Determine which converter to use
         if self.converter == "unsloth":
             if not self._check_unsloth_available():
-                raise RuntimeError("Unsloth converter requested but not installed")
+                from ..._imports import UNSLOTH_INSTALL_HINT
+
+                raise RuntimeError(f"Unsloth converter requested but not installed. {UNSLOTH_INSTALL_HINT}")
             return self._export_via_unsloth(model, output_path, **kwargs)
 
         elif self.converter == "llama-cpp":
@@ -346,6 +477,9 @@ class GGUFExporter(BaseExporter):
 
         if not self.validate_checkpoint(checkpoint_path):
             raise ValueError(f"Invalid checkpoint: {checkpoint_path}")
+        # Before llama.cpp is downloaded or its converter runs.
+        model_dir = checkpoint_path / "model"
+        _refuse_unsupported_model_type(model_dir if model_dir.exists() else checkpoint_path)
 
         if output_path is None:
             output_path = self.output_dir

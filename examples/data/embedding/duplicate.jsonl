@@ -1,0 +1,4 @@
+{"sentence1":"red apple","sentence2":"apple red","label":1}
+{"sentence1":"blue sky","sentence2":"sky blue","label":1}
+{"sentence1":"green grass","sentence2":"yellow sun","label":0}
+{"sentence1":"cat pet","sentence2":"bank loan","label":0}

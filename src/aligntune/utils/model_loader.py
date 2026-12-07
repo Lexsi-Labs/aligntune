@@ -2,6 +2,7 @@
 Enhanced model loading utilities with support for local weights and various formats.
 """
 
+from aligntune.core.model_classes import load_causal_lm
 import os
 import json
 import logging
@@ -12,6 +13,24 @@ from typing import List, Dict, Any, Union, Optional, Tuple
 # to prevent "poisoning" the environment or consuming VRAM unnecessarily.
 
 logger = logging.getLogger(__name__)
+
+
+def _unsloth_importable(allow_backend_fallback: bool) -> bool:
+    """True when Unsloth imports. Else ImportError, or with the fallback allowed a WARNING and False."""
+    try:
+        import unsloth  # noqa: F401
+        return True
+    except ImportError as e:
+        from .._imports import UNSLOTH_INSTALL_HINT
+
+        message = f"use_unsloth=True was passed, but Unsloth cannot be imported ({e}). {UNSLOTH_INSTALL_HINT}"
+        if not allow_backend_fallback:
+            raise ImportError(
+                f"{message} Pass use_unsloth=False to load with transformers, or allow_backend_fallback=True "
+                "to fall back to transformers with a warning."
+            ) from e
+        logger.warning(f"BACKEND FALLBACK (allow_backend_fallback=True): {message} Loading with transformers instead.")
+        return False
 
 
 class ModelLoader:
@@ -40,10 +59,14 @@ class ModelLoader:
         trust_remote_code: bool = False,
         use_unsloth: bool = False,
         max_seq_length: int = 2048,
-        load_in_4bit: bool = False
+        load_in_4bit: bool = False,
+        allow_backend_fallback: bool = False,
     ) -> Tuple[Any, Any]:
         """
         Load model and tokenizer from local weights.
+
+        ``use_unsloth=True`` without Unsloth is an ImportError, unless
+        ``allow_backend_fallback=True``: then transformers loads it, with a warning.
         """
         model_path = Path(model_path)
         tokenizer_path = Path(tokenizer_path) if tokenizer_path else model_path
@@ -60,16 +83,7 @@ class ModelLoader:
         logger.info(f"Detected model info: {model_info}")
         
         try:
-            # FIX: Robust Unsloth check. 
-            can_use_unsloth = False
-            if use_unsloth:
-                try:
-                    import unsloth
-                    can_use_unsloth = True
-                except ImportError:
-                    logger.warning("Unsloth requested but not installed. Falling back to Transformers.")
-            
-            if can_use_unsloth:
+            if use_unsloth and _unsloth_importable(allow_backend_fallback):
                 return self._load_with_unsloth(
                     str(model_path), max_seq_length, load_in_4bit, trust_remote_code
                 )
@@ -316,18 +330,20 @@ class ModelLoader:
                 bnb_4bit_quant_type="nf4",
                 bnb_4bit_use_double_quant=True,
             )
+            from aligntune.core.peft.loop_targets import apply_loop_skip_modules
+            apply_loop_skip_modules(quantization_config, getattr(config, "model_type", None))
             model_kwargs['quantization_config'] = quantization_config
         elif load_in_4bit:
             logger.warning("4-bit quantization requested but BitsAndBytesConfig not available")
         
         # Load model
-        model = AutoModelForCausalLM.from_pretrained(
+        model = load_causal_lm(
             model_path,
             **model_kwargs
         )
         
         # Resize token embeddings if needed
-        if tokenizer.pad_token_id >= model.config.vocab_size:
+        if tokenizer.pad_token_id >= model.config.get_text_config().vocab_size:
             model.resize_token_embeddings(len(tokenizer))
         
         return model, tokenizer
@@ -356,19 +372,11 @@ class ModelLoader:
         load_in_4bit: bool = False,
         trust_remote_code: bool = False,
         device_map: Union[str, Dict] = "auto",
-        torch_dtype: Optional[Any] = None
+        torch_dtype: Optional[Any] = None,
+        allow_backend_fallback: bool = False,
     ) -> Tuple[Any, Any]:
-        """Load model from HuggingFace Hub."""
-        # FIX: Robust Unsloth check for Hub loading too
-        can_use_unsloth = False
-        if use_unsloth:
-            try:
-                import unsloth
-                can_use_unsloth = True
-            except ImportError:
-                pass
-
-        if can_use_unsloth:
+        """Load model from HuggingFace Hub (Unsloth when asked for; see ``load_local_weights``)."""
+        if use_unsloth and _unsloth_importable(allow_backend_fallback):
             return self._load_with_unsloth(
                 model_name, max_seq_length, load_in_4bit, trust_remote_code
             )

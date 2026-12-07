@@ -115,7 +115,11 @@ def test_distillation(tmp_path, no_gpu):
 
     real_config, _ = mod._distillation_trainer_classes()
     trainer = _distill_trainer(mod.TRLDistillationTrainer, tmp_path)
+    # On trl >= 1.9 the default lmbda (and a machine without Triton and CUDA) routes to
+    # trl.experimental.gkd's GKDTrainer: stub it too, so the arguments it is given are checked.
+    gkd = pytest.importorskip("trl.experimental.gkd")
     with mock.patch.object(mod, "_distillation_trainer_classes", return_value=(real_config, _stub_trainer)), \
+            mock.patch.object(gkd, "GKDTrainer", new=_stub_trainer), \
             mock.patch.object(mod, "extract_extra_and_missing_params", return_value={}), \
             pytest.raises(_Built) as built:
         trainer.train()

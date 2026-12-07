@@ -723,6 +723,17 @@ class SystemPromptInjector:
             # Start with copy of all columns (important for KTO, etc.)
             result = {k: v for k, v in example.items()}
 
+            def _template_kwargs(row):
+                """The row's own chat_template_kwargs, plus enable_thinking.
+
+                A row that already carries chat_template_kwargs (e.g.
+                reasoning_effort) keeps every key it had; enable_thinking is
+                added only when the row does not already have that key.
+                """
+                kwargs = dict(row.get("chat_template_kwargs") or {})
+                kwargs.setdefault("enable_thinking", bool(self.enable_thinking))
+                return kwargs
+
             # DPO supports either all-string fields or all message-list fields.
             # Keep string DPO plain and give conversational DPO template kwargs.
             if self.task_type == TaskType.DPO:
@@ -743,9 +754,7 @@ class SystemPromptInjector:
                             0, {"role": "system", "content": self.system_prompt}
                         )
                     result["prompt"] = prompt_messages
-                    result["chat_template_kwargs"] = {
-                        "enable_thinking": bool(self.enable_thinking)
-                    }
+                    result["chat_template_kwargs"] = _template_kwargs(example)
                     return result
 
             # Case 1: Chat messages format (prompt is messages list)
@@ -765,9 +774,7 @@ class SystemPromptInjector:
                 # Keep the dataset model-agnostic. TRL applies the tokenizer
                 # template during tokenization using these per-row kwargs.
                 result["messages"] = new_msgs
-                result["chat_template_kwargs"] = {
-                    "enable_thinking": bool(self.enable_thinking)
-                }
+                result["chat_template_kwargs"] = _template_kwargs(example)
                 return result
 
             # Case 2: Conversational preference prompt. Keep the list shape so
@@ -785,9 +792,7 @@ class SystemPromptInjector:
                             0, {"role": "system", "content": self.system_prompt}
                         )
                 result["prompt"] = prompt_messages
-                result["chat_template_kwargs"] = {
-                    "enable_thinking": bool(self.enable_thinking)
-                }
+                result["chat_template_kwargs"] = _template_kwargs(example)
                 return result
 
             # Case 3: Prompt format (prompt is string)
@@ -816,9 +821,7 @@ class SystemPromptInjector:
                 if isinstance(completion, str) and completion:
                     messages.append({"role": "assistant", "content": completion})
                 result["messages"] = messages
-                result["chat_template_kwargs"] = {
-                    "enable_thinking": bool(self.enable_thinking)
-                }
+                result["chat_template_kwargs"] = _template_kwargs(example)
 
                 return result
 

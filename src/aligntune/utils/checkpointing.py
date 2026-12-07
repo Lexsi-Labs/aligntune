@@ -324,18 +324,36 @@ class CheckpointManager:
     
     def export_checkpoint(
         self, 
-        checkpoint_name: str, 
+        checkpoint_name: Optional[str],
         export_path: Union[str, Path],
-        format: str = "safetensors"
-    ):
+        format: str = "safetensors",
+        *,
+        model: Any = None,
+        tokenizer: Any = None,
+        merged: bool = False,
+        provenance: Optional[Dict[str, Any]] = None,
+        overwrite: bool = False,
+    ) -> str:
         """
         Export checkpoint to a different format or location.
         
         Args:
-            checkpoint_name: Name of checkpoint to export
+            checkpoint_name: Name of checkpoint to export; with ``model`` it
+                may be ``None`` or name a missing checkpoint
             export_path: Export destination path
-            format: Export format ('safetensors', 'pytorch', 'onnx')
+            format: Export format ('safetensors' or 'pytorch')
+            model: Optional in-memory embedding model to export instead of
+                loading the checkpoint (see ``_export_model``)
+            tokenizer: Optional tokenizer when exporting an in-memory model
+            merged: Use the embedding model's merged export path
+            provenance: Optional ``lexsi.provenance/1`` record to write
+            overwrite: With ``model``, replace a non-empty ``export_path``
         """
+        if model is not None:
+            return self._export_model(
+                checkpoint_name, Path(export_path), model, tokenizer,
+                merged, provenance, overwrite,
+            )
         checkpoint_path = self.checkpoint_dir / checkpoint_name
         export_path = Path(export_path)
         
@@ -380,6 +398,85 @@ class CheckpointManager:
         except Exception as e:
             logger.error(f"Error exporting checkpoint: {e}")
             raise
+        if provenance is not None:
+            from .provenance import write_provenance
+
+            write_provenance(export_path, provenance)
+        return str(export_path)
+
+    def _export_model(
+        self,
+        checkpoint_name: Optional[str],
+        export_path: Path,
+        model: Any,
+        tokenizer: Any,
+        merged: bool,
+        provenance: Optional[Dict[str, Any]],
+        overwrite: bool,
+    ) -> str:
+        """Save an in-memory embedding model; Sentence Transformers and Unsloth
+        own the directory layout for adapters and merged encoders.
+
+        Metadata is copied from ``checkpoint_name`` when it exists. The model
+        is never written into that checkpoint or over the checkpoint directory.
+        """
+        checkpoint_path = self.checkpoint_dir / checkpoint_name if checkpoint_name else None
+        if checkpoint_path is not None and not checkpoint_path.is_dir():
+            checkpoint_path = None
+        if self._check_export_destination(export_path, checkpoint_path, overwrite):
+            shutil.rmtree(export_path)
+        export_path.mkdir(parents=True, exist_ok=True)
+        if merged:
+            if not hasattr(model, "save_pretrained_merged"):
+                raise ValueError("This embedding model does not support merged export")
+            model.save_pretrained_merged(str(export_path))
+        else:
+            model.save_pretrained(str(export_path))
+        if tokenizer is not None:
+            tokenizer.save_pretrained(export_path)
+        if checkpoint_path is not None:
+            for name in ("checkpoint_metadata.json", "training_config.json"):
+                if (checkpoint_path / name).exists():
+                    shutil.copy2(checkpoint_path / name, export_path / name)
+        if provenance is not None:
+            from .provenance import write_provenance
+
+            write_provenance(export_path, provenance)
+        logger.info(f"Model exported to: {export_path}")
+        return str(export_path)
+
+    def _check_export_destination(
+        self, export_path: Path, checkpoint_path: Optional[Path], overwrite: bool
+    ) -> bool:
+        """Validate ``export_path``; return whether its contents must be replaced.
+
+        Raises ``ValueError`` when it overlaps the source checkpoint or contains
+        the checkpoint directory, and ``FileExistsError`` when it is non-empty
+        and ``overwrite`` is false.
+        """
+        target = export_path.resolve()
+        if checkpoint_path is not None:
+            source = checkpoint_path.resolve()
+            if target == source or source in target.parents or target in source.parents:
+                raise ValueError(
+                    f"Export path {export_path} overlaps source checkpoint {checkpoint_path}"
+                )
+        root = self.checkpoint_dir.resolve()
+        if target == root or target in root.parents:
+            raise ValueError(
+                f"Export path {export_path} contains the checkpoint directory {self.checkpoint_dir}"
+            )
+        if not target.exists():
+            return False
+        if not target.is_dir():
+            raise FileExistsError(f"Export path is a file: {export_path}")
+        if not any(target.iterdir()):
+            return False
+        if not overwrite:
+            raise FileExistsError(
+                f"Export path {export_path} is not empty; pass overwrite=True to replace it"
+            )
+        return True
     
     def get_checkpoint_size(self, checkpoint_name: str) -> int:
         """Get the size of a checkpoint in bytes."""

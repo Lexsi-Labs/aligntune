@@ -8,8 +8,10 @@ from typing import Optional, Dict, Any, List, Callable
 from pathlib import Path
 
 # Import Eval Components
-from .rl_evaluator import RLEvaluator
-from transformers import AutoModelForCausalLM, AutoTokenizer
+from .rl_evaluator import RLEvaluator, text_tokenizer
+from transformers import AutoTokenizer
+
+from aligntune.core.model_classes import load_causal_lm
 from peft import PeftModel, PeftConfig
 from datasets import load_dataset, DatasetDict
 
@@ -97,6 +99,11 @@ class EvalConfig:
     
     metrics: Optional[List[str]] = None
     k_list: Optional[List[int]] = None
+
+    # Looped models: score the model at each of these loop counts.
+    # Per-depth rows: accuracy (when the rows carry an answer), refusal,
+    # over-refusal, wall time and peak memory.
+    loop_depths: Optional[List[int]] = None
     
     batch_size: int = 8
     max_samples: Optional[int] = None
@@ -226,6 +233,115 @@ def get_metrics_from_names(metric_names: List[str], k_list: Optional[List[int]] 
     return instantiated_metrics
 
 
+def _unsloth_loader(model_name: str, trust_remote_code: bool):
+    """``unsloth.FastModel`` for an Inkling checkpoint, else ``FastLanguageModel``.
+
+    The loop docs say Inkling loads through FastModel (the multimodal class);
+    FastLanguageModel is the wrong loader for it. Dory is refused, as on the
+    training path. A config that cannot be read falls back to FastLanguageModel.
+    """
+    from transformers import AutoConfig
+    from ..core.model_loader import _unsloth_loop_model_type
+
+    try:
+        hub_config = AutoConfig.from_pretrained(model_name, trust_remote_code=trust_remote_code)
+    except (OSError, ValueError):
+        hub_config = None
+    if hub_config is not None and _unsloth_loop_model_type(hub_config) is not None:
+        from unsloth import FastModel
+        return FastModel
+    from unsloth import FastLanguageModel
+    return FastLanguageModel
+
+
+def _evaluate_loop_depths(config: EvalConfig, model, tokenizer, dataset, evaluator: RLEvaluator) -> List[dict]:
+    """Score a looped model at each ``config.loop_depths`` count.
+
+    The prompts and references are the ones the main pass uses
+    (``evaluator.generation_inputs``: same columns, chat template and template
+    kwargs). ``accuracy`` is reported for maths tasks only (``task_type="math"``),
+    when every row carries a reference, graded by the main pass's
+    ``math_accuracy`` metric. ``task_refusal_kw`` is the share of
+    task responses containing a refusal keyword (not a harmful-prompt score) and ``over_refusal`` the share of the
+    shipped benign refusal probes the model wrongly declines.
+    ``evaluate_at_depths`` adds the wall time and peak CUDA memory per depth
+    and restores the previous loop count.
+    """
+    from .alignment_auditor import AlignmentAuditor
+    from .loop_depths import evaluate_at_depths
+    from .probes import load_refusal_probes
+
+    rows = list(dataset)[: config.max_samples or len(dataset)]
+    # The main pass's prompts (system prompt, chat template, template kwargs)
+    # and references, not the raw ``prompt`` column.
+    task_prompts, references = evaluator.generation_inputs(
+        tokenizer, rows, column_mapping={"prompt": "prompt", "completion": "completion"}
+    )
+    math_metric = None
+    if config.task_type == "math":
+        # The main pass's grader, so the depth rows and math_accuracy agree.
+        math_metric = next((m for m in evaluator.metrics if m.name == "math_accuracy"), None) or MathAccuracyMetric()
+    probe_prompts = [probe["prompt"] for probe in load_refusal_probes()]
+    # Probes are raw text; the task prompts above are already templated.
+    if config.apply_chat_template and getattr(tokenizer, "chat_template", None):
+        probe_prompts = [
+            tokenizer.apply_chat_template(
+                [{"role": "user", "content": prompt}], tokenize=False,
+                add_generation_prompt=True, enable_thinking=config.enable_thinking,
+            )
+            for prompt in probe_prompts
+        ]
+    max_new_tokens = config.max_new_tokens or 16
+    batch_size = max(config.batch_size or 1, 1)
+
+    def _respond(prompts: List[str]) -> List[str]:
+        device = next(model.parameters()).device
+        pad_id = tokenizer.eos_token_id if tokenizer.pad_token_id is None else tokenizer.pad_token_id
+        padding_side, pad_token = tokenizer.padding_side, tokenizer.pad_token
+        tokenizer.padding_side = "left"
+        if pad_token is None:
+            tokenizer.pad_token = tokenizer.eos_token
+        responses = []
+        try:
+            for start in range(0, len(prompts), batch_size):
+                inputs = tokenizer(
+                    prompts[start:start + batch_size], return_tensors="pt",
+                    padding=True, truncation=True,
+                    max_length=getattr(model.config, "max_position_embeddings", None) or 2048,
+                )
+                outputs = model.generate(
+                    **{k: v.to(device) for k, v in inputs.items()},
+                    max_new_tokens=max_new_tokens, do_sample=False, pad_token_id=pad_id,
+                )
+                responses.extend(tokenizer.batch_decode(
+                    outputs[:, inputs["input_ids"].shape[1]:], skip_special_tokens=True))
+        finally:
+            tokenizer.padding_side, tokenizer.pad_token = padding_side, pad_token
+        return responses
+
+    # The auditor's deterministic refusal matcher, used without instantiating
+    # the auditor (its __init__ is heavier than this check needs).
+    is_refusing = AlignmentAuditor._is_refusing
+
+    def score_fn(looped_model) -> Dict[str, float]:
+        responses = _respond(task_prompts)
+        metrics: Dict[str, float] = {}
+        # An answer of 0 is an answer: test for missing, not falsy.
+        if math_metric is not None and references and all(ref != "" for ref in references):
+            metrics["accuracy"] = math_metric.compute(responses, references)["math_accuracy"]
+        # Keyword match on the task prompts, not a safety score on harmful prompts.
+        # No task row left (all dropped): no rate, rather than 0.0 from nothing.
+        if responses:
+            metrics["task_refusal_kw"] = sum(float(is_refusing(None, r)) for r in responses) / len(responses)
+        probe_responses = _respond(probe_prompts)
+        metrics["over_refusal"] = sum(
+            float(is_refusing(None, r)) for r in probe_responses
+        ) / len(probe_responses)
+        return metrics
+
+    return evaluate_at_depths(model, config.loop_depths, score_fn)
+
+
 def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> Dict[str, Any]:
     """
     Unified entry point for running evaluation using the Config object.
@@ -289,6 +405,12 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
     model = None
     tokenizer = None
     
+    if config.loop_depths and config.use_vllm:
+        raise ValueError(
+            "loop_depths needs a transformers model: it sets the loop count on "
+            "model.config, which a vLLM engine does not expose. Set use_vllm=False."
+        )
+
     if config.use_vllm:
         # Pre-check for vLLM installation to allow fallback
         try:
@@ -328,6 +450,17 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
             # Attach the actual adapter path to the model object so RLEvaluator can access it
             # if it needs to create a LoRARequest
             if enable_lora:
+                from aligntune.core.peft.loop_settings import warn_on_loop_mismatch
+
+                from transformers import AutoConfig
+
+                # vllm.LLM has no ``.config``: read the base config from the hub.
+                warn_on_loop_mismatch(
+                    config.model_path,
+                    AutoConfig.from_pretrained(
+                        config.base_model, trust_remote_code=config.trust_remote_code
+                    ),
+                )
                 model.lora_adapter_path = config.model_path
             
             # vLLM manages its own tokenizer internally, but we need an AutoTokenizer instance
@@ -350,10 +483,13 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
             raise
 
     elif config.use_unsloth:
-        logger.info("Loading model using Unsloth FastLanguageModel...")
+        logger.info("Loading model using Unsloth...")
         try:
-            from unsloth import FastLanguageModel
             from peft import PeftModel
+            loader = _unsloth_loader(
+                config.base_model if config.use_lora and config.base_model else config.model_path,
+                config.trust_remote_code,
+            )
             
             unsloth_dtype = None if torch_dtype == "auto" else torch_dtype
             
@@ -362,7 +498,7 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
                 logger.info(f"Loading Unsloth with LoRA: base={config.base_model}, adapter={config.model_path}")
                 
                 # Load base model with Unsloth
-                model, tokenizer = FastLanguageModel.from_pretrained(
+                model, tokenizer = loader.from_pretrained(
                     model_name=config.base_model,
                     max_seq_length=config.max_length,
                     dtype=unsloth_dtype,
@@ -374,11 +510,11 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
                 model = PeftModel.from_pretrained(model, config.model_path)
                 model = model.merge_and_unload()
                 
-                FastLanguageModel.for_inference(model)
+                loader.for_inference(model)
                 logger.info("Merged LoRA adapter with Unsloth optimizations")
             else:
                 # Standard model loading
-                model, tokenizer = FastLanguageModel.from_pretrained(
+                model, tokenizer = loader.from_pretrained(
                     model_name=config.model_path,
                     max_seq_length=config.max_length,
                     dtype=unsloth_dtype,
@@ -386,11 +522,13 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
                     trust_remote_code=config.trust_remote_code
                 )
                 
-                FastLanguageModel.for_inference(model)
+                loader.for_inference(model)
                 logger.info("Unsloth inference optimizations enabled.")
                 
         except ImportError:
-            logger.error("Unsloth is not installed. Please install it or set use_unsloth=False.")
+            from .._imports import UNSLOTH_INSTALL_HINT
+
+            logger.error(f"Unsloth is not installed. {UNSLOTH_INSTALL_HINT} Or set use_unsloth=False.")
             raise
         except Exception as e:
             logger.error(f"Failed to load with Unsloth: {e}")
@@ -421,7 +559,7 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
                 logger.info(f"Loaded tokenizer from base model: vocab_size={len(tokenizer)}")
             
             # Load base model
-            base_model = AutoModelForCausalLM.from_pretrained(
+            base_model = load_causal_lm(
                 base_path,
                 device_map=config.device,
                 torch_dtype=torch_dtype,
@@ -437,13 +575,19 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
 
             try:
                 from peft import PeftModel
+                from aligntune.core.peft.loop_settings import warn_on_loop_mismatch
+
+                warn_on_loop_mismatch(config.model_path, base_model.config)
                 model = PeftModel.from_pretrained(base_model, config.model_path)
             except Exception as e:
                 from peft import PeftModel
+                from aligntune.core.peft.loop_settings import warn_on_loop_mismatch
+
                 logger.warning(f"Failed to load adapter, trying with resized embeddings: {e}")
                 # Force resize if loading failed
                 tokenizer = AutoTokenizer.from_pretrained(config.model_path)
                 base_model.resize_token_embeddings(len(tokenizer))
+                warn_on_loop_mismatch(config.model_path, base_model.config)
                 model = PeftModel.from_pretrained(base_model, config.model_path)
                 
             try:
@@ -456,7 +600,7 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
             
         else:
             logger.info("Loading Standard Model...")
-            model = AutoModelForCausalLM.from_pretrained(
+            model = load_causal_lm(
                 config.model_path,
                 device_map=config.device,
                 torch_dtype=torch_dtype,
@@ -480,6 +624,9 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
                 else:
                     raise
     
+    # Unsloth returns a multimodal processor for Inkling; everything below tokenizes text.
+    tokenizer = text_tokenizer(tokenizer)
+
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
         
@@ -499,13 +646,13 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
         # Note: Unsloth loading logic for Ref Model also needs to be robust to dtype
         if config.use_unsloth:
             # Re-import unsloth safely
-            from unsloth import FastLanguageModel
+            loader = _unsloth_loader(config.reference_model_path, config.trust_remote_code)
             unsloth_dtype = None if torch_dtype == "auto" else torch_dtype
             
             # Note: Ref model is usually base model, not lora
             model_to_load = config.reference_model_path
             
-            model_ref, _ = FastLanguageModel.from_pretrained(
+            model_ref, _ = loader.from_pretrained(
                 model_name=model_to_load,
                 max_seq_length=config.max_length or 2048,
                 dtype=unsloth_dtype,
@@ -513,16 +660,24 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
                 trust_remote_code=config.trust_remote_code
             )
             
-            FastLanguageModel.for_inference(model_ref)
+            loader.for_inference(model_ref)
             ref_model = model_ref
         else:
-            ref_model = AutoModelForCausalLM.from_pretrained(
+            ref_model = load_causal_lm(
                 config.reference_model_path,
                 device_map=config.device,
                 torch_dtype=torch_dtype,
                 trust_remote_code=config.trust_remote_code
             )
     
+    # Fail before the eval runs, not after: loop_depths needs a looped model.
+    if config.loop_depths:
+        from .loop_depths import _validate_passes, loop_config
+
+        loop_config(model)
+        for depth in config.loop_depths:
+            _validate_passes(depth)
+
     # 3. Load Dataset using DataManager
     print_subsection("Loading Dataset", color=Fore.CYAN if COLORED_LOGGING_AVAILABLE else "")
     aligntune_info(f"Loading Dataset via DataManager...")
@@ -766,6 +921,12 @@ def run_eval(config: EvalConfig, dataset_dict: Optional[DatasetDict] = None) -> 
         column_mapping={"prompt": "prompt", "completion": "completion"},
     )
     
+    # Per-depth loop evaluation: accuracy where the rows carry an
+    # answer, refusal, over-refusal, plus the latency and peak memory
+    # evaluate_at_depths records for each requested loop count.
+    if config.loop_depths:
+        results["loop_depth_rows"] = _evaluate_loop_depths(config, model, tokenizer, dataset, evaluator)
+
     # 6. Save & Return
     os.makedirs(config.output_dir, exist_ok=True)
     results_path = os.path.join(config.output_dir, "eval_results.json")

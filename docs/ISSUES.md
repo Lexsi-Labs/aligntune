@@ -7,7 +7,6 @@ This document tracks known issues, common problems, and their solutions.
 If you encounter an issue not listed here, please report it:
 
 - **GitHub Issues**: [Open an issue](https://github.com/Lexsi-Labs/aligntune/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/Lexsi-Labs/aligntune/discussions)
 
 ## Common Issues
 
@@ -25,7 +24,7 @@ from aligntune.core.backend_factory import create_sft_trainer
 **Problem**: Unsloth backend not available
 
 **Solution**: 
-- Unsloth is vendored in the `aligntune` package — no install needed; check GPU/CUDA compatibility (Unsloth requires a CUDA-capable GPU)
+- Unsloth is not shipped with AlignTune; install it with `pip install "aligntune[unsloth]"`, then `pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13`, and check GPU/CUDA compatibility (Unsloth requires a CUDA-capable GPU)
 - Use TRL backend as fallback: `backend="trl"`
 
 ### Memory Issues

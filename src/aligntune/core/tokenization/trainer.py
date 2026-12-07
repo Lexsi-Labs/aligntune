@@ -10,6 +10,7 @@ This trainer orchestrates the complete tokenization adaptation workflow:
 Follows AlignTune's trainer pattern for consistency with SFT/RL trainers.
 """
 
+from aligntune.core.model_classes import load_causal_lm
 import logging
 from typing import Optional, Dict, Any, List
 from pathlib import Path
@@ -204,7 +205,7 @@ class TokenizationTrainer:
         load_kwargs.update(model_cfg.model_init_kwargs)
 
         logger.info(f"Loading base model from: {model_cfg.base_model}")
-        model = AutoModelForCausalLM.from_pretrained(model_cfg.base_model, **load_kwargs)
+        model = load_causal_lm(model_cfg.base_model, **load_kwargs)
         # The model's embedding rows follow its own tokenizer, the same reference
         # the SFT loader resizes from.
         original_tokenizer = AutoTokenizer.from_pretrained(

@@ -12,6 +12,7 @@ Features:
 - Compatible with any causal LM architecture
 """
 
+from aligntune.core.model_classes import load_causal_lm
 import logging
 import json
 import re
@@ -495,7 +496,7 @@ class ExtractionTrainer:
         logger.info(f"Loading model: {self.config.model_name}")
 
         self.tokenizer = AutoTokenizer.from_pretrained(self.config.model_name)
-        self.model = AutoModelForCausalLM.from_pretrained(self.config.model_name)
+        self.model = load_causal_lm(self.config.model_name)
 
         # Set pad token
         if self.tokenizer.pad_token is None:

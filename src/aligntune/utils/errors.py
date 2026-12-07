@@ -188,8 +188,10 @@ class EnvironmentError(AlignTuneError):
             ])
 
         if "unsloth" in message.lower():
+            from .._imports import UNSLOTH_INSTALL_HINT
+
             suggestions.extend([
-                "Install unsloth: pip install unsloth",
+                UNSLOTH_INSTALL_HINT,
                 "Check CUDA compatibility for your GPU"
             ])
 

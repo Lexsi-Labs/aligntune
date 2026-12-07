@@ -2,8 +2,11 @@
 Abstract base trainer for RLHF training, inheriting from UnifiedTrainerBase.
 """
 
+import functools
 import logging
 from abc import abstractmethod
+from pathlib import Path
+from types import SimpleNamespace
 from typing import Dict, Any, Optional, List, Union
 
 from .config import UnifiedConfig
@@ -30,6 +33,38 @@ def check_rollout_backend_supported(trainer_cls, config) -> None:
     )
 
 
+def is_offline_preference(trainer_name: str) -> bool:
+    """DPO and ORPO trainers (and other offline preference trainers) train on fixed responses and never generate."""
+    name = trainer_name.lower()
+    return "online" not in name and any(k in name for k in ("dpo", "kto", "orpo", "simpo"))
+
+
+def check_rl_loop_settings(model_cfg: Any, trainer_name: str, offline: bool = False) -> None:
+    """Refuse ``loop.sampling`` and a ``last_loop`` kv-cache mode before any weights load.
+
+    The mode comes from ``loop.kv_cache_mode`` when set, else from the model's
+    config file. A config that cannot be read here (remote code, offline) is
+    left to the check after loading.
+    """
+    from aligntune.core.peft.loop_settings import check_kv_mode_for_rl, require_no_sampling
+
+    require_no_sampling(model_cfg, trainer_name)
+    loop = getattr(model_cfg, "loop", None) or {}
+    mode = loop.get("kv_cache_mode") if isinstance(loop, dict) else getattr(loop, "kv_cache_mode", None)
+    if mode is not None:
+        check_kv_mode_for_rl(SimpleNamespace(recurrent_kv_cache_mode=mode), offline=offline)
+        return
+    name_or_path = getattr(model_cfg, "name_or_path", None)
+    if not isinstance(name_or_path, str):
+        return
+    try:
+        from transformers import AutoConfig
+        config = AutoConfig.from_pretrained(name_or_path, revision=getattr(model_cfg, "revision", None) or None)
+    except Exception:
+        return
+    check_kv_mode_for_rl(config, offline=offline)
+
+
 class RLTrainerBase(UnifiedTrainerBase):
     """
     RLHF-specific base trainer. Inherits lifecycle, saving, and callbacks from UnifiedTrainerBase.
@@ -40,6 +75,53 @@ class RLTrainerBase(UnifiedTrainerBase):
     KEEP_COLUMNS = False
     # Trainers that route rollout_backend="sglang" to an SGLang server set this.
     SUPPORTS_SGLANG_ROLLOUT = False
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        setup_trainer = cls.__dict__.get("setup_trainer")
+        if setup_trainer is not None and not getattr(setup_trainer, "_loop_card_wired", False):
+
+            @functools.wraps(setup_trainer)
+            def _setup_trainer_with_loop_card(self, *args, **kwargs):
+                # Every checkpoint-N gets the loop card, also on trainers that never
+                # attach the HF callback adapter (ORPO and others).
+                result = setup_trainer(self, *args, **kwargs)
+                from aligntune.core.callbacks.hf_adapter import attach_loop_card_callback
+                attach_loop_card_callback(self)
+                return result
+
+            _setup_trainer_with_loop_card._loop_card_wired = True
+            cls.setup_trainer = _setup_trainer_with_loop_card
+        if "setup_model" in cls.__dict__:
+            original = cls.__dict__["setup_model"]
+            if getattr(original, "_kv_mode_checked", False):
+                return
+
+            @functools.wraps(original)
+            def _checked_setup_model(self, *args, **kwargs):
+                name = type(self).__name__
+                offline = is_offline_preference(name)
+                # Before any model is loaded: loop.sampling, and a last_loop mode
+                # read from the config (PPO would otherwise fail first on
+                # their value model).
+                check_rl_loop_settings(getattr(getattr(self, "config", None), "model", None), name, offline)
+                result = original(self, *args, **kwargs)
+                model = next((m for m in (getattr(self, n, None) for n in ("model", "unsloth_model", "policy_model"))
+                              if m is not None), None)
+                if model is None:
+                    # Trainers that build no model here (veRL loads it in its own workers)
+                    # are only refused when looped-model settings were asked for.
+                    if not getattr(getattr(getattr(self, "config", None), "model", None), "loop", None):
+                        return result
+                    raise RuntimeError(
+                        f"{name}.setup_model set none of model, unsloth_model or policy_model, "
+                        "so the recurrent_kv_cache_mode check could not run")
+                from aligntune.core.peft.loop_settings import check_kv_mode_for_rl
+                check_kv_mode_for_rl(model, offline=offline)
+                return result
+
+            _checked_setup_model._kv_mode_checked = True
+            cls.setup_model = _checked_setup_model
 
     def __init__(self, config: UnifiedConfig, callbacks: Optional[List[TrainerCallback]] = None):
         check_rollout_backend_supported(type(self), config)
@@ -311,17 +393,43 @@ class RLTrainerBase(UnifiedTrainerBase):
         self.model.save_pretrained(str(save_path))
         self.tokenizer.save_pretrained(str(save_path))
         self.write_provenance(save_path)
+        _write_loop_card(self.model, save_path)
 
         return str(save_path)
 
+    def write_provenance(self, output_dir, **kwargs):
+        """Provenance, then the loop card (looped models only).
+
+        Most RL trainers (GRPO, GBMPO, PACE, PPO, online DPO, ...) save the final
+        model with the HF trainer's ``save_model()``, which writes no loop card,
+        and call this right after, so their final folder had no card. RL
+        trainers record no depth sampling, so the card is the same one the
+        checkpoint callback writes.
+        """
+        path = super().write_provenance(output_dir, **kwargs)
+        if not self.backend or self.backend.is_rank_0():
+            self.save_loop_card(output_dir)
+        return path
+
     def load_model(self, path: str) -> None:
         """Load trained model."""
-        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from transformers import AutoTokenizer
+
+        from ..model_classes import load_causal_lm
 
         logger.info(f"Loading model from: {path}")
-        self.model = AutoModelForCausalLM.from_pretrained(path)
+        self.model = load_causal_lm(path)
         self.tokenizer = AutoTokenizer.from_pretrained(path)
         logger.info("Model loaded successfully")
+
+
+def _write_loop_card(model: Any, path: Path) -> None:
+    """Write the loop card next to the saved weights, when the model is looped."""
+    from ..peft.loop_settings import loop_card_config, write_loop_card
+
+    config = loop_card_config(model)
+    if config is not None:
+        write_loop_card(path, config)
 
 
 # Backward compatibility alias for Unsloth trainers that import from this module

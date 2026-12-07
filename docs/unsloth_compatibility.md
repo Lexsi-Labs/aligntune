@@ -4,7 +4,7 @@ This document provides comprehensive information about Unsloth compatibility wit
 
 ## Overview
 
-Unsloth provides faster training with memory optimizations, but requires specific environment configurations. If Unsloth isn't available or isn't compatible with the requested model, AlignTune detects that and falls back to the TRL backend instead of failing the run.
+Unsloth provides faster training with memory optimizations, but requires specific environment configurations. With `backend="auto"` (the default) AlignTune does not use Unsloth where it cannot train the run, and says why (see [Backend Selection](getting-started/backend-selection.md#automatic-backend-selection)). `backend="unsloth"` that cannot be used is an error, unless you pass `allow_backend_fallback=True`.
 
 ## Supported Versions
 
@@ -12,8 +12,7 @@ Unsloth provides faster training with memory optimizations, but requires specifi
 
 | PyTorch | CUDA | Unsloth | Status |
 |---------|------|---------|--------|
-| 2.0.0-2.7.0 | 11.8, 12.1, 12.4 | latest | Optimal |
-| 2.8.0+ | 12.8+ | latest | Known Issues |
+| 2.11 to 2.13 (`torch>=2.11,<2.14`, required by AlignTune) | matching your driver | 2026.11.13 | Supported |
 
 ### Python Requirements
 - Python 3.11+ (matching `pyproject.toml`'s `requires-python`)
@@ -21,18 +20,19 @@ Unsloth provides faster training with memory optimizations, but requires specifi
 
 ## Currently Pinned Versions
 
-`unsloth` and `unsloth_zoo` (`2026.7.2`) are **vendored inside the AlignTune
-package** (`third_party/unsloth/`, `third_party/unsloth_zoo/`) and built into the
-same wheel - `pip install aligntune` (or `pip install -e .`) is all you need, and
-you should **not** `pip install unsloth` separately.
+Unsloth is optional and is **not** shipped with AlignTune. The tested release is
+`2026.11.13`; install it after the `unsloth` extra:
 
-They run against `trl==1.7.1` (AlignTune's pin). Upstream Unsloth's own package
-metadata still declares `trl<=0.24.0` as a ceiling, which is why it is vendored
-rather than resolved by pip - in practice `2026.7.2` works correctly against
-`trl==1.7.1`: verified for model loading, LoRA patching, and DPO/ORPO/GRPO
-(+ all GRPO-family variants)/PPO/Online-DPO/SDFT training (see
-[Algorithm-Specific Findings](#algorithm-specific-findings-trl-171-unsloth-202672)
-below for a narrower ORPO/Unsloth issue found and fixed).
+```bash
+pip install "aligntune[unsloth]"
+pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13
+```
+
+`--no-deps` is needed because Unsloth's published metadata caps
+`transformers<=5.17.0`, while AlignTune pins `transformers==5.24.1` and
+`trl==1.15.0`. Unsloth is under its own licence (see `THIRD_PARTY_LICENSES.md`).
+The findings below were recorded with the earlier `2026.7.2` release and
+`trl==1.7.1`.
 
 **Note on SDFT**: if `privileged_context` ends up empty for your dataset (training completes at `global_step=0` with no error), your dataset likely has no context-like column for the automatic alias scan to match. Set `privileged_context_column` explicitly to the column that holds the context.
 
@@ -49,10 +49,10 @@ These were found and fixed via end-to-end training runs, not code review alone. 
 ### 1. CUDA Symbol Errors
 **Error**: `undefined symbol: _ZN3c104cuda9SetDeviceEa`
 
-**Cause**: Version incompatibility between PyTorch 2.8.0+ and Unsloth's CUDA extensions.
+**Cause**: The PyTorch build and Unsloth's CUDA extensions do not match.
 
 **Solutions**:
-- Use PyTorch 2.7.0 or earlier
+- Reinstall PyTorch (`torch>=2.11,<2.14`) from the wheel index that matches your driver
 - Use TRL backends instead: `--backend trl`
 
 ### 2. Flash Attention Issues
@@ -70,7 +70,7 @@ These were found and fixed via end-to-end training runs, not code review alone. 
 
 **Solutions**:
 - Check compatibility matrix above
-- Align PyTorch with your CUDA version (`unsloth` / `unsloth_zoo` are pinned and vendored — don't `pip install` them separately)
+- Align PyTorch with your CUDA version, and install Unsloth with `--no-deps` at the tested release (`unsloth==2026.11.13 unsloth_zoo==2026.11.13`)
 - Use TRL backends: `--backend trl`
 
 ## Environment Setup
@@ -78,10 +78,11 @@ These were found and fixed via end-to-end training runs, not code review alone. 
 ### Optimal Setup
 ```bash
 # Install PyTorch with CUDA support
-pip install torch==2.7.0 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
+pip install "torch>=2.11,<2.14" torchvision --index-url https://download.pytorch.org/whl/cu128
 
-# Install AlignTune (bundles the pinned unsloth + unsloth_zoo)
-pip install -e .
+# Install AlignTune, then the tested Unsloth release
+pip install -e ".[unsloth]"
+pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13
 ```
 
 ### Alternative Setup (if CUDA issues persist)
@@ -106,11 +107,12 @@ aligntune info --verbose
 
 #### Unsloth Not Detected
 
-Unsloth is bundled with AlignTune, so this is almost always a GPU/CUDA problem at
-import time rather than a missing package.
+Unsloth is not shipped with AlignTune: install it as shown in
+[Currently Pinned Versions](#currently-pinned-versions). If it is installed and
+still not detected, it is almost always a GPU/CUDA problem at import time.
 
 ```bash
-# Check the vendored Unsloth imports on this machine
+# Check that the installed Unsloth imports on this machine
 python -c "import unsloth; print('Unsloth available')"
 
 # If it errors, check CUDA compatibility
@@ -118,16 +120,16 @@ python -c "import torch; print(f'PyTorch: {torch.__version__}, CUDA: {torch.vers
 ```
 
 #### CUDA Symbol Errors
-- **Solution 1**: Downgrade PyTorch to 2.7.0
+- **Solution 1**: Reinstall PyTorch (`torch>=2.11,<2.14`) from the wheel index that matches your driver
 - **Solution 2**: Use TRL backends: `--backend trl`
 
 #### Flash Attention Issues
 - Unsloth automatically falls back to Xformers
 - No action required, but performance may be slightly reduced
 
-### 3. Fallback to TRL Backends
+### 3. Use the TRL Backend
 
-If Unsloth is not available, AlignTune automatically falls back to TRL backends:
+If Unsloth is not available, ask for TRL or let `auto` choose it (`--backend unsloth` raises):
 
 ```bash
 # Explicitly use TRL backends
@@ -182,7 +184,7 @@ aligntune validate model microsoft/DialoGPT-medium
 - **Solution**: Unsloth will auto-fallback to Xformers
 
 ### "Unsloth not available: missing_dependency"
-- **Cause**: A dependency the vendored Unsloth needs (e.g. a CUDA-enabled `torch`) failed to import
+- **Cause**: A dependency Unsloth needs (e.g. a CUDA-enabled `torch`) failed to import
 - **Solution**: Fix the CUDA/PyTorch install, or use TRL backends
 
 ## Best Practices

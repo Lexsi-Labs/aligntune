@@ -35,8 +35,8 @@ authors:
     email: "pratinav.seth@lexsi.ai"
   - name: "Lexsi Labs"
     website: "https://lexsi.ai"
-version: 0.1.10
-date-released: 2026-08-05
+version: 0.2.0
+date-released: 2026-12-07
 url: "https://github.com/Lexsi-Labs/aligntune"
 repository-code: "https://github.com/Lexsi-Labs/aligntune"
 license: MIT

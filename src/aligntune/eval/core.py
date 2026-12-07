@@ -18,6 +18,8 @@ import torch
 import numpy as np
 from datasets import Dataset
 
+from .registry import EMBEDDING_METRICS, embedding_evaluator
+
 logger = logging.getLogger(__name__)
 
 try:
@@ -233,6 +235,16 @@ class EvalRegistry:
     def list_metrics(cls) -> List[str]:
         """List all registered metrics."""
         return list(cls._metrics.keys())
+
+    @classmethod
+    def get_embedding_evaluator(cls, task: str) -> Callable:
+        """Return the dataset evaluator registered for an embedding task."""
+        return embedding_evaluator(task)
+
+
+# Embedding metrics take (model, dataset, **kwargs) and return a full report.
+for _name, _task in EMBEDDING_METRICS.items():
+    EvalRegistry.register_metric(_name, embedding_evaluator(_task))
 
 
 class EvalRunner:

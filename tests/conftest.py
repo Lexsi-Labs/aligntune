@@ -61,6 +61,9 @@ def pytest_configure(config):
     except ValueError:
         model = DEFAULT_MODEL
     os.environ["ALIGNTUNE_TEST_MODEL"] = model
+    # Tiny random test models answer in noise, so the post-training sample check (on by default for
+    # users) is off in tests, also in the subprocesses they start, unless a test sets sample_check.
+    os.environ["ALIGNTUNE_SAMPLE_CHECK"] = "0"
 
 
 _UNSLOTH_SIGNATURE = re.compile(

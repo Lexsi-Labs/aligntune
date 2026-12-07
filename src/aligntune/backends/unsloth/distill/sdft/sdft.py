@@ -9,7 +9,7 @@ Supports self-distillation with base/live/ema teacher models.
 import logging
 from typing import Dict, Any, Optional, List
 
-from aligntune.core.distill.config import UnifiedDistillConfig
+from aligntune.core.distill.config import UnifiedDistillConfig, student_peft
 from aligntune.core.distill.trainer_base import DistillTrainerBase
 from aligntune.core.callbacks import TrainerCallback
 from aligntune.core.registry import TaskType
@@ -65,11 +65,14 @@ class UnslothSDFTTrainer(DistillTrainerBase):
                 self.trust_remote_code = orig.trust_remote_code
                 self.model_init_kwargs = orig.model_init_kwargs or {}
                 self.use_unsloth = orig.use_unsloth
-                self.peft = type('obj', (object,), {'enabled': orig.use_peft})()
+                self.peft = student_peft(orig)  # with the LoRA settings, not only `enabled`
+
+        run_config = self.config
 
         class MinimalConfig:
             def __init__(self, model_config):
                 self.model = model_config
+                self.run_config = run_config  # allow_backend_fallback and the backend record live there
                 self.dataset = type('obj', (object,), {'chat_template': None})()
                 # core/peft/lora.py's apply_to_unsloth() reads
                 # self.config.train.gradient_checkpointing / .seed - this

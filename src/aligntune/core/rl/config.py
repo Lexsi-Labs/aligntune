@@ -80,6 +80,9 @@ class ModelConfig:
 
     # New parameters from model initialization
     model_init_kwargs: Dict[str, Any] = field(default_factory=dict)
+    # Looped models (Inkling, Dory): {"num_passes", "kv_cache_mode", ...};
+    # see core/peft/loop_settings.py.
+    loop: Dict[str, Any] = field(default_factory=dict)
     ref_model_init_kwargs: Dict[str, Any] = field(default_factory=dict)
     model_adapter_name: Optional[str] = None
     ref_adapter_name: Optional[str] = None
@@ -634,6 +637,16 @@ class TrainingConfig:
     """Number of nodes for distributed veRL training.
     Set > 1 for multi-node setups.
     """
+
+    # The unquantized base a 4-bit / 8-bit LoRA run is merged into for push_merged_to_hub,
+    # push_quantized_to_hub and push_gguf_to_hub (a path or Hub id, e.g. the model a *-bnb-4bit repo was
+    # made from). None: the adapter's own base, or an in-place merge when that base is itself quantized.
+    merge_base_model: Optional[str] = None
+    # Unsloth asked for and unusable: error (False), or TRL / transformers with a warning (True).
+    # See core/backend_choice.py.
+    allow_backend_fallback: bool = False
+    # Post-training sample check (core/sample_check.py): None means its defaults.
+    sample_check: Optional[Dict[str, Any]] = None
 
     extra_params: Dict[str, Any] = field(default_factory=dict)
 

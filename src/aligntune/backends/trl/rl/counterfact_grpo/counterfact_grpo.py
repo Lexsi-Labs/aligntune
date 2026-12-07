@@ -5,6 +5,7 @@ This module provides a TRL backend for Counterfactual Group Relative Policy Opti
 integrating the custom CounterfactualGRPOTrainer with the same reward structure
 as the standard GRPO implementation.
 """
+from aligntune.core.model_classes import load_causal_lm
 import logging
 import time
 import yaml
@@ -297,7 +298,7 @@ class TRLCounterFactGRPOTrainer(TrainerBase):
             logger.info("Loading model with 8-bit quantization...")
             model_kwargs["load_in_8bit"] = True
         
-        self.model = AutoModelForCausalLM.from_pretrained(
+        self.model = load_causal_lm(
             model_name,
             **model_kwargs
         )
@@ -306,38 +307,16 @@ class TRLCounterFactGRPOTrainer(TrainerBase):
         # Apply PEFT if specified or if quantization is used
         if use_peft:
             logger.info("Applying PEFT (LoRA) configuration...")
-            from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
-            
+            from peft import prepare_model_for_kbit_training
+            from aligntune.core.peft.factory import PEFTFactory
+
             # Prepare model for k-bit training if using quantization
             if load_in_4bit or load_in_8bit:
                 logger.info("Preparing model for k-bit training...")
                 self.model = prepare_model_for_kbit_training(self.model)
-            
-            # Extract PEFT config values safely
-            lora_r = self._get_config_value(self.config.model, 'lora_r', 'r', default=16)
-            lora_alpha = self._get_config_value(self.config.model, 'lora_alpha', 'alpha', default=32)
-            lora_target_modules = self._get_config_value(
-                self.config.model,
-                'lora_target_modules',
-                'target_modules',
-                default=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]  # All 7 modules like training_script.py
-            )
-            lora_dropout = self._get_config_value(self.config.model, 'lora_dropout', 'dropout', default=0.1)  # Match training_script.py
-            
-            logger.info(f"LoRA config: r={lora_r}, alpha={lora_alpha}, dropout={lora_dropout}")
-            logger.info(f"Target modules: {lora_target_modules}")
-            
-            peft_config = LoraConfig(
-                r=lora_r,
-                lora_alpha=lora_alpha,
-                target_modules=lora_target_modules,
-                lora_dropout=lora_dropout,
-                bias="none",
-                task_type="CAUSAL_LM",
-            )
-            
-            self.model = get_peft_model(self.model, peft_config)
-            self.model.print_trainable_parameters()
+
+            # The shared adapter path, so rsLoRA, init and the other LoRA options apply here too.
+            self.model = PEFTFactory.get_adapter(self.config).apply_to_transformers(self.model)
             logger.info("PEFT adapters applied successfully")
             log_gpu_memory("After PEFT setup")
 
@@ -1252,7 +1231,11 @@ class TRLCounterFactGRPOTrainer(TrainerBase):
         #     report_to=self.config.logging.loggers if self.config.logging.loggers else [],
         # )
 
+        from aligntune.backends.trl.trl_compat import legacy_defaults, moe_aux_loss_default
+
         grpo_config = GRPOConfig(
+            **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
+            **moe_aux_loss_default(getattr(self, "model", None)),
             output_dir=self._get_config_value(self.config.logging, 'output_dir', default='./output'),
             run_name=self._get_config_value(self.config.logging, 'run_name', default='counterfact_grpo'),
             per_device_train_batch_size=per_device_batch_size,
@@ -1629,6 +1612,8 @@ class TRLCounterFactGRPOTrainer(TrainerBase):
                     self.config.model, 'max_seq_length', 2048)
 
             # Load model and tokenizer
+            from aligntune.core.loop_refusals import refuse_dory_on_unsloth
+            refuse_dory_on_unsloth(path)
             self.model, self.tokenizer = FastLanguageModel.from_pretrained(
                 model_name=path,
                 max_seq_length=max_seq_length,

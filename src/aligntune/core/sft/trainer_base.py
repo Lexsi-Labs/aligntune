@@ -338,5 +338,21 @@ class SFTTrainerBase(UnifiedTrainerBase):
             yaml.dump(config_dict, f)
         self.write_provenance(save_path)
 
+        self.write_loop_card(save_path)
+
         logger.info(f"Model saved to {save_path}")
         return str(save_path)
+
+    def write_loop_card(self, save_path: Path) -> None:
+        """Write the loop card next to the saved weights, when the model is looped."""
+        from ..peft.loop_settings import loop_card_config, write_loop_card
+
+        # ``self`` may itself be a PEFT model in tests; prefer ``self.model``
+        # when the trainer has one, then unwrap PEFT inside the helper.
+        config = loop_card_config(getattr(self, "model", self))
+        if config is not None:
+            from ..peft.loop_sampling import sampling_spec
+
+            # The spec lives on the HF trainer's LoopDepthCallback, so a
+            # save_model() after train() keeps it instead of writing null.
+            write_loop_card(save_path, config, sampling=sampling_spec(getattr(self, "trainer", None)))

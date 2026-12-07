@@ -182,6 +182,10 @@ class ESTrainerBackend(ESTrainerBase):
         logger.info("ES: Setting up base model with LoRA adapters")
         logger.info("=" * 80)
 
+        # ES generates rollouts: refuse loop.sampling and a last_loop kv cache like RL.
+        from aligntune.core.rl.trainer_base import check_rl_loop_settings
+        check_rl_loop_settings(self.config.model, "ES")
+
         # Single call to build_model handles everything:
         # - Precision (fp32, fp16, bf16, auto)
         # - Quantization (4-bit, 8-bit)
@@ -196,6 +200,8 @@ class ESTrainerBackend(ESTrainerBase):
         )
 
         self.model = self.base_model
+        from aligntune.core.peft.loop_settings import check_kv_mode_for_rl
+        check_kv_mode_for_rl(self.model)
 
         logger.info(f"Model loaded: {self.config.model.name_or_path}")
         logger.info("PEFT adapters applied and ready for training")
@@ -297,6 +303,7 @@ class ESTrainerBackend(ESTrainerBase):
             self.rollout_backend = HFRolloutBackend(
                 model_name_or_path=self.config.model.name_or_path,
                 dtype=dtype,
+                loop=getattr(self.config.model, "loop", None),
             )
             self.rollout_backend.initialize()
             self.rollout_backend.device = str(
@@ -594,6 +601,9 @@ class ESTrainerBackend(ESTrainerBase):
             if isinstance(self.rollout_backend, HFRolloutBackend):
                 if top_k is None or top_k <= 0:
                     gen_kwargs["top_k"] = 50
+                from aligntune.core.peft.loop_settings import warn_on_loop_mismatch
+
+                warn_on_loop_mismatch(adapter_info.path, self.rollout_backend.model.config)
                 wrapped = PeftModel.from_pretrained(
                     self.rollout_backend.model, adapter_info.path
                 )

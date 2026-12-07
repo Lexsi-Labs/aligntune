@@ -18,7 +18,7 @@ Rows marked ⚠️ call out fields whose effective default or valid values depen
    - [GRPO (base) / GSPO / DAPO / Dr. GRPO](#grpo-base-gspo-dapo-dr-grpo)
    - [GBMPO](#gbmpo-group-based-mirror-po)
    - [Counterfactual GRPO](#counterfactual-grpo)
-   - [PACE](#pace-bolt)
+   - [PACE](#pace)
    - [ES (non-meta)](#es-evolution-strategies-non-meta)
 4. [Distillation Parameters](#distillation-parameters)
    - [Standard / Offline Distillation](#standard-offline-distillation)
@@ -140,6 +140,7 @@ processed `DatasetDict` to the trainer.
 | `gradient_accumulation_steps` | int | `1` | Gradient accumulation steps |
 | `max_steps` | int | `None` | Maximum training steps |
 | `resume_from_checkpoint` | str or bool | `None` | Resume an interrupted run: a Hugging Face checkpoint folder (for example `output/checkpoint-500`), or `True` for the latest `checkpoint-*` folder in `output_dir`. Passed to `Trainer.train()`, which restores the weights, optimizer, scheduler, RNG state and step count. TRL SFT only (`backend="trl"`, text generation tasks); elsewhere it raises a `ValueError` |
+| `save_total_limit` | int | `1` | Checkpoints kept on disk (text-generation SFT on the TRL and Unsloth backends; transformers also keeps the best one when it differs). Pass a larger number to keep more |
 | `epochs` | int | `None` | Number of training epochs; defaults to `3` when `max_steps` is unset |
 | `learning_rate` | float | `1e-5` | Learning rate |
 | `weight_decay` | float | `0.01` | Weight decay |
@@ -180,6 +181,7 @@ processed `DatasetDict` to the trainer.
 | `seed` | int | `42` | Training and split reproducibility seed |
 | `data_seed` | int | `None` | Optional separate data-loader seed |
 | `extra_params` | Dict | `{}` | Additional factory keyword arguments forwarded to backend configuration |
+| `merge_base_model` | str | `None` | The unquantized base (path or Hub id) a 4-bit or 8-bit LoRA run is merged into for `push_merged_to_hub`, `push_quantized_to_hub` and `push_gguf_to_hub`. `None` reloads the adapter's own base on the CPU, or merges in place with a warning when that base is itself quantized (a `*-bnb-4bit` repo). Ignored for full-precision runs and by `export_format` auto-export. See [merged pushes of a 4-bit or 8-bit run](user-guide/model-management.md#merged-pushes-of-a-4-bit-or-8-bit-run) |
 
 ### Evaluation Configuration (`EvaluationConfig`)
 
@@ -312,7 +314,7 @@ processed `DatasetDict` to the trainer.
 | `ds3_gather_for_generation` | bool | `True` | DeepSpeed Stage 3 gather |
 | `generation_kwargs` | Dict | `None` | Generation arguments |
 | `max_length` | int | `1024` | Max sequence length |
-| `max_prompt_length` | int | `512` | Max prompt length. **Removed from `GRPOConfig`/`DPOConfig`/`ORPOConfig`/`CPOConfig` in the pinned `trl==1.7.1`**, still read for logging/internal truncation in every GRPO-family and DPO trainer, but never forwarded to the underlying TRL config object; passing it directly (bypassing the wrapper) raises `TypeError: ...__init__() got an unexpected keyword argument 'max_prompt_length'`. |
+| `max_prompt_length` | int | `512` | Max prompt length. **Removed from `GRPOConfig`/`DPOConfig`/`ORPOConfig`/`CPOConfig` in `trl` 1.7.1 and later (the pin is `trl==1.15.0`)**, still read for logging/internal truncation in every GRPO-family and DPO trainer, but never forwarded to the underlying TRL config object; passing it directly (bypassing the wrapper) raises `TypeError: ...__init__() got an unexpected keyword argument 'max_prompt_length'`. |
 | `max_target_length` | int | `None` | Max target length |
 | `max_completion_length` | int | `256` | Max completion length |
 | `top_p` | float | `0.95` | Nucleus sampling parameter |
@@ -363,6 +365,7 @@ processed `DatasetDict` to the trainer.
 | `use_liger_loss` | bool | `None` | Use Liger loss |
 | `gradient_checkpointing_kwargs` | Dict | `{"use_reentrant": False}` | Gradient checkpointing args |
 | `group_by_length` | bool | `False` | Group sequences by length |
+| `merge_base_model` | str | `None` | The unquantized base (path or Hub id) a 4-bit or 8-bit LoRA run is merged into for `push_merged_to_hub`, `push_quantized_to_hub` and `push_gguf_to_hub`. `None` reloads the adapter's own base on the CPU, or merges in place with a warning when that base is itself quantized (a `*-bnb-4bit` repo). Ignored for full-precision runs and by `export_format` auto-export. See [merged pushes of a 4-bit or 8-bit run](user-guide/model-management.md#merged-pushes-of-a-4-bit-or-8-bit-run) |
 
 ### Sample Logging Configuration (`SampleLoggingConfig`)
 
@@ -515,7 +518,7 @@ backends.
 | `num_epochs` | int | `1` | Number of training epochs |
 | `max_steps` | int | `-1` | Hard cap on optimizer steps; takes precedence over `num_epochs` when positive |
 
-The installed TRL `ORPOConfig` (`trl==1.7.1`) does **not** accept
+The installed TRL `ORPOConfig` (`trl==1.15.0`) does **not** accept
 `max_prompt_length` or `truncation_mode`; set the overall limit with
 `max_seq_length` only. Passing either directly (bypassing the wrapper) raises
 `TypeError`.
@@ -861,6 +864,8 @@ Config: `RaftTrainerConfig`, subclassing `trl.SFTTrainer` directly. ⚠️ **Not
 
 `create_raft_trainer()` also accepts standard `TrainingArguments`/`SFTConfig`-style kwargs (`num_epochs`, `batch_size`, `learning_rate`, `warmup_steps`, `weight_decay`, `logging_steps`, `eval_strategy`, `save_strategy`, `save_steps`, `gradient_accumulation_steps`, `max_grad_norm`).
 
+LoRA: `backend="trl"` fine-tunes every weight and puts no adapter on the model, so it raises on any LoRA option (`lora_r`/`rank`, `lora_alpha`, `lora_dropout`, `use_rslora`, `use_dora`, `init_lora_weights`, `lora_target_modules`, `use_lora=True`). `backend="unsloth"` attaches LoRA (`use_lora=True` by default) with `lora_r` (16), `lora_alpha` (32), `lora_dropout` (0.0), `use_rslora` and `lora_target_modules`; it raises on `use_dora` and `init_lora_weights`, which it cannot apply. Two names of one option with different values raise before the model loads.
+
 **Unsloth-only quirks**: forces `packing=True, packing_strategy="bfd"` (Unsloth's compiled `SFTTrainer` otherwise raises "max_length is not enforced" whenever `packing=False`); builds an `SFTConfig` rather than plain `TrainingArguments` (a plain one carries fields that don't exist on this trl version's `SFTConfig`).
 
 <!-- --8<-- [end:raft] -->
@@ -889,7 +894,7 @@ trainer = create_sft_trainer(..., backend="trl")
 trainer = create_rl_trainer(..., backend="unsloth", algorithm="grpo")
 ```
 
-**Note**: When TRL is selected, Unsloth is disabled to prevent interference. GSPO algorithm is TRL-only. See [Unsloth Compatibility](unsloth_compatibility.md) for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against the currently pinned `trl==1.7.1` + `unsloth==2026.7.2`.
+**Note**: When TRL is selected, Unsloth is disabled to prevent interference. GSPO algorithm is TRL-only. See [Unsloth Compatibility](unsloth_compatibility.md) for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against `trl==1.7.1` + `unsloth==2026.7.2` (the pin is now `trl==1.15.0`).
 
 ---
 

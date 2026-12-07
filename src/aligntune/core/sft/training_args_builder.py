@@ -171,6 +171,12 @@ def build_sft_config(
     # not enforced.` Setting it explicitly opts out of that auto-detection.
     config_dict["padding_free"] = getattr(train_cfg, 'padding_free', False) if train_cfg else False
 
+    # One checkpoint on disk (transformers also keeps the best one when it differs).
+    # A `save_total_limit` the caller set wins; None means unset.
+    explicit = (getattr(train_cfg, 'extra_params', None) or {}) if train_cfg else {}
+    save_total_limit = explicit.get("save_total_limit")
+    config_dict["save_total_limit"] = 1 if save_total_limit is None else save_total_limit
+
     # Apply kwargs overrides (e.g. optimizer, dataloader_pin_memory, etc)
     config_dict.update(kwargs)
 
@@ -184,7 +190,15 @@ def build_sft_config(
         config_dict.setdefault("use_cpu", True)
 
     import trl.trainer.sft_config as _sft_config_module
-    sft_config = _sft_config_module.SFTConfig(**config_dict)
+    from aligntune.backends.trl.trl_compat import legacy_defaults
+    sft_config = _sft_config_module.SFTConfig(
+        **config_dict,
+        # router_aux_loss_coef is deliberately not pinned: trl >= 1.14
+        # validates a non-None value against the model and raises for dense
+        # models. The pinned fields do not exist on SFTConfig and are
+        # filtered out by the helper.
+        **legacy_defaults(_sft_config_module.SFTConfig, config_dict),
+    )
 
     # Backfill anything else the caller passed to create_sft_trainer() that
     # isn't already explicitly threaded above (packing, seed, report_to,

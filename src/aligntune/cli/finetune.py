@@ -18,7 +18,7 @@ from rich.panel import Panel
 from rich.progress import Progress, SpinnerColumn, TextColumn
 
 # Import core functionality
-from ..core.backend_factory import create_sft_trainer, create_rl_trainer
+from ..core.backend_factory import create_embedding_trainer, create_sft_trainer, create_rl_trainer
 
 console = Console()
 logger = logging.getLogger(__name__)
@@ -33,15 +33,45 @@ app = typer.Typer(
 
 @app.command()
 def finetune(
+    ctx: typer.Context,
     # Model and Dataset
     model: str = typer.Argument(..., help="Model name or path (e.g., 'microsoft/DialoGPT-medium')"),
     dataset: str = typer.Argument(..., help="Dataset name or path (e.g., 'databricks/databricks-dolly-15k')"),
     
     # Training Method
-    method: str = typer.Option("sft", "--method", "-m", help="Training method: sft, dpo, ppo, grpo, gspo"),
+    method: str = typer.Option("sft", "--method", "-m", help="Training method: sft, embedding, dpo, ppo, grpo, gspo"),
+    embedding_task: str = typer.Option(
+        "retrieval",
+        "--embedding-task",
+        help="Embedding task: retrieval, similarity, duplicate, class_aware (rerank for rerankers)",
+    ),
+    embedding_modality: str = typer.Option(
+        "text",
+        "--embedding-modality",
+        help=(
+            "Embedding modality: text (dense), sparse (SPLADE, backend st) "
+            "or reranker (cross-encoder, backend st)"
+        ),
+    ),
+    embedding_loss: Optional[str] = typer.Option(
+        None,
+        "--embedding-loss",
+        help=(
+            "Embedding loss by name; sparse: mnrl; "
+            "rerankers: mnrl (default), cached_mnrl, bce, margin_mse, lambda"
+        ),
+    ),
+    embedding_4bit: bool = typer.Option(
+        False,
+        "--embedding-4bit/--no-embedding-4bit",
+        help="Load the embedding backbone in 4-bit mode",
+    ),
     
     # Backend Selection
-    backend: str = typer.Option("auto", "--backend", "-b", help="Backend: auto, trl, unsloth"),
+    backend: str = typer.Option(
+        "auto", "--backend", "-b",
+        help="Backend: auto, trl, unsloth (st for sparse embeddings and rerankers)",
+    ),
     
     # Output Configuration
     output_dir: str = typer.Option("./output", "--output-dir", "-o", help="Output directory for models and logs"),
@@ -93,6 +123,11 @@ def finetune(
     
     # Dataset Configuration
     dataset_split: str = typer.Option("train", "--split", help="Dataset split to use"),
+    eval_split: Optional[str] = typer.Option(
+        None,
+        "--eval-split",
+        help="Embedding only: evaluation split name, or a local JSON/CSV/Parquet eval file",
+    ),
     max_samples: Optional[int] = typer.Option(None, "--max-samples", help="Maximum number of samples"),
     dataset_percent: Optional[float] = typer.Option(None, "--dataset-percent", help="Percentage of dataset to use"),
     dataset_num_proc: Optional[int] = typer.Option(None, "--dataset-num-proc", help="Number of preprocessing workers"),
@@ -160,6 +195,24 @@ def finetune(
         logging.basicConfig(level=logging.INFO)
     else:
         logging.basicConfig(level=getattr(logging, log_level.upper()))
+
+    # Embedding runs use EmbeddingConfig, not the SFT/RL UnifiedConfig below.
+    if method == "embedding":
+        _run_embedding(
+            ctx,
+            model=model, dataset=dataset, task=embedding_task, backend=backend,
+            modality=embedding_modality, loss=embedding_loss,
+            output_dir=output_dir, precision=precision, load_in_4bit=embedding_4bit,
+            dataset_split=dataset_split, eval_split=eval_split, config_file=config_file,
+            dry_run=dry_run, verbose=verbose,
+            options={
+                "max_steps": max_steps, "learning_rate": learning_rate,
+                "batch_size": batch_size, "max_seq_length": max_seq_length,
+                "use_lora": use_peft, "lora_r": lora_r, "lora_alpha": lora_alpha,
+                "lora_dropout": lora_dropout, "seed": seed,
+            },
+        )
+        return
     
     # Show configuration in dry-run mode
     if dry_run:
@@ -277,6 +330,163 @@ def _resume_value(resume: Optional[str]):
     if resume is None:
         return None
     return True if resume.lower() in ("latest", "true") else resume
+
+
+_LOCAL_DATASET_FORMATS = {".json": "json", ".jsonl": "json", ".csv": "csv", ".parquet": "parquet"}
+
+
+def _load_embedding_source(dataset: str, split: str):
+    """Load a local JSON/CSV/Parquet file or a Hugging Face dataset split."""
+    from datasets import load_dataset
+
+    path = Path(dataset)
+    builder = _LOCAL_DATASET_FORMATS.get(path.suffix.lower())
+    if builder and path.is_file():
+        # A single local file is exposed by datasets as its "train" split.
+        return load_dataset(builder, data_files=str(path), split="train")
+    return load_dataset(dataset, split=split)
+
+
+def _load_embedding_eval(dataset: str, eval_split: str):
+    """Load ``--eval-split``: a local eval file, or a split of the Hub dataset."""
+    eval_path = Path(eval_split)
+    if eval_path.suffix.lower() in _LOCAL_DATASET_FORMATS and eval_path.is_file():
+        return _load_embedding_source(eval_split, "train")
+    if Path(dataset).is_file():
+        raise typer.BadParameter(
+            "a local training file has no named splits; pass a local eval file path",
+            param_hint="--eval-split",
+        )
+    return _load_embedding_source(dataset, eval_split)
+
+
+# EmbeddingConfig field -> finetune() parameter. Only values the user set are
+# forwarded, so the generic SFT/RL defaults never replace EmbeddingConfig defaults.
+_EMBEDDING_CLI_OPTIONS = {
+    "max_steps": "max_steps",
+    "learning_rate": "learning_rate",
+    "batch_size": "batch_size",
+    "max_seq_length": "max_seq_length",
+    "use_lora": "use_peft",
+    "lora_r": "lora_r",
+    "lora_alpha": "lora_alpha",
+    "lora_dropout": "lora_dropout",
+    "seed": "seed",
+}
+
+
+def _run_embedding(
+    ctx: typer.Context, *, model: str, dataset: str, task: str, backend: str,
+    modality: str = "text", loss: Optional[str] = None,
+    output_dir: str, precision: str, load_in_4bit: bool, dataset_split: str,
+    eval_split: Optional[str], config_file: Optional[str], dry_run: bool,
+    verbose: bool, options: Dict[str, Any],
+) -> None:
+    """Train, then export, an embedding model from the ``finetune`` command."""
+    from ..core.embedding import EmbeddingConfig
+
+    backends = {"text": "unsloth", "sparse": "st", "reranker": "st"}
+    if modality not in backends:
+        raise typer.BadParameter(
+            f"embedding modality must be text, sparse or reranker, not {modality!r}",
+            param_hint="--embedding-modality",
+        )
+    if backend not in {"auto", backends[modality]}:
+        reason = (
+            "; Unsloth cannot train a reranker (its loader drops the score head)"
+            if modality == "reranker" and backend == "unsloth"
+            else "; text uses 'unsloth', sparse uses 'st', reranker uses 'st'"
+        )
+        raise typer.BadParameter(
+            f"{modality} embedding training supports backend {backends[modality]!r} "
+            f"(or 'auto'), not {backend!r}{reason}",
+            param_hint="--backend",
+        )
+    if precision == "fp16":
+        reason = {
+            "text": "EmbeddingGemma does not support float16 activations",
+            "sparse": "Sparse embedding training is offered in bf16 or fp32 only, not float16",
+            "reranker": "Reranker training is offered in bf16 or fp32 only, not float16",
+        }[modality]
+        raise typer.BadParameter(f"{reason}; use bf16 or fp32", param_hint="--precision")
+    if precision not in {"fp32", "bf16"}:
+        raise typer.BadParameter(f"unknown precision {precision!r}", param_hint="--precision")
+    if config_file:
+        raise typer.BadParameter(
+            "YAML configs are not supported for --method embedding", param_hint="--config"
+        )
+
+    # Compare by name: typer 0.27+ vendors click, so its ParameterSource enum is
+    # not click.core.ParameterSource and an identity/equality test never matches.
+    sources = {param: ctx.get_parameter_source(param) for param in _EMBEDDING_CLI_OPTIONS.values()}
+    explicit = {
+        field: options[field]
+        for field, param in _EMBEDDING_CLI_OPTIONS.items()
+        if sources[param] is not None and sources[param].name != "DEFAULT"
+    }
+    if loss is not None:
+        explicit["loss"] = loss
+    try:
+        if modality == "reranker":
+            if load_in_4bit:
+                raise ValueError("--embedding-4bit needs Unsloth, which cannot train a reranker")
+            config = EmbeddingConfig(
+                model_id=model, modality="reranker", backend="st",
+                task="rerank" if task == "retrieval" else task,
+                output_dir=output_dir, bf16=precision == "bf16", **explicit,
+            )
+        elif modality == "sparse":
+            if load_in_4bit:
+                raise ValueError("--embedding-4bit needs Unsloth, which has no sparse support")
+            config = EmbeddingConfig(
+                model_id=model, modality="sparse", backend="st", task=task,
+                output_dir=output_dir, bf16=precision == "bf16", **explicit,
+            )
+        else:
+            # Name the backend only when the user did: the default falls back where Unsloth
+            # cannot run (CPU/MPS), a named one is an error there.
+            config = EmbeddingConfig(
+                model_id=model, task=task, output_dir=output_dir,
+                **({"backend": "unsloth"} if backend == "unsloth" else {}),
+                load_in_4bit=load_in_4bit, bf16=precision == "bf16", **explicit,
+            )
+    except ValueError as exc:
+        console.print(f"[red]Invalid embedding configuration: {exc}[/red]")
+        raise typer.Exit(1)
+
+    if dry_run:
+        table = Table(title="Embedding configuration")
+        table.add_column("Setting")
+        table.add_column("Value")
+        for name, value in vars(config).items():
+            table.add_row(name, str(value))
+        table.add_row("dataset", dataset)
+        table.add_row("eval_split", str(eval_split))
+        console.print(table)
+        return
+
+    try:
+        trainer = create_embedding_trainer(config=config)
+        train_data = _load_embedding_source(dataset, dataset_split)
+        eval_data = _load_embedding_eval(dataset, eval_split) if eval_split else None
+        if modality == "reranker":
+            from ..data.embedding import normalize_embedding_dataset
+
+            train_data = normalize_embedding_dataset(train_data, "rerank")
+            if eval_data is not None:
+                eval_data = normalize_embedding_dataset(eval_data, "rerank")
+        trainer.prepare_data(train_data, eval_data)
+        console.print(f"Training {config.task} {modality} model {model}...")
+        trainer.train()
+        saved = trainer.export(output_dir)
+    except typer.BadParameter:
+        raise
+    except Exception as exc:
+        from ..utils.errors import handle_error
+
+        console.print(handle_error(exc, verbose))
+        raise typer.Exit(1)
+    console.print(f"[green]Training completed. Model saved to: {saved}[/green]")
 
 
 def _parse_rewards(rewards: Optional[List[str]]) -> List[Dict[str, Any]]:

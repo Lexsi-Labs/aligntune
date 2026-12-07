@@ -10,7 +10,6 @@ import torch
 import torch.nn as nn
 from typing import Dict, Any, Optional, Union, List
 from transformers import (
-    AutoModelForCausalLM,
     AutoTokenizer,
     BitsAndBytesConfig,
     PreTrainedModel,
@@ -18,6 +17,8 @@ from transformers import (
 )
 
 from .config import ModelConfig, PrecisionType
+from aligntune.core.model_classes import load_causal_lm
+from aligntune.core.peft.loop_targets import apply_loop_skip_modules, config_model_type
 from aligntune.core.long_context.rope_scaling import RopeScalingConfig, RopeScalingApplier
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,9 @@ class ModelWrapper:
         
         # Add quantization config if specified
         if self.config.quantization:
-            model_kwargs["quantization_config"] = self._get_quantization_config()
+            model_kwargs["quantization_config"] = apply_loop_skip_modules(
+                self._get_quantization_config(), config_model_type(self.config.name_or_path)
+            )
         
         # Add attention implementation
         if self.config.attn_implementation != "auto":
@@ -57,7 +60,7 @@ class ModelWrapper:
 
         # Load model
         try:
-            self.model = AutoModelForCausalLM.from_pretrained(
+            self.model = load_causal_lm(
                 self.config.name_or_path,
                 **model_kwargs
             )
@@ -238,7 +241,8 @@ class ValueModel(ModelWrapper):
         
         # Add value head if not present
         if not hasattr(base_model, 'value_head'):
-            self.value_head = nn.Linear(base_model.config.hidden_size, 1)
+            # A multimodal config (e.g. inkling2_loop) keeps hidden_size on text_config.
+            self.value_head = nn.Linear(base_model.config.get_text_config().hidden_size, 1)
             self.value_head = self.value_head.to(self.device)
             base_model.value_head = self.value_head
         

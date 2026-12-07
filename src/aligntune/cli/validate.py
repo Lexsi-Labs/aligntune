@@ -308,9 +308,11 @@ def model(
             if check_download:
                 progress.update(task, description="Attempting to download model...")
                 try:
-                    from transformers import AutoTokenizer, AutoModelForCausalLM
+                    from transformers import AutoTokenizer
+
+                    from aligntune.core.model_classes import load_causal_lm
                     tokenizer = AutoTokenizer.from_pretrained(model_name)
-                    model = AutoModelForCausalLM.from_pretrained(
+                    model = load_causal_lm(
                         model_name,
                         torch_dtype="auto",
                         device_map="auto",

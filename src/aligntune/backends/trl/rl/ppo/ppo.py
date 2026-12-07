@@ -8,6 +8,7 @@ additional reward functions for diversity, fluency, relevance, and brevity.
 Based on the GRPO implementation pattern with PPO-specific adaptations.
 """
 
+from aligntune.core.model_classes import load_causal_lm
 import logging
 from aligntune.utils.trainer_compat import ensure_save_model_compat
 import time
@@ -69,7 +70,7 @@ class TRLPPOTrainer(TrainerBase):
     def is_available(cls) -> bool:
         """Check if TRL is available."""
         try:
-            from trl.experimental.ppo import PPOTrainer, PPOConfig
+            from aligntune.backends.native.ppo import PPOTrainer, PPOConfig
             from transformers import AutoModelForCausalLM, AutoModelForSequenceClassification, AutoTokenizer
             return True
         except ImportError:
@@ -726,7 +727,7 @@ class TRLPPOTrainer(TrainerBase):
         Path(output_dir).mkdir(parents=True, exist_ok=True)
 
         # Setup PPO trainer
-        from trl.experimental.ppo import PPOTrainer, PPOConfig
+        from aligntune.backends.native.ppo import PPOTrainer, PPOConfig
 
         ppo_config = PPOConfig(
             output_dir=output_dir,
@@ -1077,7 +1078,7 @@ class TRLPPOTrainer(TrainerBase):
             max_seq_length = self._get_config_value(
                 self.config.model, 'max_seq_length', default=2048)
 
-            self.policy_model = AutoModelForCausalLM.from_pretrained(
+            self.policy_model = load_causal_lm(
                 path,
                 device_map="auto",
             )

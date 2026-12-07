@@ -390,7 +390,9 @@ def validate_optimizer_availability(optimizer_name: str) -> bool:
         try:
             import unsloth
         except ImportError:
-            logger.warning(f"Optimizer {optimizer_name} requires unsloth but it's not installed")
+            from .._imports import UNSLOTH_INSTALL_HINT
+
+            logger.warning(f"Optimizer {optimizer_name} requires unsloth but it's not installed. {UNSLOTH_INSTALL_HINT}")
             return False
 
     return True

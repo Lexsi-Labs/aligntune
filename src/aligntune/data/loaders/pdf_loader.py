@@ -2,7 +2,6 @@ import logging
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 from datasets import Dataset
-from pypdf import PdfReader
 
 from .base import BaseLoader
 
@@ -54,6 +53,7 @@ class PDFLoader(BaseLoader):
         """
         if not self.path.exists():
             raise FileNotFoundError(f"PDF file not found: {self.path}")
+        from pypdf import PdfReader  # lazy: importing the package must not need pypdf
 
         data = []
         filename = self.path.name
@@ -206,6 +206,8 @@ class PDFLoader(BaseLoader):
         Returns:
             True if PDF is valid and readable, False otherwise
         """
+        from pypdf import PdfReader
+
         try:
             reader = PdfReader(str(pdf_path))
             # Check if we can access at least some pages

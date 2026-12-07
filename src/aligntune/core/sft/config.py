@@ -82,6 +82,9 @@ class ModelConfig:
     # Classification-specific
     num_labels: Optional[int] = None
     model_init_kwargs: Dict[str, Any] = field(default_factory=dict)
+    # Looped models (Inkling, Dory): {"num_passes", "kv_cache_mode", ...};
+    # see core/peft/loop_settings.py.
+    loop: Dict[str, Any] = field(default_factory=dict)
     device_map: Optional[Union[str, Dict]] = "auto"
     trust_remote_code: bool = True
     embedding_pad_to_multiple_of: Optional[int] = None
@@ -291,6 +294,15 @@ class TrainingConfig:
     enable_thinking: bool = False
     gradient_checkpointing: bool = False # Added
     gradient_checkpointing_kwargs: Dict[str, Any] = field(default_factory=dict) # Added
+    # The unquantized base a 4-bit / 8-bit LoRA run is merged into for push_merged_to_hub,
+    # push_quantized_to_hub and push_gguf_to_hub (a path or Hub id, e.g. the model a *-bnb-4bit repo was
+    # made from). None: the adapter's own base, or an in-place merge when that base is itself quantized.
+    merge_base_model: Optional[str] = None
+    # Unsloth asked for and unusable: error (False), or TRL / transformers with a warning (True).
+    # See core/backend_choice.py.
+    allow_backend_fallback: bool = False
+    # Post-training sample check (core/sample_check.py): None means its defaults.
+    sample_check: Optional[Dict[str, Any]] = None
     extra_params: Dict[str, Any] = field(default_factory=dict)
 
     # Speed optimization flags

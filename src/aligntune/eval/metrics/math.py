@@ -117,6 +117,15 @@ class MathAccuracyMetric(Metric):
         except:
             return float('nan')
 
+    @staticmethod
+    def _grade_text(pred: str, ref: str) -> bool:
+        from aligntune.utils.math_grading import grade_answer_auto
+
+        try:
+            return bool(grade_answer_auto(pred, ref))
+        except Exception:  # a grader failure is a wrong answer, not a stopped evaluation
+            return False
+
     def compute(self, predictions: List[str], references: List[str], **kwargs) -> Dict[str, float]:
         correct = 0
         total = 0
@@ -124,6 +133,14 @@ class MathAccuracyMetric(Metric):
         for pred, ref in zip(predictions, references):
             pred_ans = self._extract_answer(pred)
             ref_ans = self._extract_answer(str(ref)) # Ensure ref is string
+            if str(ref).strip() and self._normalize_number(ref_ans) != self._normalize_number(ref_ans):
+                # No number in the reference (a word, a set, a symbolic answer): the number comparison below can
+                # never be true, so grade it the way the MATH-style grader does. The depth rows of
+                # ``evaluation.loop_depths`` use this metric too, so both passes agree. A blank reference
+                # stays wrong: the MATH grader would match it to any reply with no answer in it.
+                correct += self._grade_text(pred, str(ref))
+                total += 1
+                continue
             # print(pred_ans)
             # print(ref_ans)
             # Numeric comparison

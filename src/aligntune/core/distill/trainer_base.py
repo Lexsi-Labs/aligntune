@@ -103,6 +103,27 @@ class DistillTrainerBase(UnifiedTrainerBase):
         finally:
             self.model = original_model
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        original = cls.__dict__.get("setup_model")
+        if original is None or getattr(original, "_no_sampling_checked", False):
+            return
+
+        import functools
+
+        @functools.wraps(original)
+        def _checked_setup_model(self, *args, **kwargs):
+            # Refuse loop.sampling before any model is loaded: only the TRL
+            # text SFT trainer honours it, so every distillation trainer
+            # would silently ignore it.
+            from ..peft.loop_settings import require_no_sampling
+
+            require_no_sampling(getattr(getattr(self, "config", None), "model", None), type(self).__name__)
+            return original(self, *args, **kwargs)
+
+        _checked_setup_model._no_sampling_checked = True
+        cls.setup_model = _checked_setup_model
+
     @abstractmethod
     def setup_model(self) -> None:
         """

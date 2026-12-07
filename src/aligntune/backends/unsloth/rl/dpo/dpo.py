@@ -15,6 +15,7 @@ from torch.utils.data import DataLoader
 from aligntune.core.rl.trainer_base import TrainerBase
 from aligntune.core.registry import TaskType
 from aligntune.core.model_loader import build_model
+from aligntune.core.peft.reference_guard import trainable_outside_adapter
 from aligntune.core.rl.config import UnifiedConfig
 from aligntune.utils.config_extractor import extract_extra_and_missing_params
 
@@ -23,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 class UnslothDPOTrainer(TrainerBase):
     """Unsloth-optimized DPO trainer using TRL's DPOTrainer."""
+    SAMPLE_CHECK = True  # post-training sample check (aligntune.core.sample_check)
 
     TASK_TYPE = "dpo"  # DPO uses the shared preference schema
     KEEP_COLUMNS = False
@@ -86,6 +88,15 @@ class UnslothDPOTrainer(TrainerBase):
                 )
                 self.reference_model = self.ref_model
             else:
+                outside = trainable_outside_adapter(self.model)
+                if outside:
+                    raise ValueError(
+                        f"Trainable parameters outside the adapter ({len(outside)}, first "
+                        f"shown): {', '.join(outside[:5])}. The Unsloth DPO backend cannot "
+                        "take a separate reference model under PEFT, so these parameters "
+                        "would make the adapter-toggle reference move during training; "
+                        "disable PEFT or freeze them."
+                    )
                 logger.info("PEFT enabled: Unsloth handles reference model natively.")
                 self.ref_model = None
                 self.reference_model = None

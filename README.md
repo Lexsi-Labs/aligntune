@@ -31,6 +31,10 @@ The **Backend Factory** routes each training call to whichever backend (TRL, Uns
 
 **Full CLI Surface**: A `typer`-based CLI covering training, recipes, config validation, system diagnostics, cost/VRAM advising, model merging, an interactive training inspector, export/quantization verification, LoRA adapter management, multi-stage compositions, and Indic-language evaluation. See [CLI Reference](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/cli-reference.md).
 
+**Embedding Fine-Tuning**: Train dense embedders, sparse SPLADE-style retrievers and rerankers with `create_embedding_trainer()`, on Sentence Transformers or Unsloth, with checked dataset formats, hard-negative mining, teacher distillation, before/after evaluation, export with provenance, and serving export to vLLM, GGUF and Ollama. See [Embedding Fine-Tuning](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/embedding-finetuning/index.md).
+
+**Looped Models**: Post-train looped transformers (Dory 1.0 4B on TRL, Inkling 2 Mini as 4-bit QLoRA on Unsloth) with the loop depth set or sampled per step through `model.loop`, a loop card saved with every adapter, evaluation at several depths, and refusals for setups that would train silently wrong. See [Looped Models](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/compatibility/looped-models.md).
+
 **Production-Ready**: every algorithm has been run end-to-end on real models and datasets (see [Changelog](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/CHANGELOG.md) for specifics), config values are validated before a run starts, and failures raise specific errors instead of failing silently.
 
 ### 🏛️ The 9 pillars of AlignTune Utility
@@ -63,6 +67,8 @@ For developers and researchers, here is the direct mapping of features to the Al
 | **Verifiable Rewards** | `aligntune.rewards.verifiable` | Math, code-execution, SQL, JSON-schema, and regex reward functions for RLVR. |
 | **Indic Tokenization** | `aligntune.core.tokenization/` | Script-aware BPE vocabulary expansion (continued-BPE, naive extension, pruning). |
 | **Distillation** | `aligntune.core.distill/` | Standard and SDFT (self-distillation) methods. |
+| **Embedding Fine-Tuning** | `aligntune.core.backend_factory.create_embedding_trainer` | Dense, sparse (SPLADE) and reranker training on Sentence Transformers or Unsloth (`aligntune.core.embedding`). |
+| **Looped Models** | `aligntune.core.peft.loop_settings` / `aligntune.eval.loop_depths` | `model.loop` depth and KV-cache settings, loop cards, per-depth evaluation. |
 | **Alignment Auditing** | `aligntune.eval.alignment_auditor` | `AlignmentAuditor` / `AlignmentAuditCallback` for BFSI/Legal/Healthcare probes. |
 | **ES Rollout** | `aligntune.core.rollout/` | `HFRolloutBackend` / `VLLMRolloutBackend`: pluggable generation engines for Evolution Strategies. |
 | **CLI** | `aligntune.cli.unified` | 12 command groups: `train`, `recipes`, `validate`, `diagnose`, `advise`, `merge`, `aligner`, `export`, `verify-export`, `adapters`, `compose`, `indic-eval`. |
@@ -70,6 +76,9 @@ For developers and researchers, here is the direct mapping of features to the Al
 ## Quick Start
 
 ### Supervised Fine-Tuning (SFT)
+
+This example and the CLI command below use the Unsloth backend, which needs a CUDA GPU and
+Unsloth installed (see [Installation](#installation)); without it they raise an error.
 
 ```python
 from aligntune.core.backend_factory import create_sft_trainer
@@ -166,33 +175,40 @@ core ML stack). Heavier or platform-specific packages are extras:
 
 | Extra | Adds | Use it for |
 |---|---|---|
-| `aligntune[vllm]` | `trl[vllm]` | vLLM generation (Linux with CUDA; it pins its own torch) |
+| `aligntune[vllm]` | `vllm` | vLLM generation (Linux with CUDA; it pins its own torch) |
+| `aligntune[trl]` | `trl` | The TRL backend (already in the base install; the extra keeps the name stable) |
 | `aligntune[eval]` | `lm-eval` | LM-eval benchmark tasks |
 | `aligntune[wandb]` | `wandb` | Weights & Biases logging |
 | `aligntune[tokenizer]` | `PyICU` | Unicode script checks when extending SentencePiece tokenizers (needs the system ICU headers) |
-| `aligntune[unsloth]` | `xformers`, `diffusers` | Optional extras for the Unsloth backend on Linux/Windows x86_64 |
+| `aligntune[unsloth]` | `xformers`, `diffusers` | The Unsloth backend's optional packages (Linux/Windows x86_64); Unsloth itself is a second step, see below |
 | `aligntune[all]` | all of the above | The previous full install |
 
-`mergekit`, `unsloth`, `unsloth_zoo`, and `tokenizer-extension` are **vendored
-inside the `aligntune` package itself** (under `third_party/`, built into the
-same wheel rather than installed as separate distributions), so there is no
-second install command and no `--no-deps` dance:
+`mergekit` and `tokenizer-extension` are **vendored inside the `aligntune`
+package itself** (under `third_party/`, built into the same wheel rather than
+installed as separate distributions):
 
 - `mergekit` (model merging) - two small patches for this project's
   transformers/pydantic versions; see `third_party/mergekit/PATCH_NOTES.md`.
-- `unsloth` / `unsloth_zoo` - Unsloth's published metadata caps
-  `transformers<=5.5.0` and `trl<=0.24.0` while this project pins
-  `transformers==5.14.1` and `trl==1.7.1`; vendoring sidesteps that cap. See
-  `third_party/unsloth/PATCH_NOTES.md` and
-  `third_party/unsloth_zoo/PATCH_NOTES.md`.
 - `tokenizer-extension` (Indic/multilingual vocabulary extension) - vendored
   verbatim; it is not published on PyPI. See
   `third_party/tokenizer-extension/PATCH_NOTES.md`.
 
+Unsloth is optional and is not shipped with AlignTune. To use the Unsloth backend
+(Linux, CUDA), install it yourself in a second step:
+
+```bash
+pip install "aligntune[unsloth]"
+pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13
+```
+
+`--no-deps` is needed because Unsloth's published metadata caps `transformers<=5.17.0`,
+while AlignTune pins `transformers==5.24.1`. Unsloth is under its own licence (see
+`THIRD_PARTY_LICENSES.md`). Without it, everything except `backend="unsloth"` works.
+
 ### Requirements
 
 - Python 3.11+
-- PyTorch 2.0+
+- PyTorch 2.11 to 2.13
 - CUDA-compatible GPU (recommended for faster training)
 
 ## Local Notebooks
@@ -204,6 +220,26 @@ jupyter notebook notebooks/
 ```
 
 Full breakdown by number range: **[docs/notebooks.md](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/notebooks.md)**.
+
+### Case studies
+
+`notebooks/case_studies/` holds seven executed, end-to-end case studies (outputs saved; six run on a GPU, one on an Apple Silicon Mac):
+
+| Notebook | What it does |
+|---|---|
+| `embedding_st_fiqa.ipynb` | Fine-tunes `BAAI/bge-base-en-v1.5` for financial QA (FiQA) on the Sentence Transformers backend; MNRL against teacher distillation, with Climate-FEVER as an untrained domain |
+| `embedding_st_fiqa_mps.ipynb` | The same case study sized to run end to end on an Apple Silicon Mac (MPS) in under 40 minutes; picks cuda, then mps, then cpu |
+| `embedding_unsloth_fiqa.ipynb` | The same study with a LoRA adapter on `google/embeddinggemma-300m` on the Unsloth backend, plus merge and export |
+| `loop_dory_trl.ipynb` | Post-trains the looped transformer Dory 1.0 4B on the TRL backend: SFT with a sampled loop depth, accuracy, speed and memory per depth, loop card reload, and a safety check |
+| `loop_inkling_unsloth.ipynb` | 4-bit QLoRA of the looped mixture-of-experts model Inkling 2 Mini on the Unsloth backend, with per-depth accuracy, speed and memory |
+| `rag_retriever_reranker_fiqa.ipynb` | A fine-tuned retriever followed by a fine-tuned reranker on FiQA and SciFact: quality and latency of each stage, and when the reranker pays for itself |
+| `loop_dory_hindi_safety.ipynb` | Hindi post-training of Dory 1.0 4B (SFT, then DPO on its own preference pairs) and the refusal gap between Hindi and English |
+
+Runtimes and the study still to come are listed in
+[docs/notebooks/case-studies.md](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/notebooks/case-studies.md).
+Embedding fine-tuning (dense, sparse and reranker models) is described in
+[docs/embedding-finetuning/](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/embedding-finetuning/index.md), and looped models
+(Dory, Inkling) in [docs/compatibility/looped-models.md](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/compatibility/looped-models.md).
 
 ## Demo Notebooks
 
@@ -263,7 +299,7 @@ Interactive Colab notebooks covering SFT, RL, distillation, tokenization, embedd
 ## Key Capabilities
 
 - **Multiple Training Paradigms**: SFT, DPO, PPO, GRPO, RAFT, and 15+ other RL algorithms
-- **Backend Flexibility**: TRL, Unsloth, and ES backends with automatic fallback
+- **Backend Flexibility**: TRL, Unsloth, and ES backends; `backend="auto"` picks one that can run
 - **Reward Model Training**: Train custom reward models, including verifiable (RLVR) rewards
 - **Comprehensive Evaluation**: Multi-level evaluation with lm-eval integration and Indic-language benchmarks
 - **Production Ready**: Model serialization, reproducible training, and deployment-ready pipelines (GGUF/Ollama/HF Hub export)
@@ -303,7 +339,7 @@ This project's own code is released under the **MIT License**. See the [LICENSE]
 **Key Points:**
 - **Permissive**: Use, modify, and distribute freely, including commercially, under the MIT terms.
 - **Attribution**: Retain the copyright and permission notice in copies.
-- **Bundled third-party components**: the wheel ships **unsloth / unsloth_zoo** (Apache-2.0 with AGPL-3.0 components) and **mergekit** (LGPL-3.0) unmodified under their own licenses — PEP 639 expression `MIT AND Apache-2.0 AND AGPL-3.0-only AND LGPL-3.0-only`. **Using the `unsloth` backend means AGPL-3.0 applies to that component** (including its network-service clause); the default `trl` backend runs no AGPL code.
+- **Bundled third-party components**: the wheel ships **mergekit** (LGPL-3.0), **tokenizer-extension** (Apache-2.0) and a copy of TRL's PPO trainer (Apache-2.0) under their own licenses — PEP 639 expression `MIT AND Apache-2.0 AND LGPL-3.0-only`. No GPL or AGPL code is shipped. **Unsloth is not bundled**: if you install it for the `unsloth` backend, its own licence terms (largely AGPL-3.0) apply to that installed copy.
 - **CuratorKIT** (dataset curation) is optional — `pip install "aligntune[curation]"` — and is under the Lexsi Labs Source Available License (noncommercial). See [THIRD_PARTY_LICENSES.md](https://github.com/Lexsi-Labs/aligntune/blob/main/THIRD_PARTY_LICENSES.md) for the full license map.
 
 ## Citation
@@ -345,7 +381,6 @@ AlignTune is built upon the excellent work of the following projects:
 
 - **Documentation**: [aligntune.lexsi.ai/](https://aligntune.lexsi.ai/)
 - **GitHub Issues**: [github.com/Lexsi-Labs/aligntune/issues](https://github.com/Lexsi-Labs/aligntune/issues)
-- **Discussions**: [github.com/Lexsi-Labs/aligntune/discussions](https://github.com/Lexsi-Labs/aligntune/discussions)
 - **Email**: [hello@lexsi.ai](mailto:hello@lexsi.ai)
 - **Discord**: [Discord Lexsi Labs](https://discord.gg/MhVUGVYE8q)
 

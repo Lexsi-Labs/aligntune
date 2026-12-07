@@ -77,3 +77,14 @@ def test_grading_that_must_not_change(response, gold, expected):
 )
 def test_markdown_bold_around_a_sentence_answer_is_dropped(response, gold, task):
     assert grade_answer_auto(response, gold, task)
+
+
+def test_math_accuracy_grades_a_reference_without_a_number():
+    """A reference with no number was scored wrong for every prediction (NaN never equals NaN)."""
+    from aligntune.eval.metrics.math import MathAccuracyMetric
+
+    metric = MathAccuracyMetric()
+    scores = metric.compute(["The answer is \\boxed{even}.", "The answer is \\boxed{odd}."], ["even", "even"])
+    assert scores["math_accuracy"] == 0.5
+    assert metric.compute(["the total is 4"], ["#### 4"])["math_accuracy"] == 1.0  # numbers: unchanged
+    assert metric.compute(["I can't help with that."], [""])["math_accuracy"] == 0.0  # blank: still wrong

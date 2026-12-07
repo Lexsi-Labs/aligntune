@@ -5,8 +5,7 @@ This guide will help you install AlignTune and set up your environment.
 ## Requirements
 
 - Python 3.11 or higher
-- PyTorch 2.0 or higher
-- Git (required, `pip install aligntune` resolves direct `git+https` dependencies such as `tokenizer-extension`, so `git` must be installed and on your `PATH`)
+- PyTorch 2.11 to 2.13 (`torch>=2.11,<2.14`; installed with AlignTune)
 - Optional: dataset curation via CuratorKIT — `pip install "aligntune[curation]"` (CuratorKIT is under the Lexsi Labs Source Available License, noncommercial)
 - CUDA-capable GPU (recommended for training, optional for inference)
 
@@ -39,18 +38,19 @@ models. Heavier or platform-specific packages are extras you add when you need t
 
 | Extra | Adds | Use it for |
 |---|---|---|
-| `aligntune[vllm]` | `trl[vllm]` | vLLM generation (Linux with CUDA; it pins its own torch) |
+| `aligntune[vllm]` | `vllm` | vLLM generation (Linux with CUDA 13; it pins its own torch). See [vLLM](#vllm) below |
+| `aligntune[trl]` | `trl` | The TRL backend (already in the base install; the extra keeps the name stable) |
 | `aligntune[eval]` | `lm-eval` | LM-eval benchmark tasks |
 | `aligntune[wandb]` | `wandb` | Weights & Biases logging |
 | `aligntune[tokenizer]` | `PyICU` | Unicode script checks when extending SentencePiece tokenizers (needs the system ICU headers) |
-| `aligntune[unsloth]` | `xformers`, `diffusers` | Optional extras for the Unsloth backend on Linux/Windows x86_64 |
+| `aligntune[unsloth]` | `xformers`, `diffusers` | The Unsloth backend's optional packages (Linux/Windows x86_64); Unsloth itself is a second step, see [Unsloth](#unsloth) |
 | `aligntune[all]` | all of the above | The previous full install |
 
 Combine them with a comma, for example `pip install "aligntune[eval,wandb]"`. `torch` is capped
 below 2.14 in the base install so that Unsloth can import.
 
-Unsloth (faster training on CUDA GPUs) needs no separate install — it is
-vendored inside the `aligntune` package. See [Unsloth](#unsloth) below.
+Unsloth (faster training on CUDA GPUs) is optional and installed in a second
+step. See [Unsloth](#unsloth) below.
 
 ### Install with `uv`
 
@@ -59,10 +59,9 @@ pip install uv
 uv pip install -e .
 ```
 
-CuratorKIT (data curation: schema gating, cleaning, dedup) and `mergekit`
-(model merging, notebooks 35-42) are both already included in `dependencies`
-and install automatically with the single `pip install -e .` /
-`uv pip install -e .` above, no separate step needed.
+`mergekit` (model merging, notebooks 35-42) is included and installs with the
+single `pip install -e .` / `uv pip install -e .` above. CuratorKIT (data
+curation) is the optional `aligntune[curation]` extra.
 
 ### Model Merging (mergekit)
 
@@ -76,22 +75,57 @@ already includes it.
 
 ### Unsloth
 
-`unsloth` and `unsloth_zoo` (`2026.7.2`) are vendored the same way as mergekit
-— under `third_party/unsloth`, `third_party/unsloth_zoo`, built into the same
-wheel/editable install — so faster training needs no separate install step.
-`pip install aligntune` / `pip install -e .` already includes it.
+Unsloth is optional and is not shipped with AlignTune. To use the Unsloth
+backend, install it in a second step, at the tested release:
 
-Vendoring is required here, not just convenient: Unsloth's published metadata
-caps `transformers<=5.5.0` and `trl<=0.24.0`, while this project pins
-`transformers==5.14.1` and `trl==1.7.1`. Letting `pip`/`uv` resolve Unsloth's
-declared dependencies normally would downgrade the whole transformers/trl stack
-(breaking everything else) or fail to resolve at all. Do **not** run
-`pip install unsloth` yourself — a separate copy would shadow the vendored one
-and drag in those incompatible pins.
+```bash
+pip install "aligntune[unsloth]"
+pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13
+```
 
-Unsloth still requires a CUDA-capable GPU at run time; without one AlignTune
-falls back to the TRL backend. See
+`--no-deps` is needed because Unsloth's published metadata caps
+`transformers<=5.17.0`, while AlignTune pins `transformers==5.24.1` and
+`trl==1.15.0`; letting pip resolve Unsloth's declared dependencies would
+downgrade transformers. Unsloth is under its own licence (see
+`THIRD_PARTY_LICENSES.md`). Without it, everything except `backend="unsloth"`
+works.
+
+The `unsloth` extra also installs the packages Unsloth imports at run time but that `--no-deps` skips (`json5`, `structlog`, `einops`, and `typer<0.29`).
+
+**Colab:** installing AlignTune can replace Colab's preinstalled `torch` (AlignTune supports `torch>=2.11,<2.14`). Restart the runtime (*Runtime → Restart session*) after installing, then import AlignTune.
+
+Unsloth still requires a CUDA-capable GPU at run time; without one
+`backend="unsloth"` raises an error and `backend="auto"` uses TRL. See
 [Unsloth Compatibility](../unsloth_compatibility.md).
+
+### vLLM
+
+`aligntune[vllm]` adds vLLM for generation (rollouts and evaluation). It is
+Linux-only, and the vLLM release it installs is a CUDA 13 build that brings
+its own torch:
+
+```bash
+pip install "aligntune[vllm]"
+```
+
+Three things to check on the machine:
+
+- **Driver.** The NVIDIA driver must support CUDA 13 (`nvidia-smi` shows the
+  highest CUDA version the driver supports).
+- **ninja on `PATH`.** vLLM calls `ninja`, which the install puts in the
+  environment's `bin` folder. If you run the environment's `python` without
+  activating the environment, put that folder on `PATH` yourself:
+
+    ```bash
+    export PATH="/path/to/env/bin:$PATH"
+    ```
+
+- **System `nvcc` on CUDA 12.** If the machine's own CUDA toolkit (`nvcc
+  --version`) is 12.x, turn off vLLM's FlashInfer sampler:
+
+    ```bash
+    export VLLM_USE_FLASHINFER_SAMPLER=0
+    ```
 
 ## Verify Installation
 
@@ -133,11 +167,8 @@ aligntune info
 AlignTune works with CUDA-enabled GPUs. Install PyTorch with CUDA support:
 
 ```bash
-# For CUDA 11.8
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu118
-
-# For CUDA 12.1
-pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+# AlignTune needs torch 2.11 to 2.13; pick the wheel index that matches your driver
+pip install "torch>=2.11,<2.14" torchvision --index-url https://download.pytorch.org/whl/cu128
 ```
 
 ### Verify GPU Access
@@ -150,9 +181,9 @@ print(f"CUDA device: {torch.cuda.get_device_name(0) if torch.cuda.is_available()
 
 ## Unsloth Setup
 
-Unsloth is vendored inside AlignTune (see [Unsloth](#unsloth) above) — there is
-nothing extra to install. It is used automatically when a CUDA-capable GPU is
-available; otherwise AlignTune falls back to the TRL backend.
+Install Unsloth as shown in [Unsloth](#unsloth) above. Once installed, it is used
+automatically when a CUDA-capable GPU is available; otherwise AlignTune falls
+back to the TRL backend.
 
 ### Verify Unsloth
 
@@ -205,7 +236,7 @@ python -c "import torch; print(torch.cuda.is_available())"
 
 ### Unsloth Compatibility
 
-If Unsloth has compatibility issues, AlignTune automatically falls back to TRL backends. See [Unsloth Compatibility](../unsloth_compatibility.md) for details.
+If Unsloth has compatibility issues, use `backend="trl"` or `backend="auto"`; `backend="unsloth"` raises rather than switching. See [Unsloth Compatibility](../unsloth_compatibility.md) for details.
 
 ## Next Steps
 

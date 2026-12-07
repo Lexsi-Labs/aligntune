@@ -41,6 +41,17 @@ if os.environ.get('PURE_TRL_MODE', '0') == '1':
         'suggestion': ['Pure TRL mode active', 'Only HuggingFace Transformers and TRL will be used']
     }
 
+# How to install Unsloth. Every message that tells a user to install it uses this.
+# The version must match TESTED_UNSLOTH in backends/unsloth/patches.py.
+UNSLOTH_VERSION = "2026.11.13"
+UNSLOTH_INSTALL_HINT = (
+    "The Unsloth backend needs a CUDA GPU and is installed separately, with exactly two commands: "
+    'pip install "aligntune[unsloth]", then '
+    f"pip install --no-deps unsloth=={UNSLOTH_VERSION} unsloth_zoo=={UNSLOTH_VERSION} "
+    "(--no-deps because Unsloth's own pins cap transformers below what AlignTune needs). "
+    'Without Unsloth, backend="trl" or backend="auto" works.'
+)
+
 def _categorize_unsloth_error(error):
     """Categorize unsloth import errors for better diagnostics."""
     error_str = str(error).lower()
@@ -65,8 +76,7 @@ def _get_unsloth_fix_suggestion(error_type, env_info):
             "CUDA symbol errors indicate version incompatibility between PyTorch and Unsloth",
             f"Current PyTorch: {env_info.get('pytorch_version', 'unknown')}",
             f"Current CUDA: {env_info.get('cuda_version', 'unknown')}",
-            "Try: pip install --upgrade unsloth",
-            "Or: Use TRL backends instead (--backend trl)"
+            UNSLOTH_INSTALL_HINT,
         ],
         'flash_attention_error': [
             "Flash Attention compatibility issue detected",
@@ -76,12 +86,11 @@ def _get_unsloth_fix_suggestion(error_type, env_info):
         'version_mismatch': [
             "Version mismatch between dependencies",
             "Check PyTorch/CUDA compatibility matrix",
-            "Try: pip install --upgrade torch unsloth"
+            UNSLOTH_INSTALL_HINT,
         ],
         'missing_dependency': [
             "Unsloth or its dependencies are not installed",
-            "Try: pip install unsloth",
-            "Or: Use TRL backends instead (--backend trl)"
+            UNSLOTH_INSTALL_HINT,
         ],
         'not_implemented': [
             "Unsloth feature not implemented for this configuration",
@@ -90,8 +99,7 @@ def _get_unsloth_fix_suggestion(error_type, env_info):
         'unknown_error': [
             "Unknown error occurred during Unsloth import",
             "Check logs for more details",
-            "Try: pip install --upgrade unsloth",
-            "Or: Use TRL backends instead (--backend trl)"
+            UNSLOTH_INSTALL_HINT,
         ]
     }
     return suggestions.get(error_type, suggestions['unknown_error'])
@@ -556,6 +564,6 @@ def get_missing_dependencies() -> list:
         missing.append("TRL: pip install trl")
     
     if not UNSLOTH_AVAILABLE:
-        missing.append("Unsloth: pip install unsloth")
+        missing.append(f"Unsloth: {UNSLOTH_INSTALL_HINT}")
     
     return missing

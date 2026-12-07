@@ -56,6 +56,25 @@ def test_resume_with_config_file(tmp_path, calls, flag, expected):
     assert calls[0]["config"]["train"]["resume_from_checkpoint"] == expected
 
 
+def test_resume_keeps_a_training_section(tmp_path, calls):
+    """A config file may name the section ``training:``; --resume must not hide it behind a new ``train:``."""
+    yaml = pytest.importorskip("yaml")
+    path = tmp_path / "cfg.yaml"
+    path.write_text(yaml.safe_dump({
+        "algo": "sft",
+        "model": {"name_or_path": "m"},
+        "datasets": [{"name": "d"}],
+        "training": {"max_steps": 2, "learning_rate": 0.001},
+        "logging": {"output_dir": str(tmp_path / "out")},
+    }))
+    result = _run("--config", str(path), "--resume", "latest")
+
+    assert result.exit_code == 0, result.output
+    config = calls[0]["config"]
+    assert "train" not in config
+    assert config["training"] == {"max_steps": 2, "learning_rate": 0.001, "resume_from_checkpoint": True}
+
+
 def test_resume_with_cli_arguments(calls):
     result = _run("--model", "m", "--dataset", "d", "--type", "sft", "--resume", "out/checkpoint-4")
 

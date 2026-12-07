@@ -3,7 +3,9 @@
 This page contains a collection of interactive Colab and local Jupyter notebooks demonstrating various AlignTune workflows. These notebooks are designed to be a "living" introduction to the library's capabilities.
 
 For local setup instructions see [Local Notebooks](notebooks/local.md); for the
-full Colab demo table see [Demo Notebooks](notebooks/demo.md).
+full Colab demo table see [Demo Notebooks](notebooks/demo.md). End-to-end
+studies with saved results (embedding fine-tuning on FiQA, a retriever plus reranker, looped models) are
+in [Case Studies](notebooks/case-studies.md).
 
 ---
 

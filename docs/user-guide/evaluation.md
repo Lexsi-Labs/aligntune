@@ -82,6 +82,13 @@ results = run_eval(config)
 print(f"Win Rate: {results.get('win_rate', 0.0):.2%}")
 ```
 
+## Post-training sample check
+
+When `train()` returns, the TRL and Unsloth SFT, DPO and GRPO trainers generate a few answers, flag
+broken ones and write `sample_check.jsonl` to the output directory. It fails the run on looped models
+and only warns on others. Turn it off with `sample_check={"enabled": False}` or
+`ALIGNTUNE_SAMPLE_CHECK=0`; all settings are on the [Looped Models](../compatibility/looped-models.md) page.
+
 ## Evaluation Types
 
 ### 1. Training Evaluation

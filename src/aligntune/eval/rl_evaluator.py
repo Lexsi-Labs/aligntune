@@ -30,6 +30,28 @@ from ..data.schemas import TASK_SCHEMAS, TaskType as SchemaTaskType
 
 logger = logging.getLogger(__name__)
 
+
+def text_tokenizer(tokenizer):
+    """The text tokenizer inside a multimodal processor, else ``tokenizer`` itself.
+
+    Unsloth's FastModel returns a processor as "the tokenizer" for multimodal
+    checkpoints such as Inkling; ``processor(strings, ...)`` reads the strings as
+    images (``decode_image ... Unsupported image file``).
+    """
+    try:
+        from transformers import ProcessorMixin
+    except ImportError:  # pragma: no cover
+        return tokenizer
+    inner = getattr(tokenizer, "tokenizer", None)
+    if isinstance(tokenizer, ProcessorMixin) and inner is not None:
+        # The chat template may be stored on the processor only; keep it.
+        processor_template = getattr(tokenizer, "chat_template", None)
+        if processor_template and not getattr(inner, "chat_template", None):
+            inner.chat_template = processor_template
+        return inner
+    return tokenizer
+
+
 class RLEvaluator(BaseEvaluator):
     """
     Evaluator specifically for RL tasks (PPO, DPO, GRPO).
@@ -204,6 +226,64 @@ class RLEvaluator(BaseEvaluator):
 
         return rendered_prompts, rendered_chosen, rendered_rejected
 
+    @staticmethod
+    def _column_keys(column_mapping: Optional[Dict[str, str]] = None) -> tuple[List[str], List[str]]:
+        """The prompt and reference columns to read, in order of preference."""
+        schema = TASK_SCHEMAS.get(SchemaTaskType.GRPO)
+        # DataManager's canonical prompt is complete; optional `input` fields
+        # are often present but blank after normalization.
+        prompt_keys = ["prompt", "instruction", "question", "input"] + list(schema.column_heuristics["prompt"])
+        # GRPO's canonical reference field is named ``reference``. Keep the
+        # generic output aliases as well because DataManager may normalize
+        # SFT/preference data to ``completion`` or ``chosen``.
+        target_keys = ["output", "response", "completion"] + list(
+            schema.column_heuristics.get("reference", [])
+        )
+        if column_mapping:
+            for key in ["prompt", "input", "instruction", "question"]:
+                if key in column_mapping: prompt_keys.insert(0, column_mapping[key])
+            for key in ["target", "output", "response", "answer", "completion"]:
+                if key in column_mapping: target_keys.insert(0, column_mapping[key])
+        # --- FIX: Ensure 'chosen' is checked for DPO datasets ---
+        target_keys.extend(["chosen", "answer", "solution", "output", "target", "ground_truth", "label", "answer_clean", "original_answer", "test_cases", "tests"])
+        return prompt_keys, target_keys
+
+    def _prompts_and_targets(self, batch: Dict[str, Any], prompt_keys: List[str], target_keys: List[str]):
+        """Prompts, references, message histories and template kwargs of one collated batch."""
+        prompts = self._extract_column_data(batch, prompt_keys)
+        targets = self._extract_column_data(batch, target_keys)
+        if self.data_task_type == "sft":
+            return self._extract_sft_rows(batch, prompts, targets)
+        return prompts, targets, batch.get("messages"), batch.get("chat_template_kwargs")
+
+    def generation_inputs(
+        self, tokenizer, rows: List[Dict[str, Any]], column_mapping: Optional[Dict[str, str]] = None
+    ) -> tuple[List[str], List[str]]:
+        """The prompt strings ``evaluate_rl`` generates from for ``rows``, and their references.
+
+        Same columns, chat template and template kwargs as the main pass, so a
+        second pass over the same rows (the loop-depth eval) asks the same
+        questions. A missing reference is ``""``.
+        """
+        tokenizer = text_tokenizer(tokenizer)
+        # Columns as plain lists: an int answer stays an int, not a collated tensor.
+        batch = {key: [row.get(key) for row in rows] for key in (rows[0] if rows else {})}
+        prompts, targets, message_rows, template_kwargs_rows = self._prompts_and_targets(
+            batch, *self._column_keys(column_mapping)
+        )
+        if self.data_task_type == "dpo":
+            prompts, targets, _ = self._prepare_dpo_batch(
+                tokenizer, batch.get("prompt", []), batch.get("chosen", []), batch.get("rejected", []),
+                template_kwargs_rows,
+            )
+        elif prompts and isinstance(prompts[0], str):
+            prompts = self._format_generation_prompts(
+                tokenizer, prompts, message_rows=message_rows, template_kwargs_rows=template_kwargs_rows,
+            )
+        if not targets:
+            targets = [None] * len(prompts)
+        return prompts, ["" if t is None else str(t) for t in targets]
+
     def _extract_column_data(self, batch: Dict, heuristics: List[str]) -> List[Any]:
         """Extract the first non-empty candidate value for each batch row."""
         candidate_columns = [batch[col] for col in heuristics if col in batch]
@@ -306,27 +386,7 @@ class RLEvaluator(BaseEvaluator):
 
         is_code_task = (self.task_type == "code") or any(isinstance(m, PassAtKMetric) for m in self.metrics)
 
-        schema = TASK_SCHEMAS.get(SchemaTaskType.GRPO)
-        
-        # DataManager's canonical prompt is complete; optional `input` fields
-        # are often present but blank after normalization.
-        prompt_keys = ["prompt", "instruction", "question", "input"] + list(schema.column_heuristics["prompt"])
-        # GRPO's canonical reference field is named ``reference``. Keep the
-        # generic output aliases as well because DataManager may normalize
-        # SFT/preference data to ``completion`` or ``chosen``.
-        target_keys = ["output", "response", "completion"] + list(
-            schema.column_heuristics.get("reference", [])
-        )
-
-        if column_mapping:
-            for key in ["prompt", "input", "instruction", "question"]:
-                if key in column_mapping: prompt_keys.insert(0, column_mapping[key])
-            for key in ["target", "output", "response", "answer", "completion"]:
-                if key in column_mapping: target_keys.insert(0, column_mapping[key])
-
-        #################################################################################
-        # --- FIX: Ensure 'chosen' is checked for DPO datasets ---
-        target_keys.extend(["chosen", "answer", "solution", "output", "target", "ground_truth", "label", "answer_clean", "original_answer", "test_cases", "tests"])
+        prompt_keys, target_keys = self._column_keys(column_mapping)
 
         logger.info(f"Starting RL evaluation...")
         logger.info(f"  Generation: {needs_generation}")
@@ -347,17 +407,10 @@ class RLEvaluator(BaseEvaluator):
                         print(f"DEBUG: Target Candidates: {target_keys}")
                     # --- DEBUGGING END ---
 
-                    prompts = self._extract_column_data(batch, prompt_keys)
-                    targets = self._extract_column_data(batch, target_keys)
+                    prompts, targets, message_rows, template_kwargs_rows = self._prompts_and_targets(
+                        batch, prompt_keys, target_keys
+                    )
 
-                    if self.data_task_type == "sft":
-                        prompts, targets, message_rows, template_kwargs_rows = (
-                            self._extract_sft_rows(batch, prompts, targets)
-                        )
-                    else:
-                        message_rows = batch.get("messages")
-                        template_kwargs_rows = batch.get("chat_template_kwargs")
-                    
                     if first_batch:
                         print(f"DEBUG: Extracted Prompts Count: {len(prompts)}")
                         print(f"DEBUG: Extracted Targets Count: {len(targets)}")
