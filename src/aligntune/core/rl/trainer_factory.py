@@ -59,6 +59,7 @@ class TrainerFactory:
             reward_model_name=config.model.reward_model_name if hasattr(config.model, 'reward_model_name') else None,
             # Pass seed
             seed=config.train.seed,
+            allow_backend_fallback=getattr(config.train, 'allow_backend_fallback', False),
         )
 
 def create_trainer_from_config(config: UnifiedConfig) -> Any:

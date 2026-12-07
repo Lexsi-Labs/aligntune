@@ -58,10 +58,10 @@ backend.cleanup()
 
 ## Automatic Backend Selection
 
-AlignTune utilizes an intelligent automatic fallback system. If you omit the `backend` argument, the `BackendFactory` resolves the optimal backend via the following logic:
+If you omit the `backend` argument (`auto`), the `BackendFactory` chooses a backend and logs why. A backend you name is never replaced (see [Backend Selection](../getting-started/backend-selection.md#unsloth-not-available)):
 
 1. Triggers Unsloth if the environment has a compatible CUDA GPU and the algorithm chosen is supported by Unsloth.
-2. Falls back to TRL if Unsloth is missing or unsupported for the given configuration.
+2. Uses TRL if Unsloth is missing or unsupported for the given configuration.
 
 ```python
 trainer = create_sft_trainer(

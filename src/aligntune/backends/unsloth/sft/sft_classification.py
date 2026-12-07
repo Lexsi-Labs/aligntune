@@ -64,7 +64,13 @@ class UnslothTextClassificationTrainer(SFTTrainerBase):
             self.tokenizer.pad_token_id = self.tokenizer.eos_token_id
 
     def setup_model(self):
+        from ....core.backend_choice import announce_switch
         from ....core.model_loader import build_model
+
+        # Not an error: there is no Unsloth path for this head. Warned now and when training ends, and recorded.
+        announce_switch(self.config, "transformers",
+                        "Unsloth has no SequenceClassification heads, so the model is loaded and trained with plain "
+                        "transformers, without Unsloth kernels.")
         # Unsloth doesn't perfectly support SequenceClassification yet (its
         # FastLanguageModel loading path is causal-LM oriented), so fallback
         # to TRL/Transformers loading for the classification backbone, as is

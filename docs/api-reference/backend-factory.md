@@ -336,9 +336,9 @@ try:
  dataset_name="tatsu-lab/alpaca",
  backend="unsloth"
  )
-except ValueError as e:
+except ImportError as e:
  print(f"Backend not available: {e}")
- # Falls back to TRL automatically
+ # Install Unsloth, use backend="trl", or pass allow_backend_fallback=True
 ```
 
 ### Invalid Algorithm

@@ -95,8 +95,8 @@ The `unsloth` extra also installs the packages Unsloth imports at run time but t
 
 **Colab:** installing AlignTune can replace Colab's preinstalled `torch` (AlignTune supports `torch>=2.11,<2.14`). Restart the runtime (*Runtime → Restart session*) after installing, then import AlignTune.
 
-Unsloth still requires a CUDA-capable GPU at run time; without one AlignTune
-falls back to the TRL backend. See
+Unsloth still requires a CUDA-capable GPU at run time; without one
+`backend="unsloth"` raises an error and `backend="auto"` uses TRL. See
 [Unsloth Compatibility](../unsloth_compatibility.md).
 
 ### vLLM
@@ -237,7 +237,7 @@ python -c "import torch; print(torch.cuda.is_available())"
 
 ### Unsloth Compatibility
 
-If Unsloth has compatibility issues, AlignTune automatically falls back to TRL backends. See [Unsloth Compatibility](../unsloth_compatibility.md) for details.
+If Unsloth has compatibility issues, use `backend="trl"` or `backend="auto"`; `backend="unsloth"` raises rather than switching. See [Unsloth Compatibility](../unsloth_compatibility.md) for details.
 
 ## Next Steps
 

@@ -4,7 +4,7 @@ This document provides comprehensive information about Unsloth compatibility wit
 
 ## Overview
 
-Unsloth provides faster training with memory optimizations, but requires specific environment configurations. If Unsloth isn't available or isn't compatible with the requested model, AlignTune detects that and falls back to the TRL backend instead of failing the run.
+Unsloth provides faster training with memory optimizations, but requires specific environment configurations. With `backend="auto"` AlignTune uses TRL when Unsloth cannot be used. `backend="unsloth"` that cannot be used is an error, unless you pass `allow_backend_fallback=True`.
 
 ## Supported Versions
 
@@ -128,9 +128,9 @@ python -c "import torch; print(f'PyTorch: {torch.__version__}, CUDA: {torch.vers
 - Unsloth automatically falls back to Xformers
 - No action required, but performance may be slightly reduced
 
-### 3. Fallback to TRL Backends
+### 3. Use the TRL Backend
 
-If Unsloth is not available, AlignTune automatically falls back to TRL backends:
+If Unsloth is not available, ask for TRL or let `auto` choose it (`--backend unsloth` raises):
 
 ```bash
 # Explicitly use TRL backends

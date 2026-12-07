@@ -53,8 +53,10 @@ vectors = model.encode_query(["what is a bond ladder?"])
 
 - **Backends.** `backend="unsloth"` loads the model with Unsloth's
   `FastSentenceTransformer` on CUDA (install Unsloth first, see
-  [Installation](../getting-started/installation.md#unsloth)); on Apple MPS or
-  CPU it falls back to a plain `SentenceTransformer` with PEFT LoRA.
+  [Installation](../getting-started/installation.md#unsloth)). Naming it on Apple
+  MPS or CPU is an error unless `allow_backend_fallback=True`; left unset, the
+  default falls back there to a plain `SentenceTransformer` with PEFT LoRA, with
+  a warning.
   `backend="st"` always uses a plain `SentenceTransformer`, with LoRA when
   `use_lora=True` or full fine-tuning when `use_lora=False`. Training is
   Sentence Transformers' own trainer in both cases.

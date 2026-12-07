@@ -406,6 +406,16 @@ class EmbeddingCliTests(unittest.TestCase):
         trainer.export.assert_called_once_with(str(out))
         self.assertIn("Model saved", result.output)
 
+    def test_embedding_cli_names_unsloth_only_when_the_user_did(self):
+        result, factory, _, _ = self._invoke()
+        self.assertEqual(result.exit_code, 0, result.output)
+        config = factory.call_args.kwargs["config"]
+        self.assertEqual(config.backend, "unsloth")
+        self.assertFalse(config.backend_explicit)  # CPU/MPS: plain Sentence Transformers with a warning
+        result, factory, _, _ = self._invoke("--backend", "unsloth")
+        self.assertEqual(result.exit_code, 0, result.output)
+        self.assertTrue(factory.call_args.kwargs["config"].backend_explicit)
+
     def test_embedding_cli_forwards_explicit_options(self):
         result, factory, _, _ = self._invoke(
             "--max-steps", "5", "--max-length", "128", "--lora-dropout", "0.2", "--precision", "fp32"

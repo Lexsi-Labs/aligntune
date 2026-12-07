@@ -443,8 +443,11 @@ def _run_embedding(
                 output_dir=output_dir, bf16=precision == "bf16", **explicit,
             )
         else:
+            # Name the backend only when the user did: the default falls back where Unsloth
+            # cannot run (CPU/MPS), a named one is an error there.
             config = EmbeddingConfig(
-                model_id=model, backend="unsloth", task=task, output_dir=output_dir,
+                model_id=model, task=task, output_dir=output_dir,
+                **({"backend": "unsloth"} if backend == "unsloth" else {}),
                 load_in_4bit=load_in_4bit, bf16=precision == "bf16", **explicit,
             )
     except ValueError as exc:

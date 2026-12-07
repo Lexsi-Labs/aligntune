@@ -47,8 +47,8 @@ When `backend="auto"`, AlignTune:
 
 1. Checks if Unsloth is available
 2. Checks if the model is compatible with Unsloth
-3. Falls back to TRL if Unsloth is unavailable or incompatible
-4. Logs the selected backend
+3. Uses TRL if Unsloth is unavailable or incompatible
+4. Logs the selected backend and the reason
 
 ## Selecting a Backend Explicitly
 
@@ -95,16 +95,20 @@ print(f"Unsloth available: {status['unsloth_available']}")
 
 ### Unsloth Not Available
 
-If Unsloth is not available, AlignTune automatically falls back to TRL:
+A backend you ask for by name is the one that runs. `backend="unsloth"` raises an error that says what is missing and how to install it:
 
 ```python
-# This will use TRL if Unsloth unavailable
 trainer = create_sft_trainer(
  model_name="microsoft/DialoGPT-small",
  dataset_name="tatsu-lab/alpaca",
- backend="unsloth" # Falls back to TRL if Unsloth unavailable
+ backend="unsloth",
+ allow_backend_fallback=True, # optional: continue on TRL instead of raising
 )
 ```
+
+With `allow_backend_fallback=True` (default `False`) the run continues on TRL or plain transformers, warns at setup and again when training ends, and records `backend_requested`, `backend_used` and `fallback_reason` in `lexsi_provenance.json`. The same applies to a model Unsloth cannot load.
+
+The Unsloth classification trainers have no Unsloth classification heads: they load with plain transformers and warn at the start and end. For dense text embeddings, `backend="unsloth"` on CPU or MPS raises only when you name it; left unset, it trains a plain Sentence Transformers model with a warning, and loading an exported model always falls back with a warning.
 
 ### Force TRL Backend
 

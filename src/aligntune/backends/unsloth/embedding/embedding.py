@@ -42,7 +42,7 @@ class UnslothEmbeddingTrainer(STTrainerBase):
         if self.config.bf16 and device == "cuda" and not torch.cuda.is_bf16_supported():
             raise ValueError("bf16 was requested but this GPU does not support it")
         dtype = torch.bfloat16 if self.config.bf16 else torch.float32
-        fast = _fast_sentence_transformer() if device == "cuda" and self.use_unsloth else None
+        fast = self._unsloth_loader(device) if self.use_unsloth else None
         if self.config.load_in_4bit and fast is None:
             raise ValueError(
                 f"load_in_4bit needs Unsloth and bitsandbytes on CUDA (device: {device})"
@@ -71,6 +71,32 @@ class UnslothEmbeddingTrainer(STTrainerBase):
             adapter = PEFTFactory.get_adapter(SimpleNamespace(model=self.config))
             model = adapter.apply_to_sentence_transformer(model, fast)
         return model
+
+    def _unsloth_loader(self, device: str) -> Any:
+        """Unsloth's loader, or None for a plain SentenceTransformer.
+
+        A named ``backend="unsloth"`` that cannot run is an error (unless ``allow_backend_fallback``);
+        the default backend falls back with a warning.
+        """
+        from aligntune.core.backend_choice import backend_fallback, record_backend
+
+        named = getattr(self.config, "backend_explicit", False)
+        record_backend(self.config, "unsloth" if named else "unsloth (default)", "unsloth")
+        if device == "cuda":
+            return _fast_sentence_transformer(self.config.allow_backend_fallback or not named, self.config)
+        if named:
+            backend_fallback(
+                self.config,
+                f"backend='unsloth' was requested on {device}, but Unsloth needs a CUDA GPU.",
+                "st",
+                fix="Pass backend='st' (or leave backend unset) to train a plain SentenceTransformer here.",
+            )
+        else:
+            logger.warning(
+                "backend='unsloth' (the default) on %s: Unsloth needs CUDA, so this run trains a plain "
+                "SentenceTransformer (backend 'st'). Pass backend='st' to say so explicitly.", device)
+            record_backend(self.config, "unsloth (default)", "st")
+        return None
 
     def _trainer_classes(self) -> tuple[type, type]:
         from sentence_transformers import (
@@ -132,7 +158,8 @@ class UnslothEmbeddingTrainer(STTrainerBase):
         dtype and max_seq_length; 4-bit is refused there.
         """
         device = resolve_device(device)
-        FastSentenceTransformer = _fast_sentence_transformer() if device == "cuda" else None
+        # Loading is not training: without Unsloth it always falls back, with a warning.
+        FastSentenceTransformer = _fast_sentence_transformer(True) if device == "cuda" else None
 
         settings_file = Path(path) / EXPORT_SETTINGS_FILE
         saved = json.loads(settings_file.read_text(encoding="utf-8")) if settings_file.is_file() else {}
@@ -200,13 +227,28 @@ class UnslothEmbeddingTrainer(STTrainerBase):
 
 
 
-def _fast_sentence_transformer() -> Any:
-    """Unsloth's loader, or None. Unsloth raises NotImplementedError (not
-    ImportError) on machines without a supported GPU."""
+def _fast_sentence_transformer(allow_backend_fallback: bool = False, config: Any = None) -> Any:
+    """Unsloth's loader. When it cannot be imported (Unsloth raises NotImplementedError, not
+    ImportError, on machines without a supported GPU): an ImportError, or with
+    ``allow_backend_fallback`` a WARNING (recorded for ``config``) and None, which means a plain
+    SentenceTransformer."""
     try:
         from unsloth import FastSentenceTransformer
     except Exception as exc:  # noqa: BLE001 - any import failure means "no Unsloth"
-        logger.warning("Unsloth unavailable (%s); using a plain SentenceTransformer", exc)
+        from aligntune._imports import UNSLOTH_INSTALL_HINT
+
+        failed = f"Unsloth cannot be imported ({exc})."
+        if not allow_backend_fallback:
+            raise ImportError(
+                f"backend='unsloth' was requested, but {failed} {UNSLOTH_INSTALL_HINT} Pass backend='st' to train "
+                "a plain SentenceTransformer, or allow_backend_fallback=True to fall back to it with a warning."
+            ) from exc
+        if config is not None:  # training: recorded and repeated when training ends
+            from aligntune.core.backend_choice import announce_switch
+
+            announce_switch(config, "st", failed)
+        else:  # loading an export
+            logger.warning("BACKEND FALLBACK: %s Loading a plain SentenceTransformer.", failed)
         return None
     return FastSentenceTransformer
 

@@ -412,6 +412,9 @@ class STTrainerBase(EmbeddingTrainerBase):
             if restore_padding is not None:
                 restore_padding()
         self.run_metrics = monitor.metrics()
+        from aligntune.core.backend_choice import remind
+
+        remind(self.config)  # repeat a backend-fallback warning at the end of training
         return result
 
     def _mps_setup(self, model: Any, callbacks: list, sample: Any = None) -> Any:
@@ -590,6 +593,8 @@ class STTrainerBase(EmbeddingTrainerBase):
                     else resolve_kd_weight(self.config),
                 }
             }
+        from aligntune.core.backend_choice import backend_record
+
         provenance = build_provenance(
             "embedding_finetune",
             base_model=self.config.model_id,
@@ -599,6 +604,7 @@ class STTrainerBase(EmbeddingTrainerBase):
                 "merged": merged,
                 "loss_class": type(loss).__name__ if loss is not None else None,
                 **distillation,
+                **backend_record(self.config),
             },
             root=destination,
             dependencies=self.export_dependencies,

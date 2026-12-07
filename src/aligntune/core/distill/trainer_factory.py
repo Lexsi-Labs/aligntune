@@ -41,11 +41,10 @@ class TrainerFactory:
                 try:
                     backend = BackendType(backend_str.lower())
                 except ValueError:
-                    logger.warning(
-                        f"Unknown backend '{backend_str}' in config.model.backend, "
-                        f"falling back to 'trl'. Valid options: {[b.value for b in BackendType]}"
-                    )
-                    backend = BackendType.TRL
+                    raise ValueError(
+                        f"Unknown backend '{backend_str}' in config.model.backend. "
+                        f"Valid options: {[b.value for b in BackendType]}"
+                    ) from None
             elif hasattr(backend_str, 'value'):
                 backend = backend_str
 

@@ -7,7 +7,7 @@ matches the RUN_LOG lines the evaluations printed.
 With ALIGNTUNE_NB_SMOKE_RUN=1 the notebook is also executed top to bottom in
 SMOKE mode (ALIGNTUNE_NB_SMOKE=1: tiny models from the Hub, synthetic rows,
 2 training steps, CPU) with nbclient, and the same checks run on the result.
-On CPU there is no Unsloth: the backend falls back to a plain Sentence
+On CPU there is no Unsloth: the notebook allows the fallback to a plain Sentence
 Transformers model and the merged export is skipped, so that run does not
 exercise Unsloth itself.
 """

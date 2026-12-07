@@ -143,8 +143,10 @@ python -m aligntune.cli.finetune google/embeddinggemma-300m train.jsonl \
 ## Apple Silicon (MPS)
 
 `EmbeddingConfig.device` picks the device: `None` (default) means cuda, then
-mps, then cpu. Unsloth is used only on cuda. On mps and cpu, or when Unsloth
-cannot be imported, `prepare_model` loads a plain `SentenceTransformer` with the
+mps, then cpu. Unsloth is used only on cuda. A named `backend="unsloth"` that
+cannot use it (mps, cpu, or Unsloth not importable) is an error unless
+`allow_backend_fallback=True`. With the default backend, or that setting,
+`prepare_model` warns and loads a plain `SentenceTransformer` with the
 same `max_seq_length`, dtype and pooling (pooling applies only to repos without
 a `modules.json`, as in Unsloth), and adds LoRA through PEFT with the same
 targets, rank, alpha and dropout. `load_export` falls back the same way: a

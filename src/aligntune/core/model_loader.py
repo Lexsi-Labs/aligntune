@@ -342,12 +342,15 @@ def build_model(
             except (AssertionError, ValueError, NotImplementedError) as e:
                 error_str = str(e).lower()
                 if "not supported" in error_str or "unsloth does not support" in error_str or "architecture" in error_str:
-                    logger.warning(
-                        f"⚠️ Unsloth does not support model architecture '{config.model.name_or_path}'. "
-                        f"Reason: {e}. "
-                        "Falling back to standard Hugging Face TRL model loading."
+                    from .backend_choice import backend_fallback
+
+                    # Raises unless allow_backend_fallback=True; then warns and records it.
+                    backend_fallback(
+                        config,
+                        f"Unsloth could not load '{config.model.name_or_path}': {str(e).rstrip('.')}.",
+                        "transformers (the model is loaded without Unsloth)",
+                        fix="Use backend='trl' for this model, or an Unsloth release that supports it.",
                     )
-                    # Gracefully fall back to TRL backend
                     return build_model(
                         config,
                         task_type,
@@ -887,10 +890,17 @@ def build_reward_model(config: Any) -> Any:
             if not hasattr(reward_model, 'score'):
                 import torch
                 reward_model.score = torch.nn.Linear(reward_model.config.hidden_size, 1, bias=False)
-        except ImportError:
+        except ImportError as e:
             from .._imports import UNSLOTH_INSTALL_HINT
+            from .backend_choice import backend_fallback
 
-            logger.warning(f"Unsloth not available for reward model, falling back to standard TRL. {UNSLOTH_INSTALL_HINT}")
+            backend_fallback(
+                config,
+                f"reward_value_loading_type='unsloth' was set, but Unsloth cannot be imported for the reward model: {e}.",
+                "transformers for the reward model",
+                fix=f"Set reward_value_loading_type='standard', or install Unsloth. {UNSLOTH_INSTALL_HINT}",
+                error=ImportError,
+            )
             loading_type = 'standard'
             
     if loading_type == 'standard':

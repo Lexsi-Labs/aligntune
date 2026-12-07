@@ -107,9 +107,12 @@ class UnslothDistillationTrainer(DistillTrainerBase):
                 self.use_unsloth = orig.use_unsloth
                 self.peft = student_peft(orig)  # with the LoRA settings, not only `enabled`
 
+        run_config = self.config
+
         class MinimalConfig:
             def __init__(self, model_config):
                 self.model = model_config
+                self.run_config = run_config  # allow_backend_fallback and the backend record live there
                 self.dataset = type('obj', (object,), {'chat_template': None})()
                 # core/peft/lora.py's apply_to_unsloth() reads
                 # self.config.train.gradient_checkpointing / .seed - this

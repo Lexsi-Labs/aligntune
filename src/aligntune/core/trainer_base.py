@@ -39,7 +39,7 @@ def _checked_train(train):
         # A subclass's train() may call its parent's, which is wrapped too: only the outermost handles the error.
         self._train_depth = getattr(self, "_train_depth", 0) + 1
         try:
-            return train(self, *args, **kwargs)
+            result = train(self, *args, **kwargs)
         except (torch.cuda.OutOfMemoryError, RuntimeError) as error:
             # auto_find_batch_size (accelerate) ends with a plain RuntimeError once no batch size fits.
             ran_out = isinstance(error, torch.cuda.OutOfMemoryError) or "No executable batch size found" in str(error)
@@ -59,6 +59,9 @@ def _checked_train(train):
             raise torch.cuda.OutOfMemoryError(f"CUDA out of memory: {error}") from error
         finally:
             self._train_depth -= 1
+        if self._train_depth == 0:  # the outermost train() returned: the model is saved
+            self._after_training()
+        return result
 
     return checked
 
@@ -316,12 +319,21 @@ class UnifiedTrainerBase(ABC):
                 if getattr(d, "name", None) is not None
             ]
         task = self._get_task_type() if hasattr(self, "_get_task_type") else None
+        from aligntune.core.backend_choice import backend_record
+
         return build_provenance(
             method=str(getattr(task, "value", task) or type(self).__name__),
             base_model=base_model,
             inputs=inputs,
-            params={"trainer": type(self).__name__},
+            # backend_requested, backend_used and fallback_reason (see core/backend_choice.py)
+            params={"trainer": type(self).__name__, **backend_record(cfg)},
         )
+
+    def _after_training(self) -> None:
+        """Runs once when ``train()`` returns: repeat a backend-fallback warning."""
+        from aligntune.core.backend_choice import remind
+
+        remind(self.config)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Run the looped-model checks around every subclass's ``setup_model``,

@@ -364,6 +364,9 @@ class DistillTrainingConfig:
     # push_quantized_to_hub and push_gguf_to_hub (a path or Hub id, e.g. the model a *-bnb-4bit repo was
     # made from). None: the adapter's own base, or an in-place merge when that base is itself quantized.
     merge_base_model: Optional[str] = None
+    # Unsloth asked for and unusable: error (False), or TRL / transformers with a warning (True).
+    # See core/backend_choice.py.
+    allow_backend_fallback: bool = False
 
     def __post_init__(self):
         """Validate training configuration."""

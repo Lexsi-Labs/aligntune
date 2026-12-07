@@ -6,7 +6,7 @@ This module provides a clean backend selection system where users can choose:
 2. Backend: Unsloth or TRL
 3. Algorithm: (for RL) DPO, PPO, GRPO, GSPO
 
-The factory pattern ensures proper backend selection and fallback handling.
+A backend asked for by name is the one that runs (see ``backend_choice``).
 """
 
 import functools
@@ -16,7 +16,7 @@ import logging
 import os
 from typing import Dict, Any, Optional, Type, List, Union
 from enum import Enum
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 import yaml
 import json
@@ -419,11 +419,9 @@ def _recommended_backend(training_type, algorithm=None, name_or_path=None, trust
     comes here.
     """
     if _unsloth_refuses_tokenizer(name_or_path, trust_remote_code):
-        logger.warning(
-            f"backend='auto': Unsloth has no usable pad token for {name_or_path}, so using TRL. "
-            "Pass backend='unsloth' to force it."
-        )
-        return BackendConfig(training_type, BackendType.TRL, algorithm)
+        reason = f"Unsloth has no usable pad token for {name_or_path}"
+        logger.warning(f"backend='auto': {reason}, so using TRL. Pass backend='unsloth' to force it.")
+        return BackendConfig(training_type, BackendType.TRL, algorithm, reason=reason)
     if algorithm is None:
         return BackendFactory.get_recommended_backend(training_type)
     return BackendFactory.get_recommended_backend(training_type, algorithm)
@@ -457,7 +455,7 @@ class BackendConfig:
     backend: BackendType
     algorithm: Optional[RLAlgorithm] = None  # Only for RL
     task_type: Optional[TaskType] = None  # NEW: For SFT tasks
-    fallback_enabled: bool = True
+    reason: Optional[str] = None  # why backend="auto" chose this backend
     
     def __post_init__(self):
         """Validate configuration."""
@@ -471,6 +469,38 @@ class BackendConfig:
         if self.training_type == TrainingType.SFT and self.task_type is None:
             logger.info("No task type specified for SFT, using default SUPERVISED_FINE_TUNING")
             self.task_type = TaskType.SFT
+
+
+def _unsloth_problem():
+    """Why ``_check_unsloth_available()`` said no, and how to fix it."""
+    import torch
+
+    from .. import _imports
+
+    info = _imports.UNSLOTH_ERROR_INFO or {}
+    if info.get("error_type") == "disabled_for_compatibility":
+        return ("it is switched off in this process, because a TRL run or TRL-only mode came first",
+                "Run backend='unsloth' in a fresh Python process.")
+    reason = str(info.get("error") or "it could not be imported").strip().rstrip(".")
+    return reason + ("" if torch.cuda.is_available() else " (and there is no CUDA GPU)"), _imports.UNSLOTH_INSTALL_HINT
+
+
+def _settle_backend(config, backend_config: "BackendConfig") -> "BackendConfig":
+    """The backend this run uses, recorded for ``config`` (see ``backend_choice``).
+
+    A named Unsloth backend that cannot be used is an ImportError, or with
+    ``allow_backend_fallback=True`` the TRL backend, announced and recorded.
+    """
+    from .backend_choice import backend_fallback, record_backend
+
+    used = backend_config.backend.value
+    record_backend(config, "auto" if backend_config.reason else used, used, backend_config.reason)
+    if backend_config.backend == BackendType.UNSLOTH and not _check_unsloth_available():
+        reason, fix = _unsloth_problem()
+        backend_fallback(config, f"The Unsloth backend cannot be used: {reason}.", "trl", fix=fix, error=ImportError)
+        _disable_unsloth_backend()
+        return replace(backend_config, backend=BackendType.TRL)
+    return backend_config
 
 
 # Backend Management Functions
@@ -585,25 +615,6 @@ class BackendFactory:
         logger.debug(f"Registered backend: {key} -> {trainer_class.__name__}")
     
     @classmethod
-    def _select_best_backend(cls, backend_config: BackendConfig) -> BackendConfig:
-        """Select the best available backend with fallback."""
-        # Check if requested backend is available
-        if cls._is_backend_available(backend_config):
-            return backend_config
-        
-        # Try fallback backends
-        if backend_config.fallback_enabled:
-            fallback_order = cls._get_fallback_order(backend_config)
-            
-            for fallback_backend in fallback_order:
-                if cls._is_backend_available(fallback_backend):
-                    logger.warning(f"Requested backend {backend_config.backend} not available, "
-                                 f"falling back to {fallback_backend.backend}")
-                    return fallback_backend
-        
-        raise RuntimeError(f"No available backend for {backend_config}")
-    
-    @classmethod
     def _is_backend_available(cls, backend_config: BackendConfig) -> bool:
         """Check if a backend is available."""
         key = (backend_config.training_type, backend_config.backend, backend_config.algorithm)
@@ -617,26 +628,6 @@ class BackendFactory:
             return trainer_class.is_available()
         except Exception:
             return False
-    
-    @classmethod
-    def _get_fallback_order(cls, backend_config: BackendConfig) -> list:
-        """Get fallback order for backend selection."""
-        if backend_config.training_type == TrainingType.SFT:
-            # SFT fallback order: Unsloth -> TRL
-            fallbacks = [
-                BackendConfig(TrainingType.SFT, BackendType.UNSLOTH),
-                BackendConfig(TrainingType.SFT, BackendType.TRL),
-            ]
-        else:  # RL
-            # RL fallback order: Unsloth -> TRL
-            fallbacks = [
-                BackendConfig(TrainingType.RL, BackendType.UNSLOTH, backend_config.algorithm),
-                BackendConfig(TrainingType.RL, BackendType.TRL, backend_config.algorithm),
-            ]
-        
-        # Remove the original backend from fallbacks
-        fallbacks = [fb for fb in fallbacks if fb.backend != backend_config.backend]
-        return fallbacks
     
     @classmethod
     def list_available_backends(cls) -> Dict[str, Any]:
@@ -675,19 +666,15 @@ class BackendFactory:
     @classmethod
     def get_recommended_backend(cls, training_type: TrainingType, algorithm: Optional[RLAlgorithm] = None) -> BackendConfig:
         """Get recommended backend for given training type and algorithm."""
-        # print(cls)
-        if training_type == TrainingType.SFT:
-            # For SFT: Unsloth is best, then TRL
-            for backend in [BackendType.UNSLOTH, BackendType.TRL]:
-                config = BackendConfig(training_type, backend)
-                if cls._is_backend_available(config):
-                    return config
-        else:  # RL
-            # For RL: Unsloth+TRL is best, then TRL
-            for backend in [BackendType.UNSLOTH, BackendType.TRL]:
-                config = BackendConfig(training_type, backend, algorithm)
-                if cls._is_backend_available(config):
-                    return config
+        # Unsloth first, then TRL
+        for backend in [BackendType.UNSLOTH, BackendType.TRL]:
+            config = BackendConfig(training_type, backend, None if training_type == TrainingType.SFT else algorithm)
+            if cls._is_backend_available(config):
+                config.reason = ("Unsloth is available" if backend == BackendType.UNSLOTH
+                                 else f"Unsloth cannot be used: {_unsloth_problem()[0]}")
+                log = logger.info if backend == BackendType.UNSLOTH else logger.warning
+                log(f"backend='auto' chose {backend.value}: {config.reason}.")
+                return config
         
         raise RuntimeError(f"No available backend for {training_type} {algorithm}")
     
@@ -695,7 +682,8 @@ class BackendFactory:
     @classmethod
     def create_trainer(cls, config, backend_config: BackendConfig) -> Union[SFTTrainerBase, RLTrainerBase]:
         """Create a trainer instance based on backend configuration."""
-        _check_resume_supported(config, backend_config)
+        _check_resume_supported(config, backend_config)  # first: it refuses the backend as asked
+        backend_config = _settle_backend(config, backend_config)
 
         # ==================== CLASSIFICATION ROUTING ====================
         # Check for classification tasks - route to ClassificationTrainer
@@ -704,9 +692,7 @@ class BackendFactory:
 
             # For classification, route to the TRL or Unsloth classification trainer
             # based on the requested backend (mirrors normal RL/SFT backend selection).
-            use_unsloth_classification = (
-                backend_config.backend == BackendType.UNSLOTH and _check_unsloth_available()
-            )
+            use_unsloth_classification = backend_config.backend == BackendType.UNSLOTH  # checked above
 
             if task_type == TaskType.TEXT_CLASSIFICATION:
                 if use_unsloth_classification:
@@ -741,12 +727,6 @@ class BackendFactory:
             if backend_config.backend == BackendType.UNSLOTH:
                 from .._imports import UNSLOTH_INSTALL_HINT
                 hint = f". {UNSLOTH_INSTALL_HINT}"
-            if backend_config.fallback_enabled:
-                # Try fallback backends
-                fallback_config = cls.get_recommended_backend(backend_config.training_type, backend_config.algorithm)
-                if fallback_config != backend_config:
-                    logger.warning(f"Backend {backend_config.backend} not available, falling back to {fallback_config.backend}{hint}")
-                    return cls.create_trainer(config, fallback_config)
             raise RuntimeError(f"Backend {backend_config.backend} is not available{hint}")
         
         return trainer_class(config)
@@ -924,7 +904,7 @@ def create_embedding_trainer(
         # RerankerConfig), so only explicitly chosen values are passed for them.
         defaults = (
             {} if modality in (SPARSE_MODALITY, RERANKER_MODALITY)
-            else {"backend": "unsloth", "task": "retrieval", "model_id": "google/embeddinggemma-300m"}
+            else {"task": "retrieval", "model_id": "google/embeddinggemma-300m"}  # backend: the config's default
         )
         chosen = {"backend": backend, "task": task, "model_id": model_id}
         options = {**defaults, **{k: v for k, v in chosen.items() if v is not None}}
@@ -1230,6 +1210,7 @@ def create_sft_trainer(
             gradient_checkpointing_kwargs=kwargs.get('gradient_checkpointing_kwargs', {"use_reentrant": False}),
             use_liger_kernel=kwargs.get('use_liger_kernel', False),
             merge_base_model=kwargs.get('merge_base_model'),
+            allow_backend_fallback=bool(kwargs.get('allow_backend_fallback', False)),
             extra_params=kwargs,
             seed=seed,
             data_seed=kwargs.get('data_seed'),
@@ -1781,6 +1762,7 @@ def create_rl_trainer(
             gspo_delta=kwargs.get('gspo_delta', 0.1),
             group_by_length=kwargs.get('group_by_length', False),
             merge_base_model=kwargs.get('merge_base_model'),
+            allow_backend_fallback=bool(kwargs.get('allow_backend_fallback', False)),
             extra_params=kwargs, 
             use_rewards_directly=kwargs.get('use_rewards_directly', None),
 
@@ -1955,6 +1937,7 @@ def create_distill_trainer(
             use_successful_as_teacher=kwargs.get('use_successful_as_teacher', True),
             include_environment_feedback=kwargs.get('include_environment_feedback', False),
             merge_base_model=kwargs.get('merge_base_model'),
+            allow_backend_fallback=bool(kwargs.get('allow_backend_fallback', False)),
             extra_params=distill_extra_params,
         ),
         logging=DistillLoggingConfig(

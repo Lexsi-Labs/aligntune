@@ -162,10 +162,10 @@ trainer = create_sft_trainer(
 ### Unsloth Not Available
 
 ```python
-# Automatic fallback to TRL
+# backend="unsloth" raises here; "auto" picks TRL
 trainer = create_sft_trainer(
  model_name="model",
- backend="auto" # Falls back to TRL if Unsloth unavailable
+ backend="auto" # Uses TRL if Unsloth is unavailable
 )
 ```
 

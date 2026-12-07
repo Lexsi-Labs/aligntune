@@ -51,7 +51,10 @@ class EmbeddingConfig:
 
     model_id: str = "google/embeddinggemma-300m"
     modality: str = "text"
-    backend: str = "unsloth"
+    # None means "unsloth". Only a backend that was named is explicit: where Unsloth cannot run, a
+    # named "unsloth" is an error (unless allow_backend_fallback) and the default trains with
+    # plain Sentence Transformers, with a warning.
+    backend: Optional[str] = None
     task: str = "retrieval"
     output_dir: str = "./output/embedding"
     pooling: str = "mean"
@@ -138,8 +141,14 @@ class EmbeddingConfig:
     eval_baseline: bool = True
     allow_train_eval: bool = False
     duplicate_threshold: float = 0.5
+    # A named backend="unsloth" that cannot use Unsloth: error (False), or plain Sentence
+    # Transformers with a warning (True).
+    allow_backend_fallback: bool = False
 
     def __post_init__(self) -> None:
+        self.backend_explicit = self.backend is not None  # not a field: asdict and == leave it out
+        if self.backend is None:
+            self.backend = "unsloth"
         for name in ("model_id", "modality", "backend", "task", "output_dir"):
             if not getattr(self, name):
                 raise ValueError(f"{name} must be nonempty")

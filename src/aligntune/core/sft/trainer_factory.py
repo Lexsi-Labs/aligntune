@@ -78,4 +78,5 @@ class SFTTrainerFactory:
             # Pass seed
             seed=config.train.seed,
             data_seed=config.train.data_seed,
+            allow_backend_fallback=getattr(config.train, 'allow_backend_fallback', False),
         )
