@@ -1779,15 +1779,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#020-2026-12-07" class="md-nav__link">
+  <a href="#021-2026-12-07" class="md-nav__link">
     <span class="md-ellipsis">
       
-        [0.2.0] — 2026-12-07
+        [0.2.1] — 2026-12-07
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[0.2.0] — 2026-12-07">
+    <nav class="md-nav" aria-label="[0.2.1] — 2026-12-07">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2267,15 +2267,15 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#020-2026-12-07" class="md-nav__link">
+  <a href="#021-2026-12-07" class="md-nav__link">
     <span class="md-ellipsis">
       
-        [0.2.0] — 2026-12-07
+        [0.2.1] — 2026-12-07
       
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="[0.2.0] — 2026-12-07">
+    <nav class="md-nav" aria-label="[0.2.1] — 2026-12-07">
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
@@ -2647,7 +2647,8 @@
 <p>Format follows <a href="https://keepachangelog.com/en/1.0.0/">Keep a Changelog</a>.</p>
 <hr />
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
-<h2 id="020-2026-12-07">[0.2.0] — 2026-12-07<a class="headerlink" href="#020-2026-12-07" title="Permanent link">&para;</a></h2>
+<h2 id="021-2026-12-07">[0.2.1] — 2026-12-07<a class="headerlink" href="#021-2026-12-07" title="Permanent link">&para;</a></h2>
+<p>The first PyPI release of the changes below: PyPI does not accept a file named for 0.2.0, so there is no 0.2.0 package.</p>
 <p><strong>Contributors:</strong> thanks to Saksham Bansal (<a href="https://github.com/skb-nitrix">@skb-nitrix</a>) for their work on looped models, embedding distillation and the trl 1.15 follow-ups.</p>
 <h3 id="added">Added<a class="headerlink" href="#added" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2660,7 +2661,7 @@
 </ul>
 <h3 id="changed">Changed<a class="headerlink" href="#changed" title="Permanent link">&para;</a></h3>
 <ul>
-<li><strong><code>backend="unsloth"</code> now raises an error instead of falling back to TRL or transformers.</strong> The same holds for a model Unsloth cannot load, <code>reward_value_loading_type="unsloth"</code> without Unsloth, <code>ModelLoader</code> with <code>use_unsloth=True</code>, a named <code>backend="unsloth"</code> for text embeddings where Unsloth cannot run, and an unknown <code>model.backend</code> in a distillation config. The error says what failed and how to fix it. <code>allow_backend_fallback=True</code> (default <code>False</code>) lets the run continue, with a warning at setup and again when training ends, and records <code>backend_requested</code>, <code>backend_used</code> and <code>fallback_reason</code> in <code>lexsi_provenance.json</code>. <code>backend="auto"</code> (the default) still chooses, logs and records why, and never raises for an Unsloth incompatibility: it trains on TRL for a Dory model and, in SFT, for <code>model.loop.sampling</code> or <code>adapter_dropout</code>, <code>resume_from_checkpoint</code> and task types the Unsloth trainer does not take (classification included), and where Unsloth only fails at load time it warns and loads the model with plain transformers. <code>aligntune train</code> passes <code>--backend</code> on with <code>--config</code> too, and no longer fails when the flag is left out; <code>create_distill_trainer(backend="auto")</code> picks a backend instead of failing with "No available backend". The Unsloth classification trainers (no Unsloth classification heads) keep running on plain transformers with a warning at the start and end; text embeddings left on the default backend still train a plain Sentence Transformers model on CPU or MPS, with a warning, and loading an exported model always falls back. <code>BackendConfig.fallback_enabled</code> is removed.</li>
+<li><strong><code>backend="unsloth"</code> now raises an error instead of falling back to TRL or transformers.</strong> The same holds for a model Unsloth cannot load, <code>reward_value_loading_type="unsloth"</code> without Unsloth, <code>ModelLoader</code> with <code>use_unsloth=True</code>, a named <code>backend="unsloth"</code> for text embeddings where Unsloth cannot run, and an unknown <code>model.backend</code> in a distillation config. The error says what failed and how to fix it. <code>allow_backend_fallback=True</code> (default <code>False</code>) lets the run continue, with a warning at setup and again when training ends, and records <code>backend_requested</code>, <code>backend_used</code> and <code>fallback_reason</code> in <code>lexsi_provenance.json</code>. <code>backend="auto"</code> (the default) still chooses, logs and records why, and switches to TRL by itself in the cases it can detect (some trainers that load through Unsloth directly, and text embeddings, can still raise): it trains on TRL for a Dory model and, in SFT, for <code>model.loop.sampling</code> or <code>adapter_dropout</code>, <code>resume_from_checkpoint</code> and task types the Unsloth trainer does not take (classification included), and where Unsloth only fails at load time it warns and loads the model with plain transformers. <code>aligntune train</code> passes <code>--backend</code> on with <code>--config</code> too, and no longer fails when the flag is left out; <code>create_distill_trainer(backend="auto")</code> picks a backend instead of failing with "No available backend". The Unsloth classification trainers (no Unsloth classification heads) keep running on plain transformers with a warning at the start and end; text embeddings left on the default backend still train a plain Sentence Transformers model on CPU or MPS, with a warning, and loading an exported model always falls back. <code>BackendConfig.fallback_enabled</code> is removed.</li>
 <li><strong>Unsloth is no longer bundled.</strong> The wheel and sdist no longer contain <code>unsloth</code> or <code>unsloth_zoo</code>, so AlignTune ships no GPL or AGPL code and its license expression is now <code>MIT AND Apache-2.0 AND LGPL-3.0-only</code>. To use the Unsloth backend, run <code>pip install "aligntune[unsloth]"</code>, then <code>pip install --no-deps unsloth==2026.11.13 unsloth_zoo==2026.11.13</code>. Without Unsloth everything except <code>backend="unsloth"</code> works. <code>scripts/check_licences.py</code> fails CI, and the publish workflow, if a GPL or AGPL file appears in the repository or in a built distribution. See <code>THIRD_PARTY_LICENSES.md</code>.</li>
 <li><strong>Dependencies.</strong> <code>transformers==5.24.1</code> (needed for Dory and Inkling), <code>trl==1.15.0</code>, <code>sentence-transformers&gt;=6.0.0</code>, <code>torch&gt;=2.11.0,&lt;2.14</code>, <code>peft&gt;=0.22.0</code>, <code>accelerate&gt;=1.15.0</code>, <code>datasets&gt;=5.0.1</code> and <code>bitsandbytes&gt;=0.46.1</code>. The <code>vllm</code> extra now depends on <code>vllm&gt;=0.21.0,&lt;=0.23.0</code> directly, and a <code>trl</code> extra is added. Changed trl defaults are pinned back to their 1.7.1 values where AlignTune does not set them (<code>max_completion_length</code>, <code>use_bias_correction_kl</code>, the MoE router loss coefficient), so results do not move silently with the trl upgrade.</li>
 <li><strong>PPO</strong> runs on AlignTune's own copy of TRL 1.7.1's PPO trainer (<code>aligntune.backends.native.ppo</code>, Apache-2.0), since <code>trl.experimental.ppo</code> was removed in TRL 1.13.</li>

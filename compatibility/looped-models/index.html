@@ -2633,8 +2633,9 @@ change the config, so set <code>model.loop</code> to match the card.</p>
 </ul>
 <h2 id="checks-around-training">Checks around training<a class="headerlink" href="#checks-around-training" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>No silent backend switch.</strong> <code>backend="auto"</code> never stops for an Unsloth incompatibility: it
-  trains without Unsloth, with a warning and a record. <code>backend="unsloth"</code> (Inkling) without a usable Unsloth, or a model
+<li><strong>No silent backend switch.</strong> <code>backend="auto"</code> trains without Unsloth where it finds Unsloth cannot
+  train the run, with a warning and a record (see
+  <a href="../../getting-started/backend-selection/">Backend selection</a> for the exceptions). <code>backend="unsloth"</code> (Inkling) without a usable Unsloth, or a model
   Unsloth cannot load, stops with an error saying what failed and how to fix it.
   <code>allow_backend_fallback=True</code> lets the run continue on TRL or plain transformers, with a warning
   at setup and again when training ends, and <code>backend_requested</code>, <code>backend_used</code> and
@@ -2881,7 +2882,6 @@ AlignTune's grader (<code>rewards/_answers.py</code>). No question went unanswer
 base while also losing refusals (table above). With 200 questions, differences
 under about 5 points are within noise.</p>
 <h2 id="inkling-2-mini">Inkling 2 Mini<a class="headerlink" href="#inkling-2-mini" title="Permanent link">&para;</a></h2>
-<p>Author: Pratinav Seth (Lexsi Labs, AI Safety).</p>
 <p>Run on one RTX 6000 Ada 48 GB with the official thinkingmachines/Inkling-2-Mini
 checkpoint. transformers 5.24.1 dequantizes the NVFP4/MXFP8 experts to bf16
 (about 53 GB), so the model loads with <code>device_map="auto"</code>: 26 GiB on the
