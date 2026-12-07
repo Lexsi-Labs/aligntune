@@ -60,6 +60,7 @@ class TrainerFactory:
             # Pass seed
             seed=config.train.seed,
             allow_backend_fallback=getattr(config.train, 'allow_backend_fallback', False),
+            sample_check=getattr(config.train, 'sample_check', None),
         )
 
 def create_trainer_from_config(config: UnifiedConfig) -> Any:

@@ -30,6 +30,7 @@ logger = logging.getLogger(__name__)
 
 class UnslothGRPOTrainer(TrainerBase):
     """GRPO trainer using Unsloth's FastLanguageModel for optimized training."""
+    SAMPLE_CHECK = True  # post-training sample check (aligntune.core.sample_check)
 
     TASK_TYPE = "grpo"  # Used by base class setup_data()
     KEEP_COLUMNS = True

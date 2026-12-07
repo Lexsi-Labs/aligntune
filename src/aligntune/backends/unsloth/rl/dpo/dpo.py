@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 
 class UnslothDPOTrainer(TrainerBase):
     """Unsloth-optimized DPO trainer using TRL's DPOTrainer."""
+    SAMPLE_CHECK = True  # post-training sample check (aligntune.core.sample_check)
 
     TASK_TYPE = "dpo"  # DPO uses the shared preference schema
     KEEP_COLUMNS = False

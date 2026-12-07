@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 
 class TRLDPOTrainer(TrainerBase):
     """TRL-based DPO trainer using TRL's DPOTrainer."""
+    SAMPLE_CHECK = True  # post-training sample check (aligntune.core.sample_check)
     TASK_TYPE = "dpo"
     KEEP_COLUMNS = False
     

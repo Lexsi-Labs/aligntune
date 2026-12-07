@@ -684,6 +684,8 @@ class BackendFactory:
         """Create a trainer instance based on backend configuration."""
         _check_resume_supported(config, backend_config)  # first: it refuses the backend as asked
         backend_config = _settle_backend(config, backend_config)
+        from .sample_check import check_settings
+        check_settings(getattr(getattr(config, "train", None), "sample_check", None))  # a typo fails now
 
         # ==================== CLASSIFICATION ROUTING ====================
         # Check for classification tasks - route to ClassificationTrainer
@@ -1211,6 +1213,7 @@ def create_sft_trainer(
             use_liger_kernel=kwargs.get('use_liger_kernel', False),
             merge_base_model=kwargs.get('merge_base_model'),
             allow_backend_fallback=bool(kwargs.get('allow_backend_fallback', False)),
+            sample_check=kwargs.get('sample_check'),
             extra_params=kwargs,
             seed=seed,
             data_seed=kwargs.get('data_seed'),
@@ -1763,6 +1766,7 @@ def create_rl_trainer(
             group_by_length=kwargs.get('group_by_length', False),
             merge_base_model=kwargs.get('merge_base_model'),
             allow_backend_fallback=bool(kwargs.get('allow_backend_fallback', False)),
+            sample_check=kwargs.get('sample_check'),
             extra_params=kwargs, 
             use_rewards_directly=kwargs.get('use_rewards_directly', None),
 

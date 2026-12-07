@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 class TRLSFTTrainer(SFTTrainerBase):
     """TRL SFTTrainer for supervised fine-tuning / generation tasks (causal LM)."""
+    SAMPLE_CHECK = True  # post-training sample check (aligntune.core.sample_check)
 
     def __init__(self, config):
         super().__init__(config)

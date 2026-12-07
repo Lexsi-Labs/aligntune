@@ -645,6 +645,8 @@ class TrainingConfig:
     # Unsloth asked for and unusable: error (False), or TRL / transformers with a warning (True).
     # See core/backend_choice.py.
     allow_backend_fallback: bool = False
+    # Post-training sample check (core/sample_check.py): None means its defaults.
+    sample_check: Optional[Dict[str, Any]] = None
 
     extra_params: Dict[str, Any] = field(default_factory=dict)
 

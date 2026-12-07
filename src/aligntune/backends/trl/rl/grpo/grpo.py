@@ -40,6 +40,7 @@ logger = logging.getLogger(__name__)
 
 class TRLGRPOTrainer(TrainerBase):
     """GRPO trainer using pure TRL GRPOTrainer with math, code, and enhanced rewards."""
+    SAMPLE_CHECK = True  # post-training sample check (aligntune.core.sample_check)
 
     TASK_TYPE = "grpo"  # Used by base class setup_data()
     KEEP_COLUMNS = True

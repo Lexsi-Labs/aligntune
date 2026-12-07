@@ -333,6 +333,30 @@ change the config, so set `model.loop` to match the card.
   - It is logged, not enforced; `LogProbGapMeter` in `core/rl/logprob_gap.py`
     is not wired into any trainer.
 
+## Checks around training
+
+- **No silent backend switch.** `backend="unsloth"` (Inkling) without a usable Unsloth, or a model
+  Unsloth cannot load, stops with an error saying what failed and how to fix it.
+  `allow_backend_fallback=True` lets the run continue on TRL or plain transformers, with a warning
+  at setup and again when training ends, and `backend_requested`, `backend_used` and
+  `fallback_reason` in `lexsi_provenance.json`.
+- **Post-training sample check.** When `train()` returns, the TRL and Unsloth SFT, DPO and GRPO
+  trainers (and the trainers built on GRPO) generate greedy answers (128 new tokens) to 16 seeded
+  prompts at the depth in the loop card, flag broken ones (empty, token loops such as `fofofo...`,
+  15+ repeated punctuation marks, repeated word pairs), write `sample_check.jsonl` to the output
+  directory and print a table. On a looped model, more than 25% broken fails the run, after the
+  model is saved; other models only warn. Settings, all optional:
+
+  ```python
+  sample_check={"enabled": True, "n": 16, "max_new_tokens": 128, "max_broken_share": 0.25,
+                "on_fail": None,  # "error" or "warn"; None: error for looped models only
+                "loop_depth": None}
+  ```
+
+  Prompts come from the evaluation split, topped up with training rows when it has fewer than 8.
+  The rules are English-oriented and have known false positives (tag strings, symbol-only answers);
+  see the docstring of `aligntune/core/sample_check.py`.
+
 ## Evaluating at several loop depths
 
 `EvalConfig(loop_depths=[1, 2, 3, 4], ...)` makes `run_eval` score the model at

@@ -329,11 +329,20 @@ class UnifiedTrainerBase(ABC):
             params={"trainer": type(self).__name__, **backend_record(cfg)},
         )
 
+    # Causal-LM trainers set this: train() ends with the post-training sample check
+    # (aligntune.core.sample_check), which can fail the run when too many answers are broken.
+    SAMPLE_CHECK = False
+
     def _after_training(self) -> None:
-        """Runs once when ``train()`` returns: repeat a backend-fallback warning."""
+        """Runs once when ``train()`` returns: repeat a backend-fallback warning, then the sample check."""
         from aligntune.core.backend_choice import remind
 
         remind(self.config)
+        backend = getattr(self, "backend", None)  # the distributed backend, when there is one
+        if self.SAMPLE_CHECK and not (backend and not backend.is_rank_0()):
+            from aligntune.core.sample_check import check_after_training
+
+            check_after_training(self)
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Run the looped-model checks around every subclass's ``setup_model``,

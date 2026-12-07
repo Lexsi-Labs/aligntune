@@ -72,6 +72,7 @@ jobs:
             tests/test_case_study_rag_retriever_reranker.py \
             tests/test_case_study_loop_dory_hindi_safety.py \
             tests/test_release_version.py \
+            tests/test_sample_check.py \
             tests/test_data_curator_rows.py \
             tests/test_device_map_distributed.py \
             tests/test_grpo_reward_batching.py \

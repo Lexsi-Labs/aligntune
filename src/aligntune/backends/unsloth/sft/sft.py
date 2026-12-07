@@ -33,6 +33,8 @@ logger = logging.getLogger(__name__)
 
 class UnslothSFTTrainer(SFTTrainerBase):
     """Enhanced SFT trainer using Unsloth with task type support."""
+    SAMPLE_CHECK = True  # post-training sample check (aligntune.core.sample_check)
+    SAMPLE_CHECK_CHAT_PROMPTS = True  # prompt/completion rows train as chat turns here, so sample them so
     
     # Supported task types for Unsloth
     SUPPORTED_TASKS = [
