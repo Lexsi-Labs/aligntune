@@ -79,6 +79,7 @@ jobs:
             tests/test_lora_every_trainer.py \
             tests/test_merge_adapter_in_place.py \
             tests/test_sft_resume_checkpoints.py \
+            tests/test_smoke_tiny_finetune.py \
             tests/test_unsloth_gradient_checkpointing.py \
             tests/test_check_licences.py \
             tests/test_distillation_trl115.py \
