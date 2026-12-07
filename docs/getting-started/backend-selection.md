@@ -46,9 +46,13 @@ trainer = create_sft_trainer(
 When `backend="auto"`, AlignTune:
 
 1. Checks if Unsloth is available
-2. Checks if the model is compatible with Unsloth
-3. Uses TRL if Unsloth is unavailable or incompatible
-4. Logs the selected backend and the reason
+2. Checks, before loading anything, whether Unsloth can train this run
+3. Uses TRL if Unsloth is unavailable or incompatible, with a warning
+4. Logs the selected backend and the reason, and records `backend_requested`, `backend_used` and `auto_reason` in `lexsi_provenance.json`
+
+`auto` is the default in the Python factories, YAML configs and the CLI. It uses TRL for a Dory model, a tokenizer Unsloth cannot pad, and, in SFT, for `model.loop.sampling` or `adapter_dropout`, `resume_from_checkpoint` and the task types the Unsloth trainer does not take (anything but `sft`, `pretraining` and `instruction_following`).
+
+Some models only show at load time that Unsloth cannot load them. `auto` then warns, records `fallback_reason` and loads the model with plain transformers; the trainer class stays the Unsloth one, which trains it through TRL.
 
 ## Selecting a Backend Explicitly
 
@@ -106,7 +110,7 @@ trainer = create_sft_trainer(
 )
 ```
 
-With `allow_backend_fallback=True` (default `False`) the run continues on TRL or plain transformers, warns at setup and again when training ends, and records `backend_requested`, `backend_used` and `fallback_reason` in `lexsi_provenance.json`. The same applies to a model Unsloth cannot load.
+With `allow_backend_fallback=True` (default `False`) the run continues on TRL or plain transformers, warns at setup and again when training ends, and records `backend_requested`, `backend_used` and `fallback_reason` in `lexsi_provenance.json`. The same applies to a model Unsloth cannot load. None of this applies to `backend="auto"`, which never raises for an Unsloth incompatibility. A setting that names Unsloth itself, such as `reward_value_loading_type="unsloth"`, still needs Unsloth under `auto`.
 
 The Unsloth classification trainers have no Unsloth classification heads: they load with plain transformers and warn at the start and end. For dense text embeddings, `backend="unsloth"` on CPU or MPS raises only when you name it; left unset, it trains a plain Sentence Transformers model with a warning, and loading an exported model always falls back with a warning.
 

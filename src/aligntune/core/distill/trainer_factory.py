@@ -30,14 +30,21 @@ class TrainerFactory:
         # Import here to avoid circular imports
         from ..backend_factory import (
             BackendFactory, BackendConfig, BackendType, TrainingType,
-            _enable_unsloth_backend, _disable_unsloth_backend,
+            _enable_unsloth_backend, _disable_unsloth_backend, _recommended_backend,
         )
 
         # Extract backend from config - default to TRL
         backend = BackendType.TRL
+        auto = None
         if hasattr(config.model, 'backend'):
             backend_str = config.model.backend
-            if isinstance(backend_str, str):
+            if isinstance(backend_str, str) and backend_str.lower() == "auto":
+                auto = _recommended_backend(
+                    TrainingType.DISTILL, config.get_distillation_type().value,
+                    name_or_path=config.model.student_model, config=config,
+                )
+                backend = auto.backend
+            elif isinstance(backend_str, str):
                 try:
                     backend = BackendType(backend_str.lower())
                 except ValueError:
@@ -52,7 +59,7 @@ class TrainerFactory:
         distill_type = config.get_distillation_type()
 
         # Create backend config with distillation type as algorithm
-        backend_config = BackendConfig(
+        backend_config = auto or BackendConfig(
             training_type=TrainingType.DISTILL,
             backend=backend,
             algorithm=distill_type.value  # Use distillation type as algorithm for routing

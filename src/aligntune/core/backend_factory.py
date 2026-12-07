@@ -68,6 +68,7 @@ from .rl.config import (
 )
 from .sft.config import SFTConfig, ModelConfig as SFTModelConfig, DatasetConfig as SFTDatasetConfig, TrainingConfig as SFTTrainingConfig, LoggingConfig as SFTLoggingConfig, EvaluationConfig as SFTEvaluationConfig
 from .long_context.rope_config import RopeConfig
+from .loop_refusals import is_dory_checkpoint
 
 # Distillation config - optional dependency
 try:
@@ -412,15 +413,40 @@ def _unsloth_refuses_tokenizer(name_or_path, trust_remote_code=False) -> bool:
     return result["reason"] is not None and not result["changed"]
 
 
-def _recommended_backend(training_type, algorithm=None, name_or_path=None, trust_remote_code=False) -> "BackendConfig":
-    """backend="auto": the recommended backend, but TRL when Unsloth would refuse the tokenizer.
-
-    TRL trains these models with pad = eos. An explicit backend="unsloth" never
-    comes here.
-    """
+def _unsloth_incompatibility(training_type, config, name_or_path, trust_remote_code) -> Optional[str]:
+    """Why Unsloth cannot train this run, as far as it shows before anything loads (None: no reason found)."""
+    if not _unsloth_could_run():
+        return None
+    model = getattr(config, "model", None)
+    model_name = getattr(model, "name_or_path", None) or getattr(model, "student_model", None)
+    if model_name:
+        init = getattr(model, "model_init_kwargs", None) or {}
+        if is_dory_checkpoint(model_name, **{k: init[k] for k in ("revision", "token") if init.get(k)}):
+            return f"{model_name} is a Dory model, whose per-vocab logit scale Unsloth's fused loss may skip"
+    if training_type == TrainingType.SFT and config is not None:
+        loop = getattr(model, "loop", None) or {}
+        if loop.get("sampling") or loop.get("adapter_dropout"):
+            return "only the TRL SFT trainer applies model.loop.sampling and adapter_dropout"
+        if getattr(config.train, "resume_from_checkpoint", None):
+            return "only the TRL SFT trainer resumes from a checkpoint"
+        task = config.dataset.task_type
+        if task not in (TaskType.SFT, TaskType.PRETRAINING, TaskType.INSTRUCTION_FOLLOWING):
+            return f"the Unsloth backend has no trainer of its own for task_type '{task.value}'"
     if _unsloth_refuses_tokenizer(name_or_path, trust_remote_code):
-        reason = f"Unsloth has no usable pad token for {name_or_path}"
-        logger.warning(f"backend='auto': {reason}, so using TRL. Pass backend='unsloth' to force it.")
+        return f"Unsloth has no usable pad token for {name_or_path}"
+    return None
+
+
+def _recommended_backend(training_type, algorithm=None, name_or_path=None, trust_remote_code=False,
+                         config=None) -> "BackendConfig":
+    """backend="auto": the recommended backend, but TRL when Unsloth cannot train this run.
+
+    Runs before Unsloth is imported (importing it patches TRL). An explicit
+    backend="unsloth" never comes here.
+    """
+    reason = _unsloth_incompatibility(training_type, config, name_or_path, trust_remote_code)
+    if reason:
+        logger.warning(f"backend='auto': {reason}, so using TRL.")
         return BackendConfig(training_type, BackendType.TRL, algorithm, reason=reason)
     if algorithm is None:
         return BackendFactory.get_recommended_backend(training_type)
@@ -489,18 +515,36 @@ def _settle_backend(config, backend_config: "BackendConfig") -> "BackendConfig":
     """The backend this run uses, recorded for ``config`` (see ``backend_choice``).
 
     A named Unsloth backend that cannot be used is an ImportError, or with
-    ``allow_backend_fallback=True`` the TRL backend, announced and recorded.
+    ``allow_backend_fallback=True`` the TRL backend, announced and recorded. One
+    that ``backend="auto"`` chose becomes TRL the same way.
     """
-    from .backend_choice import backend_fallback, record_backend
+    from .backend_choice import backend_fallback, fallback_allowed, record_backend
 
     used = backend_config.backend.value
     record_backend(config, "auto" if backend_config.reason else used, used, backend_config.reason)
-    if backend_config.backend == BackendType.UNSLOTH and not _check_unsloth_available():
+    if backend_config.backend != BackendType.UNSLOTH:
+        return backend_config
+
+    reason, fix, error = None, "", RuntimeError
+    # A named backend that may fall back: do it before loading, where the reason already shows.
+    # (The Unsloth classification trainers load without Unsloth and say so themselves.)
+    task = getattr(getattr(config, "dataset", None), "task_type", None)
+    if fallback_allowed(config) and task not in (TaskType.TEXT_CLASSIFICATION, TaskType.TOKEN_CLASSIFICATION):
+        model = getattr(config, "model", None)
+        reason = _unsloth_incompatibility(
+            backend_config.training_type, config,
+            getattr(model, "tokenizer_name_or_path", None) or getattr(model, "name_or_path", None)
+            or getattr(model, "student_model", None),
+            getattr(model, "trust_remote_code", False),
+        )
+    if reason is None and not _check_unsloth_available():
         reason, fix = _unsloth_problem()
-        backend_fallback(config, f"The Unsloth backend cannot be used: {reason}.", "trl", fix=fix, error=ImportError)
-        _disable_unsloth_backend()
-        return replace(backend_config, backend=BackendType.TRL)
-    return backend_config
+        error = ImportError
+    if reason is None:
+        return backend_config
+    backend_fallback(config, f"The Unsloth backend cannot be used: {reason}.", "trl", fix=fix, error=error)
+    _disable_unsloth_backend()
+    return replace(backend_config, backend=BackendType.TRL)
 
 
 # Backend Management Functions
@@ -670,8 +714,12 @@ class BackendFactory:
         for backend in [BackendType.UNSLOTH, BackendType.TRL]:
             config = BackendConfig(training_type, backend, None if training_type == TrainingType.SFT else algorithm)
             if cls._is_backend_available(config):
-                config.reason = ("Unsloth is available" if backend == BackendType.UNSLOTH
-                                 else f"Unsloth cannot be used: {_unsloth_problem()[0]}")
+                if backend == BackendType.UNSLOTH:
+                    config.reason = "Unsloth is available"
+                elif (training_type, BackendType.UNSLOTH, config.algorithm) not in cls._backends:
+                    config.reason = "there is no Unsloth trainer for this method"
+                else:
+                    config.reason = f"Unsloth cannot be used: {_unsloth_problem()[0]}"
                 log = logger.info if backend == BackendType.UNSLOTH else logger.warning
                 log(f"backend='auto' chose {backend.value}: {config.reason}.")
                 return config
@@ -1248,6 +1296,7 @@ def create_sft_trainer(
             TrainingType.SFT,
             name_or_path=config.model.tokenizer_name_or_path or config.model.name_or_path,
             trust_remote_code=config.model.trust_remote_code,
+            config=config,
         )
     else:
         if hasattr(backend, 'value'):  # BackendType enum
@@ -1795,6 +1844,7 @@ def create_rl_trainer(
             TrainingType.RL, algorithm_enum,
             name_or_path=config.model.name_or_path,
             trust_remote_code=getattr(config.model, "trust_remote_code", False),
+            config=config,
         )
     else:
         if hasattr(backend, 'value'):  # BackendType enum
@@ -1965,7 +2015,10 @@ def create_distill_trainer(
 
     # Create backend config
     if backend == "auto":
-        backend_config = _recommended_backend(TrainingType.DISTILL, name_or_path=config.model.student_model)
+        backend_config = _recommended_backend(
+            TrainingType.DISTILL, distill_type.value,  # distill trainers are registered per method
+            name_or_path=config.model.student_model, config=config,
+        )
     else:
         if hasattr(backend, 'value'):  # BackendType enum
             backend_type = backend

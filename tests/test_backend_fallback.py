@@ -252,3 +252,175 @@ def test_create_embedding_trainer_tells_a_named_backend_from_the_default():
     assert create_embedding_trainer(model_id="tiny", device="cpu", backend="unsloth").config.backend_explicit
     named = create_embedding_trainer(config={"model_id": "tiny", "device": "cpu", "backend": "unsloth"})
     assert named.config.backend_explicit
+
+
+# --- backend="auto": an Unsloth incompatibility is never an error ---------------------------------
+
+@pytest.fixture
+def unsloth_installed(monkeypatch):
+    """As on a GPU machine with Unsloth: auto would pick it. Nothing imports it."""
+    f = _factory()
+    monkeypatch.setattr(f, "_unsloth_could_run", lambda: True)
+    monkeypatch.setattr(f, "_unsloth_refuses_tokenizer", lambda *args: False)
+    monkeypatch.setattr(f, "_enable_unsloth_backend", lambda: None)
+    monkeypatch.setattr(f.BackendFactory, "get_recommended_backend",
+                        lambda training_type, algorithm=None: f.BackendConfig(
+                            training_type, f.BackendType.UNSLOTH, algorithm, reason="Unsloth is available"))
+    return f
+
+
+@pytest.fixture
+def dory(tmp_path):
+    folder = tmp_path / "dory"
+    folder.mkdir()
+    (folder / "config.json").write_text('{"model_type": "dory"}')
+    return str(folder)
+
+
+def _assert_auto_used_trl(made, caplog, reason):
+    record = backend_choice.backend_record(made.config)
+    assert record["backend_requested"] == "auto" and record["backend_used"] == "trl"
+    assert reason in record["auto_reason"]
+    assert reason in caplog.text and "so using TRL" in caplog.text
+
+
+@pytest.mark.parametrize("factory, kwargs, trainer", [
+    ("create_sft_trainer", {}, "TRLSFTTrainer"),
+    ("create_rl_trainer", {"algorithm": "dpo"}, "TRLDPOTrainer"),
+    ("create_rl_trainer", {"algorithm": "grpo"}, "TRLGRPOTrainer"),
+])
+def test_auto_uses_trl_for_dory(unsloth_installed, dory, tmp_path, caplog, factory, kwargs, trainer):
+    caplog.set_level(logging.WARNING)
+    made = getattr(unsloth_installed, factory)(model_name=dory, dataset_name="rows",
+                                              output_dir=str(tmp_path), **kwargs)
+    assert type(made).__name__ == trainer
+    _assert_auto_used_trl(made, caplog, "Dory model")
+
+
+def test_auto_from_a_yaml_file_and_distill_use_trl_for_dory(unsloth_installed, dory, tmp_path, caplog):
+    config = tmp_path / "run.yaml"
+    config.write_text(f"model:\n  name_or_path: {dory}\ndatasets:\n  - name: rows\n"
+                      f"logging:\n  output_dir: {tmp_path}\n")
+    caplog.set_level(logging.WARNING)
+    _assert_auto_used_trl(unsloth_installed.create_sft_trainer(config=str(config)), caplog, "Dory model")
+    made = unsloth_installed.create_distill_trainer(student_model=dory, teacher_model="t", backend="auto",
+                                                    output_dir=str(tmp_path))
+    _assert_auto_used_trl(made, caplog, "Dory model")
+
+
+@pytest.mark.parametrize("kwargs, reason", [
+    ({"loop": {"sampling": {"min_passes": 1, "max_passes": 2}}}, "model.loop.sampling"),
+    ({"resume_from_checkpoint": True}, "resumes from a checkpoint"),
+    ({"task_type": "chat_completion"}, "chat_completion"),
+    ({"task_type": "text_classification"}, "text_classification"),
+])
+def test_auto_uses_trl_for_what_only_trl_trains(unsloth_installed, tmp_path, caplog, kwargs, reason):
+    caplog.set_level(logging.WARNING)
+    made = unsloth_installed.create_sft_trainer(model_name="tiny", dataset_name="rows",
+                                                output_dir=str(tmp_path), **kwargs)
+    _assert_auto_used_trl(made, caplog, reason)
+
+
+def test_auto_picked_unsloth_that_then_fails_to_import(unsloth_installed, no_unsloth, tmp_path, caplog):
+    caplog.set_level(logging.WARNING)
+    made = unsloth_installed.create_sft_trainer(model_name="tiny", dataset_name="rows", output_dir=str(tmp_path))
+    assert type(made).__name__ == "TRLSFTTrainer"
+    assert "BACKEND FALLBACK (backend='auto')" in caplog.text
+    record = backend_choice.backend_record(made.config)
+    assert record["backend_requested"] == "auto" and record["backend_used"] == "trl"
+
+
+def test_auto_distill_without_unsloth(no_unsloth, tmp_path):
+    made = _factory().create_distill_trainer(student_model="s", teacher_model="t", backend="auto",
+                                             output_dir=str(tmp_path))
+    assert backend_choice.backend_record(made.config)["backend_used"] == "trl"
+
+    from aligntune.core.distill.trainer_factory import TrainerFactory
+
+    made.config.model.backend = "auto"
+    again = TrainerFactory.create_trainer(made.config)
+    assert backend_choice.backend_record(again.config)["backend_requested"] == "auto"
+
+
+@pytest.mark.parametrize("error", [ValueError, NotImplementedError])  # the second is a RuntimeError
+def test_a_model_unsloth_cannot_load_under_auto(monkeypatch, tmp_path, caplog, error):
+    from aligntune.core import model_loader
+    from aligntune.core.sft.config import DatasetConfig, ModelConfig, SFTConfig, TaskType
+
+    def refuse(*args, **kwargs):
+        raise error("this architecture is not supported")
+
+    monkeypatch.setitem(sys.modules, "unsloth", SimpleNamespace(
+        FastLanguageModel=SimpleNamespace(from_pretrained=refuse)))
+    monkeypatch.setattr(model_loader, "_unsloth_loop_model_type", lambda config: None)
+    load = model_loader.build_model
+    monkeypatch.setattr(model_loader, "build_model", lambda *a, **k: ("loaded", k["use_unsloth"]))
+    config = SFTConfig(model=ModelConfig(name_or_path=str(tmp_path)), dataset=DatasetConfig(name="rows"))
+    backend_choice.record_backend(config, "auto", "unsloth", "Unsloth is available")
+    caplog.set_level(logging.WARNING)
+    assert load(config, TaskType.SFT, use_unsloth=True) == ("loaded", False)
+    assert "BACKEND FALLBACK (backend='auto')" in caplog.text
+    record = backend_choice.backend_record(config)
+    assert record["backend_used"].startswith("transformers") and "not supported" in record["fallback_reason"]
+
+
+def test_a_reward_model_set_to_unsloth_still_errors_under_auto(no_unsloth):
+    from aligntune.core import model_loader
+
+    config = _config()
+    config.model.reward_value_loading_type = "unsloth"
+    backend_choice.record_backend(config, "auto", "unsloth", "Unsloth is available")
+    with pytest.raises(ImportError, match="reward_value_loading_type='unsloth'"):
+        model_loader.build_reward_model(config)
+
+
+@pytest.mark.parametrize("in_file, flags, expected", [
+    (False, [], "auto"),
+    (False, ["--backend", "unsloth"], "unsloth"),
+    (True, [], "auto"),
+    (True, ["--backend", "unsloth"], "unsloth"),
+])
+def test_cli_train_passes_the_backend_on(tmp_path, monkeypatch, in_file, flags, expected):
+    testing = pytest.importorskip("typer.testing")
+    from aligntune.cli import unified
+
+    seen = {}
+
+    def fake(**kwargs):
+        seen.update(kwargs.get("config") or kwargs)
+        return SimpleNamespace(train=lambda: {"training_time": 0.0, "model_path": "out"})
+
+    monkeypatch.setattr(unified, "create_sft_trainer", fake)
+    args = ["--model", "m", "--dataset", "d"]
+    if in_file:
+        (tmp_path / "run.yaml").write_text("model:\n  name_or_path: m\ndatasets:\n  - name: d\n")
+        args = ["--config", str(tmp_path / "run.yaml")]
+    result = testing.CliRunner().invoke(unified.app, ["train", *args, *flags])
+    assert result.exit_code == 0, result.output
+    assert seen["backend"] == expected
+
+
+@pytest.mark.parametrize("factory, kwargs, trainer", [
+    ("create_sft_trainer", {}, "TRLSFTTrainer"),
+    ("create_rl_trainer", {"algorithm": "dpo"}, "TRLDPOTrainer"),
+])
+def test_named_unsloth_on_dory_with_the_fallback_allowed_uses_trl(
+        unsloth_installed, dory, tmp_path, caplog, factory, kwargs, trainer):
+    caplog.set_level(logging.WARNING)
+    made = getattr(unsloth_installed, factory)(model_name=dory, dataset_name="rows", backend="unsloth",
+                                              output_dir=str(tmp_path), allow_backend_fallback=True, **kwargs)
+    assert type(made).__name__ == trainer
+    assert "BACKEND FALLBACK (allow_backend_fallback=True)" in caplog.text
+    record = backend_choice.backend_record(made.config)
+    assert record["backend_requested"] == "unsloth" and record["backend_used"] == "trl"
+    assert "Dory model" in record["fallback_reason"]
+
+
+def test_named_unsloth_on_dory_still_errors(dory):
+    from aligntune.core import model_loader
+    from aligntune.core.sft.config import DatasetConfig, ModelConfig, SFTConfig, TaskType
+
+    config = SFTConfig(model=ModelConfig(name_or_path=dory), dataset=DatasetConfig(name="rows"))
+    backend_choice.record_backend(config, "unsloth", "unsloth")
+    with pytest.raises(ValueError, match="use backend='trl'"):
+        model_loader.build_model(config, TaskType.SFT, use_unsloth=True)

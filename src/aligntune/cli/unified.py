@@ -1318,7 +1318,7 @@ def train(
             typer.echo(f"ALIGNTUNE - TRAINING CONFIGURATION")
             typer.echo("="*60)
             typer.echo(f"Algorithm: {algo.upper()}")
-            typer.echo(f"Backend: {backend_enum.value.upper()}")
+            typer.echo(f"Backend: {backend_str.upper()}")
             typer.echo(f"Model: {model_cfg.get('name_or_path')}")
             typer.echo(f"Dataset: {dataset_cfg.get('name')}")
             typer.echo(f"Output: {logging_cfg.get('output_dir', './output')}")
@@ -1332,6 +1332,7 @@ def train(
                 typer.echo(f"Accelerate config: {accelerate_config}")
 
             # Create trainer by passing config directly
+            final_config['backend'] = backend_str.lower()  # --backend wins over the file
             if algo == 'sft':
                 trainer = create_sft_trainer(config=final_config)
             else:
@@ -1764,7 +1765,7 @@ def train(
         typer.echo(f"ALIGNTUNE - TRAINING CONFIGURATION")
         typer.echo("="*60)
         typer.echo(f"Algorithm: {algo.upper()}")
-        typer.echo(f"Backend: {backend_enum.value.upper()}")
+        typer.echo(f"Backend: {backend_str.upper()}")
         typer.echo(f"Model: {model_cfg.get('name_or_path')}")
         typer.echo(f"Dataset: {dataset_cfg.get('name')}")
         typer.echo(f"Output: {logging_cfg.get('output_dir', './output')}")
@@ -1775,7 +1776,7 @@ def train(
             trainer = create_sft_trainer(
                 model_name=model_cfg['name_or_path'],
                 dataset_name=dataset_cfg['name'],
-                backend=backend,
+                backend=backend_str.lower(),
                 output_dir=logging_cfg.get('output_dir', './output'),
                 num_epochs=train_cfg.get('epochs', 3),
                 batch_size=train_cfg.get('per_device_batch_size', 4),
@@ -1792,7 +1793,7 @@ def train(
                 model_name=model_cfg['name_or_path'],
                 dataset_name=dataset_cfg['name'],
                 algorithm=algo,
-                backend=backend,
+                backend=backend_str.lower(),
                 output_dir=logging_cfg.get('output_dir', './output'),
                 num_epochs=train_cfg.get('epochs', 100),
                 max_steps=train_cfg.get('max_steps'),

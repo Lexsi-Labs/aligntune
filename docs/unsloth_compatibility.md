@@ -4,7 +4,7 @@ This document provides comprehensive information about Unsloth compatibility wit
 
 ## Overview
 
-Unsloth provides faster training with memory optimizations, but requires specific environment configurations. With `backend="auto"` AlignTune uses TRL when Unsloth cannot be used. `backend="unsloth"` that cannot be used is an error, unless you pass `allow_backend_fallback=True`.
+Unsloth provides faster training with memory optimizations, but requires specific environment configurations. With `backend="auto"` (the default) AlignTune does not use Unsloth where it cannot train the run, and says why (see [Backend Selection](getting-started/backend-selection.md#automatic-backend-selection)). `backend="unsloth"` that cannot be used is an error, unless you pass `allow_backend_fallback=True`.
 
 ## Supported Versions
 

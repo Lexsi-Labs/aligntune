@@ -111,7 +111,9 @@ print(format_depth_table(rows))
   Inkling's `<|message_model|>` marker. Recipe:
   `src/aligntune/recipes/configs/sft/inkling2_mini_qlora.yaml`.
 - Dory is refused on the Unsloth backend: Dory's lm_head applies a per-vocab
-  logit scale that Unsloth's fused loss may skip; use backend='trl'. The
+  logit scale that Unsloth's fused loss may skip; use backend='trl'.
+  `backend="auto"` (the default) trains Dory on TRL with a warning, and so does
+  `backend="unsloth"` with `allow_backend_fallback=True`. The
   refusal also runs before every trainer that calls
   `FastLanguageModel.from_pretrained` directly (counterfact GRPO, PACE, PPO,
   extraction and register SFT), reading
@@ -335,7 +337,8 @@ change the config, so set `model.loop` to match the card.
 
 ## Checks around training
 
-- **No silent backend switch.** `backend="unsloth"` (Inkling) without a usable Unsloth, or a model
+- **No silent backend switch.** `backend="auto"` never stops for an Unsloth incompatibility: it
+  trains without Unsloth, with a warning and a record. `backend="unsloth"` (Inkling) without a usable Unsloth, or a model
   Unsloth cannot load, stops with an error saying what failed and how to fix it.
   `allow_backend_fallback=True` lets the run continue on TRL or plain transformers, with a warning
   at setup and again when training ends, and `backend_requested`, `backend_used` and

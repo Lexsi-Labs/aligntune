@@ -13,10 +13,18 @@ DORY_UNSLOTH_MESSAGE = (
 def refuse_dory_on_unsloth(model_name, **hub_kwargs):
     """Raise before ``FastLanguageModel.from_pretrained`` loads a Dory checkpoint.
 
+    Call it before any try/except that falls back to another loader.
+    """
+    if is_dory_checkpoint(model_name, **hub_kwargs):
+        raise ValueError(DORY_UNSLOTH_MESSAGE)
+
+
+def is_dory_checkpoint(model_name, **hub_kwargs) -> bool:
+    """Whether the checkpoint's ``config.json`` says it is a Dory model.
+
     Reads ``config.json`` as plain JSON (local folder, or the Hub file with
-    ``hub_kwargs`` such as revision/token), so no repository code runs. Call it
-    before any try/except that falls back to another loader. An unreadable
-    config (``OSError``, e.g. a gated mirror without a token) is let through;
+    ``hub_kwargs`` such as revision/token), so no repository code runs. An unreadable
+    config (``OSError``, e.g. a gated mirror without a token) counts as not Dory;
     Unsloth then reports its own error when it reads the same config.
     """
     import json
@@ -33,12 +41,11 @@ def refuse_dory_on_unsloth(model_name, **hub_kwargs):
     except (OSError, ValueError) as exc:
         # ponytail: unreadable config is not checked; add a post-load check on model.config if gated Dory mirrors appear
         logger.warning("Could not read the config of %s to check for Dory: %s", model_name, exc)
-        return
+        return False
     text_config = data.get("text_config")
     types = {
         data.get("model_type"),
         text_config.get("model_type") if isinstance(text_config, dict) else None,
     }
-    if "dory" in types:
-        raise ValueError(DORY_UNSLOTH_MESSAGE)
+    return "dory" in types
 

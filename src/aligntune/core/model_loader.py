@@ -332,13 +332,7 @@ def build_model(
                         **model_kwargs,
                         **revision_kwargs,
                     )
-            except (SyntaxError, RuntimeError) as e:
-                if "unsloth_compiled_module" in str(e) or "unexpected indent" in str(e).lower():
-                    raise RuntimeError(
-                        f"Unsloth compilation error: {e}\n"
-                        f"Please clear the Unsloth cache (rm -rf ~/.cache/unsloth/) and retry."
-                    ) from e
-                raise
+            # First: NotImplementedError is a RuntimeError, which the clause below would take.
             except (AssertionError, ValueError, NotImplementedError) as e:
                 error_str = str(e).lower()
                 if "not supported" in error_str or "unsloth does not support" in error_str or "architecture" in error_str:
@@ -358,6 +352,13 @@ def build_model(
                         apply_peft=apply_peft,
                         is_reference=is_reference,
                     )
+                raise
+            except (SyntaxError, RuntimeError) as e:
+                if "unsloth_compiled_module" in str(e) or "unexpected indent" in str(e).lower():
+                    raise RuntimeError(
+                        f"Unsloth compilation error: {e}\n"
+                        f"Please clear the Unsloth cache (rm -rf ~/.cache/unsloth/) and retry."
+                    ) from e
                 raise
 
             # Re-check on what was loaded: the pre-load config may have been unreadable.
@@ -900,6 +901,7 @@ def build_reward_model(config: Any) -> Any:
                 "transformers for the reward model",
                 fix=f"Set reward_value_loading_type='standard', or install Unsloth. {UNSLOTH_INSTALL_HINT}",
                 error=ImportError,
+                named=True,
             )
             loading_type = 'standard'
             

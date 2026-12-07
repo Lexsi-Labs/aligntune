@@ -6,7 +6,8 @@ failed and how to fix it. ``allow_backend_fallback=True`` (a training setting, d
 the run go on with TRL or plain transformers instead: a WARNING at setup, the same reminder when
 training ends, and ``backend_requested``, ``backend_used`` and ``fallback_reason`` in the run's
 provenance record (``lexsi_provenance.json``). ``backend="auto"`` records its choice and the reason
-for it (``auto_reason``) the same way.
+for it (``auto_reason``) the same way, and never stops for an Unsloth incompatibility: nobody asked
+for Unsloth, so the run goes on without it, with the same WARNING, reminder and record.
 
 The record is kept per config object (the factory, the model loaders and the trainer share the run's
 config), not as an attribute on it, so saved configs are unchanged.
@@ -83,8 +84,15 @@ def announce_switch(config: Any, used: str, reason: str, requested: Optional[str
     logger.warning(f"{label}: {reason} This run uses {used}.")
 
 
-def backend_fallback(config: Any, failed: str, used: str, fix: str = "", error: type = RuntimeError) -> None:
-    """Unsloth was asked for and ``failed``. Raise ``error``, unless ``allow_backend_fallback`` is on."""
+def backend_fallback(config: Any, failed: str, used: str, fix: str = "", error: type = RuntimeError,
+                     named: bool = False) -> None:
+    """Unsloth ``failed``. Raise ``error``, unless ``backend="auto"`` chose it or ``allow_backend_fallback`` is on.
+
+    ``named``: a setting of its own asked for Unsloth here, so ``backend="auto"`` does not excuse it.
+    """
+    if not named and backend_record(config).get("backend_requested") == "auto":
+        announce_switch(config, used, failed, label="BACKEND FALLBACK (backend='auto')")
+        return
     if not fallback_allowed(config):
         raise error(
             " ".join(part for part in (failed, fix) if part)
