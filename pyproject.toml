@@ -91,7 +91,7 @@ dependencies = [
     # 5.16 is the first release whose Gemma 3 config with use_bidirectional_attention
     # reloads to the sliding_window it was saved with (huggingface/transformers#47940).
     # 5.24.1 is needed for the Dory static-cache fix.
-    "transformers==5.24.1",
+    "transformers==5.26.0",
     # unsloth (2026.11.13) declares <5.0.0 (excluding 4.0.x, 4.1.0, 4.4.x and
     # 4.5.0) and unsloth_zoo <=5.2.0. The floor is 5.0.1 to clear published
     # advisories. Not verified against unsloth's actual (not just declared)
@@ -217,7 +217,7 @@ curation = ["curatorkit[all]"]
 # Linux + CUDA only. Depends on vllm directly, not on trl[vllm]: trl 1.15 accepts
 # vllm>=0.21.0,<=0.31.0; the cap stays at 0.23.0, the newest release resolved with
 # the transformers pin above.
-vllm = ["vllm>=0.21.0,<=0.23.0"]
+vllm = ["vllm>=0.21.0,<=0.34.0"]
 # TRL: the same pin as in `dependencies`, so a plain install is unchanged. The
 # extra exists so the name is stable if TRL later moves out of the base install.
 trl = ["trl==1.15.0"]
@@ -237,7 +237,7 @@ unsloth = [
     "json5",
     "structlog",
     "einops",
-    "typer<0.29",
+    "typer<0.30",
 ]
 all = ["aligntune[vllm,eval,wandb,tokenizer,unsloth]"]
 dev = [
