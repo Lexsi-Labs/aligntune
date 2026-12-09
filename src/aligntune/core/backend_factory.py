@@ -790,7 +790,12 @@ class BackendFactory:
         key = (backend_config.training_type, backend_config.backend, backend_config.algorithm)
         
         if key not in cls._backends:
-            raise ValueError(f"No backend registered for {key}")
+            training_type, backend, algorithm = key
+            available = sorted({str(k[2]) for k in cls._backends if k[0] == training_type and k[1] == backend and k[2]})
+            raise ValueError(
+                f"No {training_type.value} trainer for '{algorithm}' on the {backend.value} backend in this release."
+                + (f" Available: {', '.join(available)}." if available else "")
+            )
         
         trainer_class = cls._backends[key]
         
