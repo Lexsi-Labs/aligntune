@@ -413,6 +413,26 @@ def _unsloth_refuses_tokenizer(name_or_path, trust_remote_code=False) -> bool:
     return result["reason"] is not None and not result["changed"]
 
 
+def _cannot_checkpoint(name_or_path, trust_remote_code=False) -> bool:
+    """True when transformers says this architecture has no gradient checkpointing, which Unsloth turns on.
+
+    Unsloth refuses such a model when it loads it (OpenAI-GPT, CTRL, XLNet). Asked from the config alone,
+    before Unsloth is imported (importing it patches TRL) and before any weights load.
+    """
+    if not name_or_path:
+        return False
+    try:
+        from transformers import AutoConfig, AutoModelForCausalLM
+
+        config = AutoConfig.from_pretrained(name_or_path, trust_remote_code=trust_remote_code)
+        mapping = AutoModelForCausalLM._model_mapping
+        model_class = mapping[type(config)] if type(config) in mapping else None
+    except Exception as e:  # can't tell: leave the choice to get_recommended_backend
+        logger.debug(f"Gradient-checkpointing pre-check skipped for {name_or_path}: {e}")
+        return False
+    return model_class is not None and getattr(model_class, "supports_gradient_checkpointing", True) is False
+
+
 def _unsloth_incompatibility(training_type, config, name_or_path, trust_remote_code) -> Optional[str]:
     """Why Unsloth cannot train this run, as far as it shows before anything loads (None: no reason found)."""
     if not _unsloth_could_run():
@@ -434,6 +454,8 @@ def _unsloth_incompatibility(training_type, config, name_or_path, trust_remote_c
             return f"the Unsloth backend has no trainer of its own for task_type '{task.value}'"
     if _unsloth_refuses_tokenizer(name_or_path, trust_remote_code):
         return f"Unsloth has no usable pad token for {name_or_path}"
+    if _cannot_checkpoint(name_or_path or model_name, trust_remote_code):
+        return f"{name_or_path or model_name} does not support gradient checkpointing, which Unsloth turns on"
     return None
 
 

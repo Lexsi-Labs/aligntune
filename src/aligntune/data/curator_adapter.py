@@ -29,8 +29,9 @@ class CuratorAdapterResult:
 def _with_stable_ids(dataset: Dataset) -> Dataset:
     """Return a copy with a unique ``id`` column required by CuratorKIT."""
     if "id" in dataset.column_names:
-        existing_ids = [str(value) for value in dataset["id"]]
-        if len(existing_ids) == len(set(existing_ids)):
+        # CuratorKIT replaces a falsy id (0, "") with a random one, which then matches no source row.
+        existing_ids = dataset["id"]
+        if all(existing_ids) and len({str(value) for value in existing_ids}) == len(existing_ids):
             return dataset
 
     if "_aligntune_original_id" in dataset.column_names:
@@ -94,9 +95,9 @@ def curate_split(
         from curatorkit import Curator, CuratorConfig
     except ImportError as exc:
         raise ImportError(
-            "CuratorKIT is required for dataset curation. "
-            "Install it with `pip install \"aligntune[curation]\"` (CuratorKIT is under the "
-            "Lexsi Labs Source Available License, noncommercial)."
+            "CuratorKIT is required for dataset curation and installs with AlignTune; reinstall it with "
+            "`pip install \"curatorkit[connectors]\"` (CuratorKIT is under the Lexsi Labs Source Available "
+            "License, noncommercial)."
         ) from exc
 
     if preprocessing_batched:

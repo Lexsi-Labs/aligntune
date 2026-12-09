@@ -55,15 +55,34 @@ class UnslothEmbeddingTrainer(STTrainerBase):
         else:
             from aligntune.backends.unsloth.patches import keep_modules_without_files
 
-            with keep_modules_without_files():
-                model = fast.from_pretrained(
-                    model_name=self.config.model_id,
-                    max_seq_length=self.config.max_seq_length,
-                    pooling_mode=self.config.pooling,
-                    load_in_4bit=self.config.load_in_4bit,
-                    load_in_16bit=not self.config.load_in_4bit,
-                    full_finetuning=not self.config.use_lora,
-                    dtype=dtype,
+            try:
+                with keep_modules_without_files():
+                    model = fast.from_pretrained(
+                        model_name=self.config.model_id,
+                        max_seq_length=self.config.max_seq_length,
+                        pooling_mode=self.config.pooling,
+                        load_in_4bit=self.config.load_in_4bit,
+                        load_in_16bit=not self.config.load_in_4bit,
+                        full_finetuning=not self.config.use_lora,
+                        dtype=dtype,
+                    )
+            except (AssertionError, ValueError, NotImplementedError) as exc:
+                # Unsloth has no support for this architecture. A plain SentenceTransformer cannot do 4-bit.
+                text = str(exc).lower()
+                unsupported = "not supported" in text or "unsloth does not support" in text or "architecture" in text
+                named = getattr(self.config, "backend_explicit", False)
+                if not unsupported or self.config.load_in_4bit or (named and not self.config.allow_backend_fallback):
+                    raise
+                from aligntune.core.backend_choice import announce_switch
+
+                announce_switch(
+                    self.config, "st", f"Unsloth could not load '{self.config.model_id}': {exc}.",
+                    requested="unsloth" if named else "unsloth (default)",
+                )
+                fast = None
+                model = _load_plain(
+                    self.config.model_id, device, dtype,
+                    self.config.max_seq_length, self.config.pooling,
                 )
         if self.config.use_lora:
             from aligntune.core.peft.factory import PEFTFactory

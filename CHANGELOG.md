@@ -9,6 +9,13 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 
 ## [Unreleased]
 
+### Fixed
+- DPO-family (DPO, ORPO, SimPO) data where every row has `prompt` and replies as message lists was flattened to plain text during curation, so the chat template was never applied. It now stays as messages, so results on such data differ from earlier versions. Anything else (no `prompt` column, or any row that is text) is unchanged, with a warning if only some rows are messages, as is data run through your own `processing_fn`.
+- `aligntune train --max-samples` (and any config key that is also a trainer argument) no longer fails with "multiple values for keyword argument".
+- Dense text embeddings: a model Unsloth cannot load now trains as a plain Sentence Transformers model, with a warning, unless you named `backend="unsloth"` or asked for 4-bit.
+- The Dory case study sends its DPO pairs as messages.
+- `backend="auto"`: a model whose architecture has no gradient checkpointing (OpenAI-GPT, CTRL, XLNet and a few other legacy ones), which Unsloth refuses, now trains on TRL instead of stopping PPO, PACE and counterfactual GRPO. The Unsloth PPO trainer loads its reward, value and reference models without Unsloth where it refuses a model, and its plain-transformers reward and value loaders no longer pass `load_in_4bit`, which transformers 5 rejects.
+
 ## [0.2.1] — 2026-12-07
 
 The first PyPI release of the changes below: PyPI does not accept a file named for 0.2.0, so there is no 0.2.0 package.

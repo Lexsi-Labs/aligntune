@@ -305,6 +305,44 @@ class DataManager:
 
         return dataset.map(flatten_row, desc="Flattening chat-format columns for curation")
 
+    _CHAT_COLUMNS = ("prompt", "chosen", "rejected", "completion")
+
+    def _chat_columns(self, dataset: Dataset) -> list:
+        """Preference columns to hand on as message lists. Only when every row has all of them as message
+        lists; otherwise the dataset stays flattened text, as before."""
+        if self.task_type not in (TaskType.DPO,):
+            return []
+        wanted = ("prompt", "chosen", "rejected")
+        if len(dataset) == 0 or not set(wanted) <= set(dataset.column_names):
+            return []
+        clean = other = 0
+        for row in dataset.select_columns(list(wanted)):
+            values = self._replies_only(row, wanted)
+            if all(isinstance(v, list) and v and all(isinstance(t, dict) and "content" in t for t in v)
+                   for v in values.values()):
+                clean += 1
+            else:
+                other += 1
+        if clean and other:
+            logger.warning("%d of %d rows are not message lists, so this dataset is trained as plain text, "
+                           "without the chat template.", other, clean + other)
+        return list(wanted) if not other else []
+
+    @staticmethod
+    def _replies_only(row: Dict[str, Any], columns) -> Dict[str, Any]:
+        """``columns`` of one row. Turns that chosen and rejected both repeat are the prompt: dropped from
+        them (and used as the prompt when it is blank), as in the flattened copy CuratorKIT sees."""
+        values = {c: row[c] for c in columns}
+        chosen, rejected = values.get("chosen"), values.get("rejected")
+        if isinstance(chosen, list) and isinstance(rejected, list) and chosen and rejected:
+            shared = 0
+            while shared < min(len(chosen), len(rejected)) - 1 and chosen[shared] == rejected[shared]:
+                shared += 1
+            if shared:
+                values["prompt"] = values.get("prompt") or chosen[:shared]
+                values["chosen"], values["rejected"] = chosen[shared:], rejected[shared:]
+        return values
+
     def _run_curator(self, dataset: Dataset) -> Dataset:
         """Run CuratorKIT and return canonical or source-preserving rows."""
         # CuratorKIT's format validators require plain text, but trainers such
@@ -313,6 +351,10 @@ class DataManager:
         # accepted-row restoration; otherwise the message structure would be
         # irreversibly converted to a string before the trainer sees it.
         source_dataset = dataset
+        # CuratorKIT sees flattened text; message lists go back into its output below, because the
+        # trainers apply the chat template only to message lists. A user processing function runs
+        # inside CuratorKIT, so with one its output is kept as it is.
+        chat_columns = [] if self.user_processing_fn is not None else self._chat_columns(source_dataset)
         curator_dataset = self._flatten_chat_format_columns(dataset)
         curator_format = self.expected_format or (
             "alpaca"
@@ -344,7 +386,18 @@ class DataManager:
             )
         )
         if not self.keep_columns and not preserve_sft_conversations:
-            return self._canonical_dataset(result.passed)
+            canonical_dataset = self._canonical_dataset(result.passed)
+            if not chat_columns or len(canonical_dataset) == 0:
+                return canonical_dataset
+            originals = restore_accepted_rows(source_dataset, result.accepted_ids)
+            if len(originals) != len(canonical_dataset):
+                raise RuntimeError("CuratorKIT accepted-row count does not match restored-row count")
+            values = [self._replies_only(row, chat_columns) for row in originals]
+            for column in chat_columns:
+                if column in canonical_dataset.column_names:
+                    canonical_dataset = canonical_dataset.remove_columns(column)
+                canonical_dataset = canonical_dataset.add_column(column, [value[column] for value in values])
+            return canonical_dataset
 
         # Keep original requested columns, then add Curator's canonical fields
         # so ColumnMapper can still produce the trainer schema.
@@ -382,6 +435,8 @@ class DataManager:
                     and len(row.get(key)) > 0
                 )
             }
+            if chat_columns:
+                canonical = {**canonical, **self._replies_only(row, chat_columns)}
             row.update(canonical)
             return row
 

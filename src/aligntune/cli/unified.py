@@ -1771,41 +1771,40 @@ def train(
         typer.echo(f"Output: {logging_cfg.get('output_dir', './output')}")
         typer.echo("="*60 + "\n")
         
-        # Create trainer
+        # Create trainer. Every config value is passed on; the ones named here win, so a key that is also
+        # a named argument (max_samples, output_dir, ...) is not passed twice.
         if algo == 'sft':
-            trainer = create_sft_trainer(
-                model_name=model_cfg['name_or_path'],
-                dataset_name=dataset_cfg['name'],
-                backend=backend_str.lower(),
-                output_dir=logging_cfg.get('output_dir', './output'),
-                num_epochs=train_cfg.get('epochs', 3),
-                batch_size=train_cfg.get('per_device_batch_size', 4),
-                learning_rate=train_cfg.get('learning_rate', 2e-4),
-                max_seq_length=model_cfg.get('max_seq_length', 512),
-                max_samples=dataset_cfg.get('max_samples'),
-                system_prompt=dataset_cfg.get('system_prompt'),
-                config=None,  # Already processed
-                # Pass ALL parameters from config
-                **{**model_cfg, **dataset_cfg, **train_cfg, **logging_cfg, **eval_cfg}
-            )
+            trainer = create_sft_trainer(**{
+                **model_cfg, **dataset_cfg, **train_cfg, **logging_cfg, **eval_cfg,
+                "model_name": model_cfg['name_or_path'],
+                "dataset_name": dataset_cfg['name'],
+                "backend": backend_str.lower(),
+                "output_dir": logging_cfg.get('output_dir', './output'),
+                "num_epochs": train_cfg.get('epochs', 3),
+                "batch_size": train_cfg.get('per_device_batch_size', 4),
+                "learning_rate": train_cfg.get('learning_rate', 2e-4),
+                "max_seq_length": model_cfg.get('max_seq_length', 512),
+                "max_samples": dataset_cfg.get('max_samples'),
+                "system_prompt": dataset_cfg.get('system_prompt'),
+                "config": None,  # Already processed
+            })
         else:
-            trainer = create_rl_trainer(
-                model_name=model_cfg['name_or_path'],
-                dataset_name=dataset_cfg['name'],
-                algorithm=algo,
-                backend=backend_str.lower(),
-                output_dir=logging_cfg.get('output_dir', './output'),
-                num_epochs=train_cfg.get('epochs', 100),
-                max_steps=train_cfg.get('max_steps'),
-                batch_size=train_cfg.get('per_device_batch_size', 4),
-                learning_rate=train_cfg.get('learning_rate', 2e-4),
-                max_seq_length=model_cfg.get('max_seq_length', 512),
-                max_samples=dataset_cfg.get('max_samples'),
-                system_prompt=dataset_cfg.get('system_prompt'),
-                config=None,  # Already processed
-                # Pass ALL parameters from config
-                **{**model_cfg, **dataset_cfg, **train_cfg, **logging_cfg}
-            )
+            trainer = create_rl_trainer(**{
+                **model_cfg, **dataset_cfg, **train_cfg, **logging_cfg,
+                "model_name": model_cfg['name_or_path'],
+                "dataset_name": dataset_cfg['name'],
+                "algorithm": algo,
+                "backend": backend_str.lower(),
+                "output_dir": logging_cfg.get('output_dir', './output'),
+                "num_epochs": train_cfg.get('epochs', 100),
+                "max_steps": train_cfg.get('max_steps'),
+                "batch_size": train_cfg.get('per_device_batch_size', 4),
+                "learning_rate": train_cfg.get('learning_rate', 2e-4),
+                "max_seq_length": model_cfg.get('max_seq_length', 512),
+                "max_samples": dataset_cfg.get('max_samples'),
+                "system_prompt": dataset_cfg.get('system_prompt'),
+                "config": None,  # Already processed
+            })
         
         # Start training
         typer.echo("Starting training...")

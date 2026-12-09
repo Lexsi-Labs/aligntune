@@ -424,3 +424,137 @@ def test_named_unsloth_on_dory_still_errors(dory):
     backend_choice.record_backend(config, "unsloth", "unsloth")
     with pytest.raises(ValueError, match="use backend='trl'"):
         model_loader.build_model(config, TaskType.SFT, use_unsloth=True)
+
+
+def test_embedding_model_unsloth_cannot_load_falls_back_unless_named(monkeypatch, caplog):
+    from aligntune.backends.unsloth.embedding import embedding
+    from aligntune.core.embedding import EmbeddingConfig
+
+    class Refuses:
+        @staticmethod
+        def from_pretrained(**kwargs):
+            raise ValueError("this architecture is not supported")
+
+    def config(**options):
+        return EmbeddingConfig(model_id="tiny", device="cpu", use_lora=False, **options)
+
+    monkeypatch.setattr(embedding, "resolve_device", lambda device: "cuda")
+    monkeypatch.setattr(embedding, "_fast_sentence_transformer", lambda *args, **kwargs: Refuses)
+    monkeypatch.setattr(embedding, "_load_plain", lambda *args, **kwargs: "plain model")
+    default = config()
+    caplog.set_level(logging.WARNING)
+    assert embedding.UnslothEmbeddingTrainer(default)._load_model() == "plain model"
+    assert "BACKEND SWITCH" in caplog.text
+    assert backend_choice.backend_record(default)["backend_used"] == "st"
+    with pytest.raises(ValueError, match="not supported"):  # named: Unsloth's error
+        embedding.UnslothEmbeddingTrainer(config(backend="unsloth"))._load_model()
+
+
+# --- trainers that call Unsloth's loader themselves (PPO, PACE, counterfactual GRPO) -----------------
+
+def _refusing_unsloth(monkeypatch, message="OpenAIGPTLMHeadModel does not support this architecture yet"):
+    def refuse(*args, **kwargs):
+        raise ValueError(message)
+
+    loader = SimpleNamespace(from_pretrained=refuse)
+    monkeypatch.setitem(sys.modules, "unsloth", SimpleNamespace(FastLanguageModel=loader, FastModel=loader))
+    return loader
+
+
+@pytest.mark.parametrize("requested, allow, named, outcome", [
+    ("auto", False, False, "falls back"),
+    ("unsloth", True, False, "falls back"),
+    ("unsloth", False, False, "errors"),
+    ("auto", False, True, "errors"),  # reward_value_loading_type='unsloth' names it
+])
+def test_load_with_unsloth_goes_on_without_it_only_where_allowed(monkeypatch, requested, allow, named, outcome):
+    from aligntune.core.model_loader import load_with_unsloth
+
+    loader = _refusing_unsloth(monkeypatch)
+    config = _config(allow_backend_fallback=allow)
+    backend_choice.record_backend(config, requested, "unsloth")
+    if outcome == "errors":
+        with pytest.raises(RuntimeError, match="Unsloth could not load 'm'.*allow_backend_fallback=True"):
+            load_with_unsloth(config, "m", loader=loader, named=named)
+    else:
+        assert load_with_unsloth(config, "m", loader=loader, named=named) is None
+        assert backend_choice.backend_record(config)["backend_used"].startswith("transformers")
+
+
+def test_load_with_unsloth_returns_what_loads_and_raises_other_errors(monkeypatch):
+    from aligntune.core.model_loader import load_with_unsloth
+
+    config = _config()
+    got = load_with_unsloth(config, "m", loader=SimpleNamespace(from_pretrained=lambda **k: ("model", k)), x=1)
+    assert got == ("model", {"model_name": "m", "x": 1})
+    backend_choice.record_backend(config, "auto", "unsloth")
+    loader = _refusing_unsloth(monkeypatch, "the gate is not yet open")  # "not yet", not a refusal of the model
+    with pytest.raises(ValueError, match="gate"):
+        load_with_unsloth(config, "m", loader=loader)
+
+
+def _ppo_trainer(monkeypatch, backend_requested):
+    """An Unsloth PPO trainer shell whose Unsloth refuses every model (no GPU, nothing loads)."""
+    _refusing_unsloth(monkeypatch)
+    try:
+        ppo = importlib.import_module("aligntune.backends.unsloth.rl.ppo.ppo")
+    except ImportError as e:
+        pytest.skip(f"needs the trainer's own imports: {e}")
+    config = _Config(model=SimpleNamespace(reward_value_loading_type=None), train=SimpleNamespace())
+    backend_choice.record_backend(config, backend_requested, "unsloth")
+    trainer = object.__new__(ppo.UnslothPPOTrainer)
+    trainer.config = config
+    seen = []
+    monkeypatch.setattr(trainer, "_load_value_model_standard", lambda name: seen.append(name), raising=False)
+    return trainer, seen
+
+
+def test_ppo_loads_its_value_model_without_unsloth_under_auto(monkeypatch):
+    trainer, seen = _ppo_trainer(monkeypatch, "auto")
+    trainer._load_value_model_unsloth("m", 64, {})
+    assert seen == ["m"]
+
+
+def test_ppo_value_model_still_errors_for_a_named_backend_or_loading_type(monkeypatch):
+    trainer, seen = _ppo_trainer(monkeypatch, "unsloth")
+    with pytest.raises(RuntimeError, match="Unsloth could not load 'm'"):
+        trainer._load_value_model_unsloth("m", 64, {})
+    trainer, seen = _ppo_trainer(monkeypatch, "auto")
+    trainer.config.model.reward_value_loading_type = "unsloth"  # names Unsloth for this model
+    with pytest.raises(RuntimeError, match="Unsloth could not load 'm'"):
+        trainer._load_value_model_unsloth("m", 64, {})
+    assert seen == []
+
+
+@pytest.fixture
+def no_checkpointing(tmp_path):
+    """A model folder whose architecture (OpenAI-GPT) has no gradient checkpointing, as Unsloth refuses."""
+    transformers = pytest.importorskip("transformers")
+    folder = tmp_path / "openai-gpt"
+    transformers.OpenAIGPTConfig(n_layer=1, n_head=1, n_embd=8).save_pretrained(folder)
+    return str(folder)
+
+
+@pytest.mark.parametrize("factory, kwargs, trainer", [
+    ("create_sft_trainer", {}, "TRLSFTTrainer"),
+    ("create_rl_trainer", {"algorithm": "grpo"}, "TRLGRPOTrainer"),
+    ("create_rl_trainer", {"algorithm": "pace"}, "TRLPaceTrainer"),
+])
+def test_auto_uses_trl_for_a_model_without_gradient_checkpointing(
+        unsloth_installed, no_checkpointing, tmp_path, caplog, factory, kwargs, trainer):
+    """Unsloth refuses such a model at load time, too late for trainers that go on only with Unsloth's patched TRL."""
+    caplog.set_level(logging.WARNING)
+    made = getattr(unsloth_installed, factory)(model_name=no_checkpointing, dataset_name="rows",
+                                              output_dir=str(tmp_path), **kwargs)
+    assert type(made).__name__ == trainer
+    _assert_auto_used_trl(made, caplog, "does not support gradient checkpointing")
+
+
+def test_a_model_with_gradient_checkpointing_is_not_held_back(tmp_path):
+    transformers = pytest.importorskip("transformers")
+    f = _factory()
+    folder = tmp_path / "gpt2"
+    transformers.GPT2Config(n_layer=1, n_head=1, n_embd=8).save_pretrained(folder)
+    assert not f._cannot_checkpoint(str(folder))
+    assert not f._cannot_checkpoint(None) and not f._cannot_checkpoint(str(tmp_path / "missing"))  # can't tell
+

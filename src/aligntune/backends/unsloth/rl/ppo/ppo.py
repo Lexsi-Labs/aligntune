@@ -244,6 +244,14 @@ try:
 except Exception as e:
     logger.warning(f"Could not patch PolicyAndValueWrapper: {e}")
 
+def _quantization_kwargs(quantization) -> Dict[str, Any]:
+    """``quantization_config`` for a transformers load: transformers 5 no longer takes ``load_in_4bit`` there."""
+    from aligntune.core.model_loader import _build_bnb_quantization_config
+
+    config = _build_bnb_quantization_config(quantization or {})
+    return {"quantization_config": config} if config is not None else {}
+
+
 class UnslothPPOTrainer(TrainerBase):
     """PPO trainer with hybrid Unsloth architecture.
     
@@ -350,6 +358,15 @@ class UnslothPPOTrainer(TrainerBase):
         logger.info(f"Using Unsloth loading for decoder model: {model_name}")
         return 'unsloth'
     
+    def _reward_value_unsloth(self, model_name: str, **kwargs):
+        """The reward or value backbone through Unsloth, or None when it refuses the model (see load_with_unsloth)."""
+        from aligntune.core.model_loader import load_with_unsloth
+
+        named = self._get_config_value(self.config.model, "reward_value_loading_type", None) == "unsloth"
+        return load_with_unsloth(
+            self.config, model_name, loader=FastLanguageModel, named=named, **kwargs
+        )
+
     def _load_reward_value_models_unsloth(self, model_name: str, max_seq_length: int, quantization: dict):
         """Load reward/value models using Unsloth for optimization."""
         logger.info(f"Loading reward/value models with Unsloth: {model_name}")
@@ -414,12 +431,15 @@ class UnslothPPOTrainer(TrainerBase):
             # Create reward model from scratch (NO quantization for TRL compatibility)
             from aligntune.core.loop_refusals import refuse_dory_on_unsloth
             refuse_dory_on_unsloth(model_name)
-            reward_base, _ = FastLanguageModel.from_pretrained(
-                model_name=model_name,
+            loaded = self._reward_value_unsloth(
+                model_name,
                 max_seq_length=max_seq_length,
                 dtype=torch.bfloat16,
                 load_in_4bit=False,  # CRITICAL: Disable quantization for TRL compatibility
             )
+            if loaded is None:
+                return self._load_reward_value_models_standard(model_name)
+            reward_base = loaded[0]
             if hasattr(reward_base, "config"):
                 reward_base.config.output_hidden_states = True
             import torch.nn as nn
@@ -436,12 +456,15 @@ class UnslothPPOTrainer(TrainerBase):
         # Load value model similarly (NO quantization to avoid .to() errors in PPOTrainer)
         from aligntune.core.loop_refusals import refuse_dory_on_unsloth
         refuse_dory_on_unsloth(model_name)
-        value_base, _ = FastLanguageModel.from_pretrained(
-            model_name=model_name,
+        loaded = self._reward_value_unsloth(
+            model_name,
             max_seq_length=max_seq_length,
             dtype=torch.bfloat16,
             load_in_4bit=False,  # CRITICAL: Disable quantization for TRL compatibility
         )
+        if loaded is None:
+            return self._load_value_model_standard(model_name)
+        value_base = loaded[0]
         if hasattr(value_base, "config"):
             value_base.config.output_hidden_states = True
         self.value_model = value_base
@@ -480,7 +503,7 @@ class UnslothPPOTrainer(TrainerBase):
             num_labels=1,
             torch_dtype=torch_dtype,
             device_map="auto",
-            load_in_4bit=reward_quant.get("load_in_4bit", False),
+            **_quantization_kwargs(reward_quant),
         )
         if hasattr(self.reward_model, 'config'):
             self.reward_model.config.output_hidden_states = True
@@ -505,7 +528,7 @@ class UnslothPPOTrainer(TrainerBase):
             num_labels=1,
             torch_dtype=torch_dtype,
             device_map="auto",
-            load_in_4bit=value_quant.get("load_in_4bit", False),
+            **_quantization_kwargs(value_quant),
         )
         if hasattr(self.value_model, 'config'):
             self.value_model.config.output_hidden_states = True
@@ -531,12 +554,15 @@ class UnslothPPOTrainer(TrainerBase):
         
         from aligntune.core.loop_refusals import refuse_dory_on_unsloth
         refuse_dory_on_unsloth(model_name)
-        value_base, _ = FastLanguageModel.from_pretrained(
-            model_name=model_name,
+        loaded = self._reward_value_unsloth(
+            model_name,
             max_seq_length=max_seq_length,
             dtype=torch.bfloat16,
             load_in_4bit=value_quant.get("load_in_4bit", True),
         )
+        if loaded is None:
+            return self._load_value_model_standard(model_name)
+        value_base = loaded[0]
         if hasattr(value_base, "config"):
             value_base.config.output_hidden_states = True
         
@@ -579,7 +605,7 @@ class UnslothPPOTrainer(TrainerBase):
             num_labels=1,
             torch_dtype=torch_dtype,
             device_map="auto",
-            load_in_4bit=value_quant.get("load_in_4bit", False),
+            **_quantization_kwargs(value_quant),
         )
         if hasattr(self.value_model, 'config'):
             self.value_model.config.output_hidden_states = True
@@ -1095,23 +1121,27 @@ class UnslothPPOTrainer(TrainerBase):
                     
                     from aligntune.core.loop_refusals import refuse_dory_on_unsloth
                     refuse_dory_on_unsloth(reward_model_name)
-                    self.reward_model, _ = FastLanguageModel.from_pretrained(
-                        model_name=reward_model_name,
+                    loaded = self._reward_value_unsloth(
+                        reward_model_name,
                         max_seq_length=max_seq_length,
                         dtype=torch_dtype,
                         load_in_4bit=False,  # Disable quantization for reward model
                     )
-                    logger.info(f"✅ Reward model loaded via Unsloth")
+                    if loaded is None:
+                        reward_model_type = 'standard'
+                    else:
+                        self.reward_model = loaded[0]
+                        logger.info(f"✅ Reward model loaded via Unsloth")
 
-                    # Unsloth loads as CausalLM. We need to add a score head if it's missing.
-                    import torch.nn as nn
-                    if not hasattr(self.reward_model, 'score') and not hasattr(self.reward_model, 'classifier'):
-                        logger.info("Adding ad-hoc score head to Unsloth model")
-                        hidden_size = self.reward_model.config.hidden_size
-                        self.reward_model.score = nn.Linear(hidden_size, 1, bias=False)
-                        self.reward_model.score.to(self.reward_model.device).to(torch_dtype)
-                        logger.info("✅ Ad-hoc score head added")
-                else:
+                        # Unsloth loads as CausalLM. We need to add a score head if it's missing.
+                        import torch.nn as nn
+                        if not hasattr(self.reward_model, 'score') and not hasattr(self.reward_model, 'classifier'):
+                            logger.info("Adding ad-hoc score head to Unsloth model")
+                            hidden_size = self.reward_model.config.hidden_size
+                            self.reward_model.score = nn.Linear(hidden_size, 1, bias=False)
+                            self.reward_model.score.to(self.reward_model.device).to(torch_dtype)
+                            logger.info("✅ Ad-hoc score head added")
+                if reward_model_type != 'unsloth':
                     # Load encoder-based reward model via standard transformers
                     logger.info(f"Loading reward model via standard transformers (encoder model): {reward_model_name}")
                     self.reward_model = AutoModelForSequenceClassification.from_pretrained(
@@ -1280,12 +1310,16 @@ class UnslothPPOTrainer(TrainerBase):
             logger.info("Loading reference model...")
             from aligntune.core.loop_refusals import refuse_dory_on_unsloth
             refuse_dory_on_unsloth(model_name)
-            self.ref_model, _ = FastLanguageModel.from_pretrained(
-                model_name=model_name,
+            from aligntune.core.model_loader import load_with_unsloth
+            loaded = load_with_unsloth(
+                self.config, model_name, loader=FastLanguageModel,
                 max_seq_length=max_seq_length,
                 dtype=torch.bfloat16,  # FIXED: Use bfloat16 to match policy model
                 load_in_4bit=False,
             )
+            if loaded is None:
+                loaded = build_model(self.config, task_type=TaskType.PPO, use_unsloth=False, is_reference=True)
+            self.ref_model = loaded[0]
             
             for p in self.ref_model.parameters():
                 p.requires_grad = False
@@ -2350,12 +2384,11 @@ class UnslothPPOTrainer(TrainerBase):
             
             from aligntune.core.loop_refusals import refuse_dory_on_unsloth
             refuse_dory_on_unsloth(path)
-            self.policy_model, self.tokenizer = FastLanguageModel.from_pretrained(
-                model_name=path,
-                max_seq_length=max_seq_length,
-                dtype=None,
-                load_in_4bit=True,
-            )
+            from aligntune.core.model_loader import load_saved_without_unsloth, load_with_unsloth
+            self.policy_model, self.tokenizer = load_with_unsloth(
+                self.config, path, loader=FastLanguageModel,
+                max_seq_length=max_seq_length, dtype=None, load_in_4bit=True,
+            ) or load_saved_without_unsloth(path)
             
             logger.info("Loaded successfully")
         except Exception as e:
