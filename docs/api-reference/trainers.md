@@ -112,7 +112,7 @@ TRL backend for Proximal Policy Optimization.
 
 ```python
 from aligntune.backends.trl.rl.ppo.ppo import TRLPPOTrainer
-from aligntune.core.rl.config import UnifiedConfig
+from aligntune.core.rl.config import UnifiedConfig, AlgorithmType
 
 config = UnifiedConfig(algo=AlgorithmType.PPO, ...)
 trainer = TRLPPOTrainer(config)
@@ -190,7 +190,9 @@ Specialized trainer for text classification tasks.
  show_source: true
  heading_level: 3
 
-**Note:** Only available for TRL backend.
+**Note:** This is the TRL class. The Unsloth backend has its own, `UnslothClassificationTrainer`
+(`aligntune.backends.unsloth.sft.Classification_trainer`). `create_sft_trainer` routes classification tasks to
+`TextClassificationTrainer` or `TokenClassificationTrainer`, or their Unsloth versions.
 
 ---
 
@@ -215,9 +217,6 @@ metrics = trainer.evaluate()
 
 # Save
 model_path = trainer.save_model()
-
-# Predict
-result = trainer.predict("What is AI?")
 ```
 
 ### RL Training

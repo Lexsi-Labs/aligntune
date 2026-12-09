@@ -1,25 +1,24 @@
 # GBMPO (Group-Based Mirror Policy Optimization)
 
-Group-Based Mirror Policy Optimization (GBMPO) replaces the standard PPO clipping mechanism with trust-region mirror-descent updates built on top of a GRPO-style grouped sampling strategy.
+Group-Based Mirror Policy Optimization (GBMPO) keeps the GRPO objective (grouped sampling, group-relative advantages, the clipped policy-gradient loss) and adds an L2 penalty that pulls the policy toward the reference policy.
 
 ## Overview
 
-GBMPO avoids the complexities of PPO value networks by generating groups of responses and scoring them relatively. It applies a forward KL-divergence constraint directly inside the optimization step to guarantee monotonic policy improvement, often outperforming both PPO and standard GRPO.
+GBMPO subclasses the GRPO trainer and patches its loss. After the GRPO loss is computed (including the `beta` KL term when `beta` is not 0), it adds `l2_coefficient` times the mean, over completion tokens, of the squared difference between the policy's and the reference model's per-token log-probabilities (or probabilities, for the `prob_` variants). No value network is used, and the clipping of the GRPO loss is not replaced.
 
 ### When to use GBMPO?
-- When standard GRPO fails due to over-optimization collapses.
-- When you want guaranteed stable improvements similar to TRPO/PPO but without the memory footprint of a value network.
+- When you want a stronger, explicit pull toward the reference policy than the `beta` KL term alone, tuned with `gbmpo_l2_coefficient`.
 
-As of PR #34, GBMPO was refactored into a single `GBMPOConfig` (extends TRL's
-`GRPOConfig`) covering all four divergence variants through one `divergence_type`
-field, instead of four separate config classes:
+`gbmpo_divergence_type` selects the penalty:
 
 | `divergence_type` | Description |
 |---|---|
-| `"l2"` (default) | L2 norm regularization in log-space |
-| `"l2kl"` | Dual L2 + KL divergence (uses both `l2_coefficient` and `beta`) |
-| `"prob_l2"` | L2 norm in probability space |
-| `"prob_l2kl"` | Dual probability-space L2 + KL |
+| `"l2"` | L2 penalty on log-probabilities; `beta=0.0` is allowed |
+| `"l2kl"` | L2 penalty on log-probabilities, meant to be used with a nonzero `beta` (the KL term) |
+| `"prob_l2"` | L2 penalty on probabilities; `beta=0.0` is allowed |
+| `"prob_l2kl"` | L2 penalty on probabilities, meant to be used with a nonzero `beta` |
+
+The `beta` KL term of the GRPO loss applies with every variant whenever `beta` is not 0. The only code difference between the two variants of a pair is how `beta=0.0` is handled (see below). The trainers do not use the `GBMPOConfig` class (a `GRPOConfig` subclass with `divergence_type` and `l2_coefficient` fields, exported from `aligntune.backends.trl.rl.gbmpo`); they read `gbmpo_divergence_type` and `gbmpo_l2_coefficient` from the training config, with `"l2"` and `0.0001` as their own defaults when called without the factory.
 
 ## Configuration
 
@@ -73,9 +72,10 @@ going through the factory, the unprefixed field names (`divergence_type`,
 `l2_coefficient`) are what `GBMPOConfig` itself takes.
 
 When `gbmpo_divergence_type` is omitted, the factory selects `"l2kl"`.
-For `"l2"` and `"prob_l2"`, setting `beta=0.0` disables the separate KL term;
-the trainer temporarily uses a tiny positive beta internally when required
-by the parent TRL GRPO configuration.
+For `"l2"` and `"prob_l2"`, an explicit `beta=0.0` is replaced by `1e-10` (it is not restored afterwards): TRL
+computes the reference log-probabilities only when `beta` is not 0, and the L2 term needs them. For `"l2kl"` and
+`"prob_l2kl"` with `beta=0.0` there are no reference log-probabilities, so the L2 term is skipped and the loss
+is the plain GRPO loss.
 
 ## Configuration Parameters
 

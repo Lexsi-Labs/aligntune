@@ -1,14 +1,13 @@
 # Production Compositions
 
-AlignTune can orchestrate multi-stage training pipelines, e.g. `SFT → MoA → ES → DPO → audit`: with checkpoints threaded automatically from one stage to the next, via `core/composition/` (`Composition`, `Stage`, `CompositionLoader`, `CompositionRunner`).
+`core/composition/` (`Composition`, `Stage`, `CompositionLoader`, `CompositionRunner`) defines multi-stage pipelines such as `SFT → MoA → ES → DPO → audit` in YAML and walks through them in order, passing each stage's checkpoint directory to the stage that names it in `init_from`.
 
-## Why compositions
-
-Chaining SFT, adapter, RL, and audit stages by hand means manually wiring each stage's output checkpoint as the next stage's `init_from`, and re-running failed pipelines from scratch. A composition YAML declares the stages once; the runner threads checkpoints between them and can skip/resume around failures.
+!!! warning "The runner does not train yet"
+    In this release `CompositionRunner` only handles the pipeline bookkeeping: it loads each stage config, applies `target_params`, resolves `init_from`, creates the stage output folder and records a checkpoint path. The steps that would create a trainer, run it and save a checkpoint are placeholders (`_create_trainer` returns `None`, `_run_trainer` returns fixed numbers, `_save_checkpoint` only creates an empty `checkpoint/` folder). `aligntune compose run` therefore reports every stage as successful without training anything, and the metrics it shows (`final_loss` 0.5, 1000 steps) are not real. To train each stage, run its config with the normal trainer entry points.
 
 ## Composition Files
 
-A composition is a YAML file listing ordered stages, each pointing at a normal training config and optionally overriding parameters. Below is a real, working example built entirely from recipe configs that ship in this repo, a base SFT run, followed by a Mixture-of-Adapters (MoA) stage initialized from it, followed by an Evolution-Strategies (ES) router-tuning stage initialized from the MoA checkpoint:
+A composition is a YAML file listing ordered stages, each pointing at a normal training config and optionally overriding parameters. The example below uses recipe configs that ship in this repo, a base SFT run, then a Mixture-of-Adapters (MoA) stage that names it in `init_from`, then an Evolution-Strategies (ES) stage that names the MoA stage:
 
 ```yaml
 name: "sft_moa_es"
@@ -34,15 +33,15 @@ stages:
     init_from: "moa"
 ```
 
-`init_from` threads the checkpoint from a named earlier stage into the current one; `target_params` overrides specific fields of that stage's config without duplicating the whole file.
+`init_from` names an earlier stage whose checkpoint the current stage starts from; `target_params` overrides specific fields of that stage's config without duplicating the whole file. A stage without `init_from` starts from the checkpoint of the stage right before it. A relative `config_path` is resolved against the parent folder of the output directory, not the current directory, so use absolute paths (or run with an output directory whose parent is the repo root, for example `--output-dir ./out`). With the default output directory (`./output/<name>`), the relative paths above are not found.
 
-⚠️ **Note**: The two bundled templates in `recipes/configs/compositions/`: `full_stack.yaml` and
-`minimal_stack.yaml`: describe a longer `SFT → MoA → ES → DPO → audit` pipeline, but several of the
-per-stage `config_path` entries they reference (e.g. `recipes/configs/sft/llama3_supervised.yaml`,
-`recipes/configs/sft/llama3_audit.yaml`, and anything under a `recipes/configs/rl/` directory) do not
-currently exist in this repo, there is no `recipes/configs/rl/` directory at all. Treat those two files
-as illustrative structural templates to copy and adapt with your own config paths, not as run-as-is
-examples; the inline example above is the one that works unmodified against files in this repo today.
+!!! note
+    The two bundled templates in `recipes/configs/compositions/`, `full_stack.yaml` and
+    `minimal_stack.yaml`, describe a longer `SFT → MoA → ES → DPO → audit` pipeline, but several of the
+    per-stage `config_path` entries they reference (`recipes/configs/sft/llama3_supervised.yaml`,
+    `recipes/configs/sft/llama3_audit.yaml` and the files under `recipes/configs/rl/`) do not
+    exist in this repo, and there is no `recipes/configs/rl/` directory. Treat those two files
+    as structural templates to copy and adapt with your own config paths, not as files to run as they are.
 
 ## Running Compositions
 

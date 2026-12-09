@@ -210,7 +210,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # CuratorKIT (dataset curation) is licensed under the Lexsi Labs Source Available
-# License (noncommercial); it is opt-in so the MIT core has no restrictive hard dep.
+# License (noncommercial). curatorkit[connectors] is a core dependency above; this extra adds the rest.
 curation = ["curatorkit[all]"]
 # Heavy or platform-specific packages the core install leaves out. Each is imported only
 # where it is used, so a plain install still runs SFT, DPO, GRPO and merging.
@@ -286,7 +286,7 @@ mergekit-multi = "mergekit.scripts.multimerge:main"
 
 [project.entry-points."aligntune.trainers"]
 # TRL Backend Trainers
-trl_sft = "aligntune.backends.trl.sft.sft:TRLSFTTrainer"
+trl_sft = "aligntune.backends.trl.sft.sft_generation:TRLSFTTrainer"
 trl_dpo = "aligntune.backends.trl.rl.dpo.dpo:TRLDPOTrainer"
 trl_ppo = "aligntune.backends.trl.rl.ppo.ppo:TRLPPOTrainer"
 # Unsloth Backend Trainers
@@ -298,16 +298,11 @@ st_sparse_embedding = "aligntune.backends.st.embedding.sparse:SparseEmbeddingTra
 st_reranker = "aligntune.backends.st.embedding.reranker:RerankerTrainer"
 unsloth_dpo = "aligntune.backends.unsloth.rl.dpo.dpo:UnslothDPOTrainer"
 unsloth_ppo = "aligntune.backends.unsloth.rl.ppo.ppo:UnslothPPOTrainer"
-unsloth_grpo = "aligntune.backends.unsloth.rl.grpo.grpo:EnhancedGRPOTrainer"
-unsloth_gspo = "aligntune.backends.unsloth.rl.gspo.gspo:EnhancedGSPOTrainer"
-
-[project.entry-points."aligntune.backends"]
-trl = "aligntune.backends.trl:TRLBackend"
-unsloth = "aligntune.backends.unsloth:UnslothBackend"
+unsloth_grpo = "aligntune.backends.unsloth.rl.grpo.grpo:UnslothGRPOTrainer"
+unsloth_gspo = "aligntune.backends.unsloth.rl.gspo.gspo:UnslothGSPOTrainer"
 
 [project.entry-points."aligntune.evaluation"]
-lm_eval = "aligntune.eval.lm_eval_runner:LMEvalRunner"
-custom = "aligntune.eval.custom_runner:CustomEvalRunner"
+lm_eval = "aligntune.eval.lm_eval_integration:LMEvalRunner"
 
 [project.entry-points."aligntune.rewards"]
 registry = "aligntune.rewards.registry:RewardRegistry"

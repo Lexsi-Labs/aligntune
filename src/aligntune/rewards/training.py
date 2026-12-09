@@ -567,7 +567,7 @@ class RewardModelTrainer:
                 model=model,
                 args=training_args,
                 train_dataset=training_data,
-                tokenizer=tokenizer
+                processing_class=tokenizer
             )
             
             # Train model
@@ -791,7 +791,7 @@ class RewardModelTrainer:
         training_data = self.generate_training_data(
             texts=training_texts,
             references=reference_texts,
-            batch_size=training_kwargs.get('data_batch_size', 32)
+            batch_size=training_kwargs.pop('data_batch_size', 32)
         )
         
         # Train model

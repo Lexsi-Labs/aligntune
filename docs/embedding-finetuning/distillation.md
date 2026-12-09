@@ -51,7 +51,7 @@ The same settings are in `recipes/configs/embedding/retrieval_distill.yaml`
 
 ### Teacher scoring: `score_with_teacher`
 
-`aligntune.data.score_with_teacher(dataset, teacher, *, revision, num_negatives=19, batch_size=64, max_length=512, cache_dir=None, device=None, dtype=None, teacher_id=None, rows_per_chunk=256)`
+`aligntune.data.score_with_teacher(dataset, teacher, *, revision=None, num_negatives=19, batch_size=64, max_length=512, cache_dir=None, device=None, dtype=None, teacher_id=None, rows_per_chunk=256)`
 (`data/embedding.py`).
 
 - Input: `query, positive, negative_1 .. negative_K` rows from
@@ -126,7 +126,7 @@ its own percentiles. `teacher_mask_ratio=None` masks nothing.
 
 | field | default | notes |
 |---|---|---|
-| `loss` | `None` (MNRL) | `distill_kl`, `margin_mse`, `distill_combined` (aliases `kl`, `distill_kl_div`, `marginmse`, `combined`). Not yet the default; see Decisions. |
+| `loss` | `None` (MNRL) | `distill_kl`, `margin_mse`, `distill_combined` (aliases `kl`, `distill_kl_div`, `marginmse`, `combined`). Not the default (see requirement 9). |
 | `teacher_model` | `None` | Required for a distillation loss. Checked against the scored dataset and recorded in provenance. |
 | `teacher_revision` | `None` | When set, a dataset scored at another revision is refused. |
 | `student_temperature` | `0.05` | τ_S (Tamber et al.). |
@@ -246,7 +246,7 @@ and Matryoshka composition (point 9 of the plan,
   seed; three are needed before adopting it. Not run, because the
   KD-off rows are effectively InfoNCE-only training (see test 3), so the
   setting is not a distillation setting to adopt.
-- **Known limits found in review, not fixed in this PR:**
+- **Known limits found in review, not fixed:**
   - `margin_mse` fits the student's cosine margins (at most 2) to the
     teacher's raw-logit margins (up to about 20), with no scale on the
     student side, so it cannot fit and collapses (test 1). A student-side

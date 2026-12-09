@@ -4,14 +4,13 @@ GRPO is an advanced RLHF algorithm that optimizes policies using group-based rel
 
 ## Overview
 
-Group Relative Policy Optimization (GRPO) is a reinforcement learning algorithm that performs policy optimization by comparing groups of generated samples rather than individual samples. This approach provides more stable training and better performance on complex tasks.
+Group Relative Policy Optimization (GRPO) is a reinforcement learning algorithm that samples several completions for each prompt, scores them, and uses each completion's reward relative to the other completions of the same prompt as its advantage. No value (critic) model is trained.
 
 ## Key Features
 
-- **Group-based optimization**: Compares groups of samples for more stable gradients
-- **Relative comparisons**: Uses relative rewards within groups rather than absolute values
-- **Memory efficient**: Reduces variance through group normalization
-- **Scalable**: Works well with large models and complex tasks
+- **Group-based advantages**: `num_generations` completions are sampled per prompt and compared with each other
+- **Relative comparisons**: Uses rewards relative to the group (normalized within the group by default, `scale_rewards="group"`) rather than absolute values
+- **No value model**: The group replaces the critic, so only the policy (and, when `beta` is not 0, a reference model) is held in memory
 
 ## Usage
 
@@ -41,7 +40,7 @@ trainer = create_rl_trainer(
 trainer.train()
 ```
 
-`reward_functions` is required. It can contain registry names such as
+At least one reward is required: `reward_functions` (or a `rewards` list in a config). `reward_functions` can contain registry names such as
 `"math_correctness"` or TRL-compatible Python callables. Use
 `reward_function_weights` to assign one weight per reward. See the
 [reward functions guide](../user-guide/reward-functions.md) for registry and

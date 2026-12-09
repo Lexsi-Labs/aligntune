@@ -75,7 +75,6 @@ COMMON_GRPO = dict(
     model_name="Qwen/Qwen3-0.6B",
     dataset_name="openai/gsm8k",
     backend="trl",
-    task_type="grpo",
     column_mapping={
         "prompt": "question",
         "reference": "answer",
@@ -135,7 +134,6 @@ gbmpo_trainer = create_rl_trainer(
     dataset_name="openai/gsm8k",
     backend="trl",
     algorithm="gbmpo",
-    task_type="grpo",
     column_mapping={"prompt": "question", "reference": "answer"},
     reward_functions=["math_correctness"],
     num_generations=4,
@@ -167,7 +165,6 @@ counterfactual_grpo_trainer = create_rl_trainer(
     dataset_name="openai/gsm8k",
     backend="trl",
     algorithm="counterfact_grpo",
-    task_type="grpo",
     column_mapping={"prompt": "question", "reference": "answer"},
     reward_functions=["math_correctness"],
     num_generations=4,
@@ -295,7 +292,7 @@ trainer.train()
 
 ### 5. GSPO Training
 
-Group Sequence Policy Optimization (TRL only):
+Group Sequence Policy Optimization:
 
 ```python
 from aligntune.core.backend_factory import create_rl_trainer
@@ -304,7 +301,7 @@ trainer = create_rl_trainer(
  model_name="Qwen/Qwen3-0.6B",
  dataset_name="Anthropic/hh-rlhf",
  algorithm="gspo",
- backend="trl", # GSPO only works with TRL
+ backend="trl", # also available with backend="unsloth"
  num_epochs=1,
  batch_size=4,
  learning_rate=5e-5,
@@ -405,7 +402,7 @@ python examples/trl_grpo_1.py
 1. **Start with DPO**: Simpler setup, no reward model needed
 2. **Model Family Consistency**: For PPO, ensure all models same family
 3. **Reward Models**: Use pre-trained when available, train custom for domains
-4. **Backend Selection**: Unsloth for speed, TRL for compatibility/GSPO
+4. **Backend Selection**: Unsloth for speed, TRL for compatibility and CPU
 5. **Memory Management**: Use smaller batch sizes for PPO
 
 ## Next Steps

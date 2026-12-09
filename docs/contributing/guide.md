@@ -9,19 +9,18 @@ Thank you for your interest in contributing to AlignTune! This guide will help y
 ```bash
 # Fork the repository on GitHub
 # Then clone your fork
-git clone https://github.com/Lexsi-Labs/aligntune.git
+git clone https://github.com/YOUR-USERNAME/aligntune.git
 cd aligntune
 ```
 
 ### 2. Set Up Development Environment
 
 ```bash
-# Install in development mode
+# Install in development mode (pytest, black, isort, flake8, mypy)
 pip install -e ".[dev]"
-
-# Install pre-commit hooks
-pre-commit install
 ```
+
+The repository has no `.pre-commit-config.yaml`, so there are no pre-commit hooks to install. Run the checks in step 4 below by hand.
 
 ### 3. Create a Branch
 
@@ -94,8 +93,11 @@ isort src/ tests/
 mypy src/
 
 # Lint
-ruff check src/ tests/
+flake8 src/ tests/
 ```
+
+`ruff` is configured in `pyproject.toml` but is not part of the `dev` extra; install it
+with `pip install ruff` if you prefer it to flake8.
 
 ### 5. Commit Changes
 

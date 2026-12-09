@@ -11,7 +11,7 @@ Detailed side-by-side comparison of TRL, Unsloth, and ES backends.
 | **Primary Use Case** | Generality, reliability | Speed, low memory | Gradient-free, black-box |
 | **Training Speed** | Baseline | Faster | Moderate |
 | **Memory Usage** | Baseline | Low | Low (No gradients) |
-| **Algorithm Support** | All algorithms | Most algorithms | Any |
+| **Algorithm Support** | Every SFT, RL and distillation algorithm | Every SFT, RL and distillation algorithm | Own optimizer, not the SFT/RL algorithms |
 | **CPU Support** | Yes | No | Yes |
 | **Setup Complexity** | Low | Medium | Low |
 
@@ -29,11 +29,13 @@ Detailed side-by-side comparison of TRL, Unsloth, and ES backends.
 | **GSPO** | ✅ | ✅ | |
 | **DAPO** | ✅ | ✅ | |
 | **Dr. GRPO**| ✅ | ✅ | |
-| **GBMPO** | ✅ | ✅ | Supported via UnslothPlaceholder |
+| **GBMPO** | ✅ | ✅ | |
 | **C-GRPO** | ✅ | ✅ | Counterfactual GRPO |
 | **PACE** | ✅ | ✅ | |
 | **ORPO** | ✅ | ✅ | |
 | **SPIN** | ✅ | ✅ | |
+| **Distillation** | ✅ | ✅ | |
+| **SDFT** | ✅ | ✅ | |
 
 *- Note: The ES backend (Evolution Strategies) is algorithm-agnostic and essentially replaces standard gradient descent algorithms entirely.*
 

@@ -67,7 +67,9 @@ class RLEvaluator(BaseEvaluator):
         self.dpo_beta = kwargs.pop('dpo_beta', 0.1)
 
         if self.data_task_type == "sft" and not metrics_provided:
-            kwargs['metrics'] = [PerplexityMetric(), RougeMetric(), BleuMetric()]
+            # task_type="math" or "code" picks its own default metric (math accuracy, pass@k) in BaseEvaluator
+            if kwargs.get("task_type") not in ("math", "code"):
+                kwargs['metrics'] = [PerplexityMetric(), RougeMetric(), BleuMetric()]
             metrics_provided = True
         
         # BaseEvaluator.__init__ will handle task_type, generation_kwargs, use_unsloth

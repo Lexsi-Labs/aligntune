@@ -24,15 +24,21 @@ print(f"Model saved to: {path}")
 path = trainer.save_model(output_dir="./my_models/experiment_1")
 ```
 
+Without an argument the model goes to the run's `output_dir`. SFT and distillation trainers
+take `output_dir=`; RL trainers take the same value as `path=`.
+
 ### What Gets Saved
 
 When you call `save_model()`, AlignTune saves:
 
-- Model weights (`pytorch_model.bin` or `model.safetensors`)
+- Model weights through `save_pretrained`: `model.safetensors` for a full model, or
+  `adapter_model.safetensors` and `adapter_config.json` for a LoRA run
 - Tokenizer files (`tokenizer.json`, `tokenizer_config.json`, etc.)
-- Model configuration (`config.json`)
-- Training configuration (`training_config.yaml`)
-- Task metadata (if applicable)
+- Model configuration (`config.json`, full models)
+- `lexsi_provenance.json`, which records how the model was produced
+- `aligntune_loop.json`, for looped models only
+- `training_config.yaml` (SFT only), which holds just the task type and the model name, not the full
+  training configuration
 
 ## Loading Models
 
@@ -51,14 +57,14 @@ tokenizer = AutoTokenizer.from_pretrained("./output/my_model")
 ```python
 from aligntune.core.backend_factory import create_sft_trainer
 
-# Create trainer and load model
+# Start a new run from the saved weights
 trainer = create_sft_trainer(
  model_name="./output/my_model", # Path to saved model
  dataset_name="tatsu-lab/alpaca"
 )
 
-# Model is automatically loaded
-trainer.predict("Hello!")
+# The model loads when training starts
+trainer.train()
 ```
 
 ## Pushing to HuggingFace Hub
@@ -149,40 +155,36 @@ url = push_model_to_hf(
 print(f"Model available at: {url}")
 ```
 
-## Generating Predictions
+## Generating Text
 
-### Single Prediction
-
-```python
-# Generate from single input
-result = trainer.predict("What is machine learning?")
-print(result)
-```
-
-### Batch Predictions
+Trainers have no `predict()` method. After training, an SFT trainer can generate from your own
+prompts with `generate_samples`, which returns a list of dicts with `prompt`, `response` and
+`task_type`:
 
 ```python
-# Generate from multiple inputs
-results = trainer.predict([
- "What is AI?",
- "Explain deep learning",
- "What is NLP?"
-])
-for result in results:
- print(result)
-```
-
-### Custom Generation Parameters
-
-```python
-result = trainer.predict(
- "What is machine learning?",
- max_new_tokens=200,
- temperature=0.7,
- top_p=0.9,
- do_sample=True
+samples = trainer.generate_samples(
+ num_samples=2,
+ custom_prompts=["What is machine learning?", "What is NLP?"],
 )
+for sample in samples:
+ print(sample["response"])
 ```
+
+For full control over the generation settings, load the saved model with `transformers`:
+
+```python
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+model = AutoModelForCausalLM.from_pretrained("./output/my_model")
+tokenizer = AutoTokenizer.from_pretrained("./output/my_model")
+
+inputs = tokenizer("What is machine learning?", return_tensors="pt")
+output = model.generate(**inputs, max_new_tokens=200, do_sample=True, temperature=0.7, top_p=0.9)
+print(tokenizer.decode(output[0], skip_special_tokens=True))
+```
+
+A LoRA run saves only the adapter. Merge it first (`trainer.merge_adapters()`) or load the folder with
+`load_finetuned_model`, shown above.
 
 ## Model Evaluation
 
@@ -194,28 +196,25 @@ metrics = trainer.evaluate()
 print(metrics)
 ```
 
+For SFT, call it after `train()`: before that there is no underlying trainer and it returns `{}`.
+Without a validation split it returns only `task_type` and `qualitative_samples`.
+
 ### Custom Evaluation Dataset
 
 ```python
 from datasets import load_dataset
 
 # Load custom evaluation dataset
-eval_dataset = load_dataset("tatsu-lab/alpaca", split="test")
+eval_dataset = load_dataset("tatsu-lab/alpaca", split="train[:100]")
 
 # Evaluate
 metrics = trainer.evaluate(eval_dataset=eval_dataset)
 print(metrics)
 ```
 
-### Custom Metric Prefix
-
-```python
-metrics = trainer.evaluate(
- eval_dataset=eval_dataset,
- metric_key_prefix="test"
-)
-# Metrics will have "test/" prefix
-```
+On an SFT trainer, `eval_dataset` is the data for the generation quality metrics and the sample
+outputs. `eval_loss` and `eval_perplexity` still come from the validation split the trainer built
+for training.
 
 ## Checkpointing
 
@@ -346,11 +345,8 @@ trainer.push_to_hub("username/my-model")
 ### Memory Issues
 
 ```python
-# Use smaller batch size for prediction
-result = trainer.predict(
- "Your input",
- max_new_tokens=50 # Reduce if needed
-)
+# Generate fewer tokens, one prompt at a time
+output = model.generate(**inputs, max_new_tokens=50) # Reduce if needed
 ```
 
 ## Next Steps

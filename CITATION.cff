@@ -1,38 +1,25 @@
 cff-version: 1.2.0
-message: "If you use AlignTune in your research, please cite it as below."
+message: "If you use AlignTune in your research, please cite both this software (AlignTune v2, version 0.2 and later) and the paper listed under references (arXiv:2602.09621); they have different author lists. Zera Lyngkhoi, Pratinav Seth, Bhavya Goyal and Saksham Bansal contributed equally."
 type: software
 title: "AlignTune: Multi-Backend Alignment and Fine-Tuning Library for LLM Post-Training"
 authors:
   - family-names: "Lyngkhoi"
     given-names: "Zera"
     email: "zera.lyngkhoi@lexsi.ai"
-  - family-names: "Goyal"
-    given-names: "Bhavya"
-    email: "bhavya.goyal@lexsi.ai"
-  - family-names: "Chawla"
-    given-names: "Chirag"
-    email: "chirag.chawla@lexsi.ai"
-  - family-names: "Bhattacharjee"
-    given-names: "Soham"
-    email: "soham.bhattacharjee@lexsi.ai"
-  - family-names: "Avaiya"
-    given-names: "Utsav"
-    email: "utsav.avaiya@lexsi.ai"
-  - family-names: "Kadiyala"
-    given-names: "Ram Mohan Rao"
-    email: "ram.kadiyala@lexsi.ai"
-  - family-names: "Khandoga"
-    given-names: "Mykola"
-    email: "mykola.khandoga@lexsi.ai"
-  - family-names: "Yuan"
-    given-names: "Rui"
-    email: "rui.yuan@lexsi.ai"
-  - family-names: "Sankarapu"
-    given-names: "Vinay Kumar"
-    email: "v.k@lexsi.ai"
   - family-names: "Seth"
     given-names: "Pratinav"
     email: "pratinav.seth@lexsi.ai"
+  - family-names: "Goyal"
+    given-names: "Bhavya"
+    email: "bhavya.goyal@lexsi.ai"
+  - family-names: "Bansal"
+    given-names: "Saksham"
+  - family-names: "Kadiyala"
+    given-names: "Ram Mohan Rao"
+    email: "ram.kadiyala@lexsi.ai"
+  - family-names: "Sankarapu"
+    given-names: "Vinay Kumar"
+    email: "v.k@lexsi.ai"
   - name: "Lexsi Labs"
     website: "https://lexsi.ai"
 version: 0.2.0
@@ -56,3 +43,30 @@ keywords:
   - dpo
   - grpo
   - ppo
+references:
+  - type: article
+    title: "AlignTune: Modular Toolkit for Post-Training Alignment of Large Language Models"
+    authors:
+      - family-names: "Lyngkhoi"
+        given-names: "R E Zera Marveen"
+      - family-names: "Chawla"
+        given-names: "Chirag"
+      - family-names: "Seth"
+        given-names: "Pratinav"
+      - family-names: "Avaiya"
+        given-names: "Utsav"
+      - family-names: "Bhattacharjee"
+        given-names: "Soham"
+      - family-names: "Khandoga"
+        given-names: "Mykola"
+      - family-names: "Yuan"
+        given-names: "Rui"
+      - family-names: "Sankarapu"
+        given-names: "Vinay Kumar"
+    journal: "arXiv preprint"
+    year: 2026
+    month: 2
+    url: "https://arxiv.org/abs/2602.09621"
+    identifiers:
+      - type: other
+        value: "arXiv:2602.09621"

@@ -245,6 +245,40 @@ def resolve_device_map(device_map: Any, cuda_available: bool) -> Any:
     return device_map
 
 
+def load_with_unsloth(config: Any, model_name: str, loader: Any = None, named: bool = False, **kwargs):
+    """``FastLanguageModel.from_pretrained``, or None when Unsloth refuses the model and the run goes on without it.
+
+    A refusal raises unless ``backend="auto"`` chose Unsloth or ``allow_backend_fallback`` is on
+    (``named``: a setting of its own asked for Unsloth, so ``auto`` does not excuse it).
+    """
+    if loader is None:
+        from unsloth import FastLanguageModel as loader
+    try:
+        return loader.from_pretrained(model_name=model_name, **kwargs)
+    except (AssertionError, ValueError, NotImplementedError) as e:
+        error_str = str(e).lower()
+        if not any(s in error_str for s in ("not supported", "unsloth does not support", "architecture")):
+            raise
+        from .backend_choice import backend_fallback
+
+        backend_fallback(
+            config,
+            f"Unsloth could not load '{model_name}': {str(e).rstrip('.')}.",
+            "transformers (the model is loaded without Unsloth)",
+            fix="Use backend='trl' for this model, or an Unsloth release that supports it.",
+            named=named,
+        )
+        return None
+
+
+def load_saved_without_unsloth(path: str):
+    """A saved model or adapter folder with plain transformers, for a run Unsloth could not load."""
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    model = AutoModelForCausalLM.from_pretrained(path, torch_dtype="auto", device_map="auto")
+    return model, AutoTokenizer.from_pretrained(path)
+
+
 def build_model(
     config: Any, 
     task_type: TaskType,
@@ -317,34 +351,16 @@ def build_model(
             }
             
             try:
+                loader = None
                 if loop_model_type is not None:
                     # Inkling: FastModel is the loader for the multimodal
                     # Inkling2LoopForConditionalGeneration class.
-                    from unsloth import FastModel
-                    model, tokenizer = FastModel.from_pretrained(
-                        model_name=config.model.name_or_path,
-                        **model_kwargs,
-                        **revision_kwargs,
-                    )
-                else:
-                    model, tokenizer = FastLanguageModel.from_pretrained(
-                        model_name=config.model.name_or_path,
-                        **model_kwargs,
-                        **revision_kwargs,
-                    )
-            # First: NotImplementedError is a RuntimeError, which the clause below would take.
-            except (AssertionError, ValueError, NotImplementedError) as e:
-                error_str = str(e).lower()
-                if "not supported" in error_str or "unsloth does not support" in error_str or "architecture" in error_str:
-                    from .backend_choice import backend_fallback
-
-                    # Raises unless allow_backend_fallback=True; then warns and records it.
-                    backend_fallback(
-                        config,
-                        f"Unsloth could not load '{config.model.name_or_path}': {str(e).rstrip('.')}.",
-                        "transformers (the model is loaded without Unsloth)",
-                        fix="Use backend='trl' for this model, or an Unsloth release that supports it.",
-                    )
+                    from unsloth import FastModel as loader
+                loaded = load_with_unsloth(
+                    config, config.model.name_or_path, loader=loader or FastLanguageModel,
+                    **model_kwargs, **revision_kwargs,
+                )
+                if loaded is None:
                     return build_model(
                         config,
                         task_type,
@@ -352,7 +368,7 @@ def build_model(
                         apply_peft=apply_peft,
                         is_reference=is_reference,
                     )
-                raise
+                model, tokenizer = loaded
             except (SyntaxError, RuntimeError) as e:
                 if "unsloth_compiled_module" in str(e) or "unexpected indent" in str(e).lower():
                     raise RuntimeError(

@@ -9,15 +9,15 @@ Welcome to the AlignTune User Guide! This section provides comprehensive tutoria
 AlignTune is a production-ready fine-tuning library for Large Language Models (LLMs) that supports:
 
 - **Supervised Fine-Tuning (SFT)**: Including classification tasks
-- **Reinforcement Learning (RL)**: Align models using 13+ RLHF algorithms — DPO, PPO, GRPO, GSPO, PACE, ORPO, SPIN, RAFT, and more; see the [Algorithms Overview](../algorithms/overview.md) for the full list
-- **Multi-Backend Support**: Choose between TRL, Unsloth, and ES backends
+- **Reinforcement Learning (RL)**: Align models using 12 RL algorithms — DPO, PPO, GRPO, GSPO, PACE, ORPO, SPIN, RAFT, and more; see the [Algorithms Overview](../algorithms/overview.md) for the full list
+- **Multi-Backend Support**: Choose between TRL, Unsloth, and ES backends (plus an optional veRL backend for PPO and GRPO); see [Backends](../backends/overview.md)
 - **Distillation**: Train student models natively
 - **Advanced Adapters**: MoA, Text2LoRA/Doc2LoRA
 - **Long Context**: Built-in support for RoPE scaling and attention variants
 - **Compositions**: Multi-stage training pipelines that chain SFT/RL/distillation stages together (see [Production Compositions](../advanced/composition.md))
 - **Model Merging**: Combine multiple fine-tuned models or LoRA adapters via mergekit (linear, task arithmetic, etc.): see [Model Merging](../advanced/merging.md)
 - **Advisor CLI**: Deterministic VRAM/time/cost/carbon estimation and algorithm recommendations without needing GPU access (see [CLI Commands](../cli/commands.md#advisor-commands))
-- **Alignment Auditing**: Automated alignment-drift detection and audit reporting via the `AlignmentAuditor` callback (see [examples/alignment_audit_example.py](https://github.com/Lexsi-Labs/aligntune/blob/main/examples/alignment_audit_example.py))
+- **Alignment Auditing**: Automated alignment-drift detection and audit reporting via the `AlignmentAuditCallback` callback (see [examples/alignment_audit_example.py](https://github.com/Lexsi-Labs/aligntune/blob/main/examples/alignment_audit_example.py))
 
 ---
 

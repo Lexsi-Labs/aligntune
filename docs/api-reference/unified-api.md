@@ -7,10 +7,10 @@ This document describes the unified RLHF training system that provides a consist
 The unified system provides:
 - **Consistent API**: Same interface for all RLHF algorithms
 - **No Interactive Prompts**: Everything is configuration-driven
-- **No Placeholder Defaults**: All critical parameters must be explicitly provided
+- **Required Fields**: `algo`, `model` and `datasets` are required; `ConfigLoader.validate_config` also needs exactly one of `max_steps` or `epochs`
 - **Distributed Training**: Support for DDP, FSDP, and DeepSpeed
-- **Comprehensive Logging**: TensorBoard and WandB integration
-- **Dataset Caching**: Efficient caching with hash-based keys
+- **Logging**: TensorBoard, WandB and the other loggers listed under [Logging](#logging)
+- **Dataset Cache Class**: `DatasetCache` keys cached datasets by a hash of their settings (see [Caching](#caching) for where it is used)
 - **Extensible**: Easy to add new algorithms, datasets, and rewards
 
 ## Quick Start
@@ -37,6 +37,14 @@ trainer.train()
 ```
 
 !!! note
+    `TrainerFactory.create_trainer` passes only part of the config to `create_rl_trainer`: the model name,
+    the name of the **first** dataset, the algorithm, the backend, `output_dir`, `epochs`, `max_steps`,
+    batch size, learning rate, `max_seq_length`, gradient accumulation, the evaluation and save intervals,
+    `reward_model_name` and the seed. Other dataset entries, and fields such as `percent`, `split` and
+    `rewards`, are not forwarded. To set those, call `create_rl_trainer` or pass a config file to it
+    (`create_rl_trainer(config="config.yaml")`).
+
+!!! note
     The top-level `aligntune` package exports these as `UnifiedModelConfig`,
     `UnifiedDatasetConfig`, and `UnifiedTrainingConfig` (aliased on import from
     `aligntune.core.rl.config`, where the classes are actually named
@@ -49,21 +57,25 @@ trainer.train()
 ### CLI Usage
 
 ```bash
-# Train with YAML config
-aligntune train --config src/aligntune/recipes/configs/ppo/llama3_helpful_harmless.yaml
+# Train with YAML config (a flat config file, with algo, model and datasets at the top level)
+aligntune train --config src/aligntune/recipes/configs/examples/config_grpo_gsm8k.yaml
 
 # Train with CLI arguments
 aligntune train \
  --type ppo \
  --model microsoft/DialoGPT-small \
- --dataset Anthropic/hh-rlhf:train#percent=1 \
+ --dataset Anthropic/hh-rlhf \
+ --split train \
+ --percent 1 \
  --max-steps 100
 ```
 
 The `aligntune` (and shorthand `at`) console script is installed by the
 package (`aligntune.cli:main`); there is no `aligntune.cli.train_unified`
 module to invoke with `python -m`. Run `aligntune train --help` for the full
-list of flags.
+list of flags. `--dataset` takes a dataset name only; the `name:split#percent=N` form under
+[Dataset Specifications](#dataset-specifications) is parsed by `ConfigLoader.parse_dataset_spec`, not by the
+CLI.
 
 ## Configuration
 
@@ -89,7 +101,7 @@ class UnifiedConfig:
 ### Algorithm Types
 
 AlignTune's `AlgorithmType` enum (`aligntune.core.rl.config.AlgorithmType`) supports
-11 algorithms. A few of the most commonly used:
+12 algorithms. A few of the most commonly used:
 
 ```python
 class AlgorithmType(Enum):
@@ -178,8 +190,12 @@ gsm8k:train#max=1000
 ### Format
 
 ```
-type:weight:param1=value1:param2=value2
+type[:weight=W][:param1=value1][:param2=value2]
 ```
+
+The weight is given as `weight=W` (default 1.0). `type` is the name of a registered reward, for example
+`length`, `math_correctness` or `code_quality`; see the
+[Reward Functions Reference](reward-functions-reference.md).
 
 ### Examples
 
@@ -188,10 +204,10 @@ type:weight:param1=value1:param2=value2
 length:weight=1.0:min_length=10:max_length=200
 
 # Math reward
-math:weight=0.8:tolerance=1e-6
+math_correctness:weight=0.8
 
-# Safety reward with shield
-safety:weight=0.5:strict=true
+# Safety reward
+safety:weight=0.5
 ```
 
 ## Built-in Components
@@ -207,23 +223,29 @@ safety:weight=0.5:strict=true
 - `hh-rlhf`: Anthropic HH-RLHF format
 - `ultrafeedback`: UltraFeedback format
 - `alpaca`: Alpaca format
+- `qa`: Question-answer format
 
 ### Reward Functions
 
 - `length`: Text length reward
 - `sentiment`: Sentiment analysis reward
 - `coherence`: Text coherence reward
-- `math`: Mathematical correctness reward
-- `code`: Code quality reward
+- `math_correctness`: Mathematical correctness reward
+- `code_quality`: Code quality reward
 - `safety`: Safety check reward
 
+These are a few of the registered names; the [Reward Functions Reference](reward-functions-reference.md) lists them all.
+
 ### Tasks
+
+Registered in `TaskRegistry`:
 
 - `conversation`: Conversational AI
 - `classification`: Text classification
 - `summarization`: Text summarization
-- `math`: Mathematical reasoning
-- `code`: Code generation
+
+Entries in the `tasks:` list of a config are matched by name by `UnifiedEvaluator`, which adds extra metrics
+for `conversation`, `math` and `code`.
 
 ## Distributed Training
 
@@ -238,10 +260,10 @@ safety:weight=0.5:strict=true
 
 ```yaml
 distributed:
- backend: ddp
- nodes: 1
- gpus_per_node: 2
- seed: 42
+  backend: ddp
+  nodes: 1
+  gpus_per_node: 2
+  seed: 42
 ```
 
 ## Logging
@@ -251,13 +273,16 @@ distributed:
 - `tensorboard`: TensorBoard logging
 - `wandb`: Weights & Biases logging
 
+`LoggingConfig` accepts these names in `loggers`: `azure_ml`, `clearml`, `codecarbon`, `comet_ml`, `dagshub`,
+`dvclive`, `flyte`, `mlflow`, `neptune`, `swanlab`, `tensorboard`, `trackio`, `wandb`, `all` and `none`.
+
 ### Example Configuration
 
 ```yaml
 logging:
- loggers: ["tensorboard", "wandb"]
- output_dir: "./output"
- run_name: "my_training_run"
+  loggers: ["tensorboard", "wandb"]
+  output_dir: "./output"
+  run_name: "my_training_run"
 ```
 
 ## Caching
@@ -266,16 +291,19 @@ logging:
 
 ```yaml
 caching:
- root: "./cache"
- enabled: true
+  root: "./cache"
+  enabled: true
 ```
 
-### Features
+### Where it applies
 
-- Hash-based cache keys
-- Automatic cache validation
-- Cache cleanup utilities
-- Support for multiple datasets
+`aligntune.core.rl.caching.DatasetCache` builds a hash-based key from the dataset name, split, tokenizer,
+maximum length, chat template, column mapping and sampling settings. It also has methods to list, validate,
+repair and clean up cached datasets.
+
+The SFT dataset builder reads `caching.root` (default `./cache`). RL trainers do not use the cache, so for
+RL training the `caching` section is stored in `UnifiedConfig` but not acted on, and nothing reads
+`caching.enabled`.
 
 ## Examples
 
@@ -284,62 +312,67 @@ caching:
 ```yaml
 algo: ppo
 model:
- name_or_path: "microsoft/DialoGPT-small"
- precision: bf16
+  name_or_path: "microsoft/DialoGPT-small"
+  precision: bf16
 datasets:
- - name: "Anthropic/hh-rlhf"
- split: "train"
- percent: 1
+  - name: "Anthropic/hh-rlhf"
+    split: "train"
+    percent: 1
 train:
- per_device_batch_size: 1
- max_steps: 100
- eval_interval: 50
+  per_device_batch_size: 1
+  max_steps: 100
+  eval_interval: 50
 distributed:
- backend: single
+  backend: single
 logging:
- output_dir: "./output"
+  output_dir: "./output"
 ```
 
 ### Multi-task Training
 
+This file loads with `ConfigLoader.load_from_yaml`. Training reads only the first entry of `datasets` (here
+`gsm8k`): the other datasets and the `weight` values are not mixed in. The `tasks` entries only add
+evaluation metrics (`math`, `code` and `conversation` are the names `UnifiedEvaluator` recognises).
+
 ```yaml
 algo: ppo
 model:
- name_or_path: "microsoft/DialoGPT-medium"
- precision: bf16
+  name_or_path: "microsoft/DialoGPT-medium"
+  precision: bf16
 datasets:
- - name: "gsm8k"
- split: "train"
- max_samples: 5000
- task_type: "math"
- weight: 0.4
- - name: "sahil2801/CodeAlpaca-20k"
- split: "train"
- percent: 20
- task_type: "code"
- weight: 0.3
- - name: "Anthropic/hh-rlhf"
- split: "train"
- percent: 10
- task_type: "conversation"
- weight: 0.3
+  - name: "gsm8k"
+    split: "train"
+    max_samples: 5000
+    task_type: "math"
+    weight: 0.4
+  - name: "sahil2801/CodeAlpaca-20k"
+    split: "train"
+    percent: 20
+    task_type: "code"
+    weight: 0.3
+  - name: "Anthropic/hh-rlhf"
+    split: "train"
+    percent: 10
+    task_type: "conversation"
+    weight: 0.3
 tasks:
- - name: "math"
- weight: 0.4
- - name: "code"
- weight: 0.3
- - name: "conversation"
- weight: 0.3
+  - name: "math"
+    weight: 0.4
+  - name: "code"
+    weight: 0.3
+  - name: "conversation"
+    weight: 0.3
 rewards:
- - type: "math"
- weight: 0.4
- - type: "code"
- weight: 0.3
- - type: "length"
- weight: 0.2
- - type: "safety"
- weight: 0.1
- shield: true
+  - type: "math_correctness"
+    weight: 0.4
+  - type: "code_quality"
+    weight: 0.3
+  - type: "length"
+    weight: 0.2
+  - type: "safety"
+    weight: 0.1
+train:
+  max_steps: 1000
 ```
 
 ## Migration Guide
@@ -384,7 +417,7 @@ trainer.train()
 
 ### Common Issues
 
-1. **Missing required fields**: All critical parameters must be explicitly provided
+1. **Missing required fields**: `algo`, `model` and `datasets` must be present; set one of `train.max_steps` or `train.epochs`
 2. **Invalid dataset specs**: Check dataset specification format
 3. **Invalid reward specs**: Check reward specification format
 4. **Import errors**: Ensure all dependencies are installed
@@ -427,7 +460,7 @@ ConfigLoader.validate_config(config)
 
 - `UnifiedLogger`: Logging system
 - `UnifiedEvaluator`: Evaluation system
-- `DatasetCache`: Dataset caching system
+- `DatasetCache`: Dataset caching system (`aligntune.core.rl.caching`)
 - `RolloutEngine`: Rollout generation engine
 
 ### Model Wrappers

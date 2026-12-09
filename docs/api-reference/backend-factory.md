@@ -6,7 +6,7 @@ The Backend Factory is the main entry point for creating trainers in AlignTune.
 
 ## Overview
 
-The `BackendFactory` provides functions to create SFT and RL trainers with automatic backend selection and fallback handling.
+The `BackendFactory` provides functions to create SFT and RL trainers. `backend="auto"` picks a backend; with an explicit `backend="unsloth"` that cannot be used, the call raises unless `allow_backend_fallback=True` is passed.
 
 ---
 
@@ -180,7 +180,9 @@ result = trainer.train()
 
 ### `merge_models()`
 
-Merge multiple models or LoRA adapters using mergekit (linear, task_arithmetic, ram).
+Merge multiple models or LoRA adapters using mergekit (linear, slerp, task_arithmetic, ties, dare_ties, della).
+`ram` and `ramplus_tl` are accepted method names, but they raise `ValueError` because the bundled mergekit
+does not implement them.
 
 ::: core.backend_factory.merge_models
     options:

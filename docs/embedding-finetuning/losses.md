@@ -6,7 +6,7 @@ Transformers directly:
 
 | Task | Default loss | Alternatives |
 | --- | --- | --- |
-| Retrieval | `MultipleNegativesRankingLoss` | `CachedMultipleNegativesRankingLoss` (`loss="cached_mnrl"`) |
+| Retrieval | `MultipleNegativesRankingLoss` | `CachedMultipleNegativesRankingLoss` (`loss="cached_mnrl"`); the teacher-score losses `distill_kl`, `margin_mse` and `distill_combined` (see Distillation) |
 | Similarity | `CoSENTLoss` | — |
 | Duplicate | `OnlineContrastiveLoss` | — |
 | Class-aware | `BatchHardTripletLoss` | — |
@@ -16,7 +16,7 @@ distance) controls `OnlineContrastiveLoss`; `triplet_margin` (default 0.5, Eucli
 distance) controls `BatchHardTripletLoss`. Sentence Transformers defaults to 5,
 which suits unnormalised embeddings; EmbeddingGemma ends in a `Normalize`
 module, so distances are at most 2 and a margin of 5 keeps the hinge positive
-for every triplet. A margin of 2 or more is refused for models that normalise. `negative_sampling` plus `hardness_strength` are sent
+for every triplet. A `triplet_margin` of 2 or more is refused for models that normalise. `negative_sampling` plus `hardness_strength` are sent
 to the retrieval losses. Cached MNRL exposes both `cached_mini_batch_size` and
 the Sentence Transformers 5.7 `cached_mini_batch_num_tokens` limit.
 

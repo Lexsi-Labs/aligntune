@@ -7,8 +7,10 @@ AlignTune targets four capabilities (reasoning, math, coding, and factuality)
 and automates the multi-stage pipelines used to train frontier reasoning models
 like DeepSeek R1 and Llama 3.1, rather than wrapping an existing RLHF library.
 
-The sections below describe eight proposed techniques for `aligntune.core`.
-None are implemented yet.
+The sections below describe eight techniques for `aligntune.core`. Sections 1, 4, 6, 7
+and 8 are proposals with no code in the library; the module names given there are
+proposed names, and none of those modules exist. Sections 2, 3 and 5 are partly
+covered by code that already exists, listed under "What exists today" in each.
 
 ---
 
@@ -19,7 +21,7 @@ generate their own training data by exploring many solution paths and keeping
 the ones that work.
 
 **The Concept:**
-An automated **Rejection Sampling Post-Training Pipeline** (`aligntune.core.composition.rejection_sampler`).
+An automated **Rejection Sampling Post-Training Pipeline** (proposed as `aligntune.core.composition.rejection_sampler`; this module does not exist).
 
 **The Pipeline Flow in AlignTune:**
 1. **Exploration:** generate $N$ reasoning trajectories per problem for complex logic/math tasks.
@@ -50,6 +52,11 @@ A natively integrated **Verifiable Reward Sandbox** (`aligntune.rewards.verifiab
 > [!IMPORTANT]
 > Replaces subjective preference scoring with pass/fail verification, the same approach behind current coding and math alignment results.
 
+**What exists today:** `aligntune.rewards.verifiable` has `MathVerifiableReward`,
+`CodeExecutionVerifiableReward` (runs the code in a child process with a timeout; 1.0 when the
+tests pass, else 0.0), `SQLVerifiableReward`, `JSONSchemaVerifiableReward` and
+`RegexVerifiableReward`, and the recipe `grpo_rlvr/math_verifiable.yaml` trains with them.
+
 ---
 
 ## 🧠 3. Capability-Specific MoA (Mixture of Adapters) RLHF
@@ -69,6 +76,10 @@ Applying RL exclusively to the **routing matrix** of a multi-expert adapter setu
 > [!NOTE]
 > Avoids the regression where a model improves at one skill (say, coding) at the cost of another (say, math), since the experts themselves never receive RL updates.
 
+**What exists today:** `core/adapters/moa/` (MoA layer and router) and an Evolution Strategies recipe,
+`recipes/configs/es/moa_router_tune.yaml`, that searches over a MoA model's weights without gradients; its
+reward (`routing_efficiency`) is a stub name in the recipe. See [Advanced Adapters](advanced/adapters.md).
+
 ---
 
 ## ✂️ 4. PKE (Precision Knowledge Editing) for Factuality Utility
@@ -78,7 +89,7 @@ touches the whole model instead of the specific layers holding the wrong
 fact.
 
 **The Concept:**
-A **Knowledge Repair Trainer** (`aligntune.core.pke.KnowledgeRepairTrainer`) for factual updates.
+A **Knowledge Repair Trainer** for factual updates (proposed as `aligntune.core.pke.KnowledgeRepairTrainer`; there is no `aligntune.core.pke` package).
 
 **The Pipeline Flow in AlignTune:**
 1. **Localization:** identify the exact MLP layers responsible for a factual error using causal tracing.
@@ -99,6 +110,10 @@ A **Complexity-Aware RL Controller** that dynamically manages the compute budget
 1. **Difficulty probing:** the Advisor scores training samples for logic complexity.
 2. **Dynamic depth:** the trainer skips layers or reduces rollout depth for easy samples, and increases compute for hard ones (e.g. advanced calculus).
 3. **Result:** more compute goes to hard samples, on the same hardware, instead of being spent evenly across easy and hard cases alike.
+
+**What exists today:** `aligntune/data/curriculum.py` has a curriculum sampler (`easy_first`, `adaptive`
+and `mixed` strategies) that chooses samples by per-example pass rate. It does not change compute per
+sample, and `core/advisor.py` estimates cost and recommends algorithms; it does not score samples.
 
 ---
 
@@ -145,7 +160,7 @@ Diffusion-based post-training lets the model revise earlier tokens based on
 what it generates later.
 
 **The Concept:**
-A **Diffusion-based Post-Training Refiner** (`aligntune.core.composition.diffusion_refiner`).
+A **Diffusion-based Post-Training Refiner** (proposed as `aligntune.core.composition.diffusion_refiner`; this module does not exist).
 
 **The Pipeline Flow in AlignTune:**
 1. **Initial draft:** the model generates a fast, low-quality draft (potentially via MTP).
@@ -168,4 +183,4 @@ AlignTune does not train diffusion LLMs from scratch. Instead, it repurposes pre
 Priorities for this roadmap:
 1. Keep documentation and benchmarks scoped to MMLU, HumanEval, and GSM8K, not general safety or agentic behavior.
 2. Build RLVR first: it gives the most immediate value to developers training coding/math models.
-3. Build the Composition API so the R1-Zero pipeline runs from a single YAML config.
+3. Make the Composition API train each stage, so the R1-Zero pipeline runs from a single YAML config. Today `core/composition/` loads the YAML and threads checkpoint paths between stages, but its runner does not train (see [Production Compositions](advanced/composition.md)).

@@ -171,36 +171,33 @@ Create a configuration file `config.yaml`:
 ```yaml
 # SFT Configuration
 model:
- name_or_path: "microsoft/DialoGPT-small"
- precision: fp32
+  name_or_path: "microsoft/DialoGPT-small"
+  precision: fp32
 
 datasets:
- - name: "tatsu-lab/alpaca"
- split: "train"
- max_samples: 1000
+  - name: "tatsu-lab/alpaca"
+    split: "train"
+    max_samples: 1000
 
 train:
- per_device_batch_size: 4
- num_epochs: 3
- learning_rate: 5e-5
- output_dir: "./output"
+  per_device_batch_size: 4
+  epochs: 3
+  learning_rate: 5.0e-5
 
 logging:
- output_dir: "./output"
- run_name: "my_first_training"
+  output_dir: "./output"
+  run_name: "my_first_training"
 ```
+
+Write the learning rate as `5.0e-5`: YAML reads `5e-5` as a string.
 
 Then train:
 
 ```python
-from aligntune.core.sft.config_loader import SFTConfigLoader
 from aligntune.core.backend_factory import create_sft_trainer
 
-# Load configuration
-config = SFTConfigLoader.load_from_yaml("config.yaml")
-
-# Create trainer
-trainer = create_sft_trainer(config=config)
+# Create trainer from the YAML file
+trainer = create_sft_trainer(config="config.yaml")
 
 # Train
 trainer.train()

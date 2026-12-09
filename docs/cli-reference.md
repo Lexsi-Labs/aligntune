@@ -34,7 +34,7 @@ Train a model with specified parameters.
 
 ```bash
 # SFT Training
-aligntune train --model "microsoft/DialoGPT-small" --dataset "tatsu-lab/alpaca" 
+aligntune train --model "microsoft/DialoGPT-small" --dataset "tatsu-lab/alpaca"
 
 # DPO Training
 aligntune train --model "microsoft/DialoGPT-small" --dataset "Anthropic/hh-rlhf" --type dpo --backend trl
@@ -65,18 +65,18 @@ The CLI supports YAML configuration files for complex setups:
 ```yaml
 algo: dpo
 model:
- name_or_path: "microsoft/DialoGPT-small"
- max_seq_length: 512
+  name_or_path: "microsoft/DialoGPT-small"
+  max_seq_length: 512
 datasets:
- - name: "Anthropic/hh-rlhf"
- max_samples: 1000
+  - name: "Anthropic/hh-rlhf"
+    max_samples: 1000
 train:
- max_steps: 1000
- learning_rate: 5e-5
- per_device_batch_size: 4
+  max_steps: 1000
+  learning_rate: 5.0e-5
+  per_device_batch_size: 4
 logging:
- output_dir: "./output"
- run_name: "my_experiment"
+  output_dir: "./output"
+  run_name: "my_experiment"
 ```
 
 ## Examples
@@ -96,7 +96,7 @@ aligntune train \
 
 ## All Command Groups
 
-Beyond `train`, `info`, and `list-backends-cmd`, AlignTune ships a full `typer`-based CLI with dedicated command groups. Full options and examples for each are in [CLI Commands](cli/commands.md).
+Beyond `train`, `evaluate`, `info`, and `list-backends-cmd`, AlignTune ships a full `typer`-based CLI with dedicated command groups. Full options and examples for each are in [CLI Commands](cli/commands.md).
 
 | Command | Purpose |
 |---------|---------|
@@ -104,9 +104,9 @@ Beyond `train`, `info`, and `list-backends-cmd`, AlignTune ships a full `typer`-
 | `aligntune validate` | Validate configs, model/dataset access, and estimate memory usage |
 | `aligntune diagnose` | System/config/training diagnostics and live monitoring |
 | `aligntune advise` | VRAM/time/cost/carbon estimation and algorithm recommendations |
-| `aligntune merge` | Merge models via linear, task arithmetic, or LoRA merge |
+| `aligntune merge` | Merge models via SLERP, TIES, DARE-TIES, linear, task arithmetic, or LoRA merge |
 | `aligntune aligner` | Interactive training session with live metric inspection |
-| `aligntune export` | Export checkpoints to GGUF, Ollama, or the HuggingFace Hub |
+| `aligntune export` | Export checkpoints to GGUF, Ollama, vLLM, or the HuggingFace Hub, or merge a LoRA adapter |
 | `aligntune verify-export` | Regression-test exported artifacts against a baseline |
 | `aligntune adapters` | Inspect and generate (Text2LoRA/Doc2LoRA) LoRA adapters |
 | `aligntune compose` | Run and inspect multi-stage training compositions |

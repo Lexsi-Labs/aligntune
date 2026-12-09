@@ -13,7 +13,7 @@ hide:
 
 <p class="at-tagline">
 AlignTune is a modular post-training ecosystem for LLMs: switch between SFT,
-DPO, PPO, and 13+ RL algorithms with a single flag, route training through
+DPO, PPO, and 12 RL algorithms with a single flag, route training through
 TRL, Unsloth, or gradient-free backends, and keep one config format from
 research to production.
 </p>
@@ -24,7 +24,7 @@ research to production.
 <p class="at-chips">
 <span>Python 3.11+</span>
 <span>TRL · Unsloth · ES backends</span>
-<span>13+ RL algorithms</span>
+<span>12 RL algorithms</span>
 <span>27+ reward functions</span>
 <span>MIT</span>
 </p>
@@ -41,7 +41,7 @@ flowchart TD
     TRL & Unsloth & ES --> Core[AlignTune Core]
 
     Core --> Adapters[MoA / Text2LoRA]
-    Core --> Subsystems[Reasoning Forge / Long-Context]
+    Core --> Subsystems[Looped Models / Long-Context]
     Core --> Pipelines[Multi-stage Compositions]
 ```
 
@@ -68,7 +68,7 @@ flowchart TD
     Mixture-of-Adapters (MoA) and Text2LoRA/Doc2LoRA ship as composable
     building blocks, not separate forks.
 
--   :material-scale-balance:{ .lg .middle } **13+ RL algorithms**
+-   :material-scale-balance:{ .lg .middle } **12 RL algorithms**
 
     ---
 
@@ -172,7 +172,7 @@ flowchart TD
 |---|---|
 | **[Getting started](getting-started/installation.md)** | Install, quickstart, backend selection |
 | **[User guide](user-guide/overview.md)** | SFT and RL workflows in depth |
-| **[Algorithm zoo](algorithms/overview.md)** | 13+ supported RL algorithms |
+| **[Algorithm zoo](algorithms/overview.md)** | 12 supported RL algorithms |
 | **[API reference](api-reference/overview.md)** | Generated from the source docstrings |
 | **[Examples](examples/overview.md)** | Runnable SFT, RL, and advanced recipes |
 
@@ -180,25 +180,43 @@ flowchart TD
 
 ## Notebook recipes
 
-50+ interactive Colab notebooks covering models, backends, and dataset
-combinations live in the [notebooks index](notebooks.md). End-to-end studies
+More than 50 notebooks, Colab demos and local ones, cover models, backends,
+and dataset combinations; they are listed in the [notebooks index](notebooks.md). End-to-end studies
 with saved results and runtimes are in [Case Studies](notebooks/case-studies.md).
 
 ---
 
 ## Cite
 
-If you use AlignTune in your research, please cite the library:
+AlignTune has two citations: the paper presents the toolkit's design, and the library is the versioned software, with a different author list. If you use AlignTune in research, please cite both.
+
+Paper ([arXiv:2602.09621](https://arxiv.org/abs/2602.09621)):
+
+```bibtex
+@misc{lyngkhoi2026aligntune,
+  title         = {{AlignTune}: Modular Toolkit for Post-Training Alignment of Large Language Models},
+  author        = {Lyngkhoi, R E Zera Marveen and Chawla, Chirag and Seth, Pratinav and Avaiya, Utsav and Bhattacharjee, Soham and Khandoga, Mykola and Yuan, Rui and Sankarapu, Vinay Kumar},
+  year          = {2026},
+  eprint        = {2602.09621},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2602.09621}
+}
+```
+
+Library (AlignTune v2, version 0.2 and later):
 
 ```bibtex
 @software{aligntune2026,
-  author    = {Lyngkhoi, Zera and Goyal, Bhavya and Chawla, Chirag and Bhattacharjee, Soham and Avaiya, Utsav and Kadiyala, Ram Mohan Rao and Khandoga, Mykola and Yuan, Rui and Sankarapu, Vinay Kumar and Seth, Pratinav},
+  author    = {Lyngkhoi, R E Zera Marveen and Seth, Pratinav and Goyal, Bhavya and Bansal, Saksham and Kadiyala, Ram Mohan Rao and Sankarapu, Vinay Kumar},
   title     = {AlignTune: Multi-Backend Alignment and Fine-Tuning Library for LLM Post-Training},
   year      = {2026},
   publisher = {Lexsi Labs},
+  note      = {Version 0.2 and later. Equal contribution: R E Zera Marveen Lyngkhoi, Pratinav Seth, Bhavya Goyal, Saksham Bansal},
   url       = {https://github.com/Lexsi-Labs/aligntune}
 }
 ```
+
+AlignTune is maintained by Pratinav Seth (Lexsi Labs, AI Safety).
 
 ---
 

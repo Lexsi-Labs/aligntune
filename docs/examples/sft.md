@@ -51,10 +51,7 @@ trainer = create_sft_trainer(
  batch_size=4,
  learning_rate=2e-4,
  max_seq_length=1024,
- peft_enabled=True,
- instruction_column="instruction",
- response_column="output",
- input_column="input"
+ peft_enabled=True
 )
 
 trainer.train()
@@ -171,7 +168,6 @@ trainer = create_sft_trainer(
  learning_rate=2e-4,
  max_seq_length=2048,
  gradient_accumulation_steps=4,
- messages_column="messages",
  chat_template="auto"
 )
 

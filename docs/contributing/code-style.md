@@ -14,7 +14,7 @@ We use [Black](https://black.readthedocs.io/) for code formatting.
 
 **Configuration:**
 - Line length: 100 characters
-- Target Python versions: 3.8, 3.9, 3.10, 3.11
+- Target Python version: 3.12 (`target-version = ['py312']` in `pyproject.toml`; the package requires Python 3.11 or newer)
 
 **Usage:**
 ```bash
@@ -49,13 +49,13 @@ isort --check src/
 
 We use [Flake8](https://flake8.pycqa.org/) for linting.
 
-**Configuration:**
-- Line length: 100
-- Ignore: E501 (handled by Black)
+**Configuration:** `flake8` is in the `dev` extra, but the repository has no flake8 config file
+(`.flake8`, `setup.cfg` or `tox.ini`), so pass the options on the command line. Use a line length of 100 and
+ignore E501, which Black handles.
 
 **Usage:**
 ```bash
-flake8 src/
+flake8 --max-line-length 100 --extend-ignore E501 src/
 ```
 
 ### Ruff (Alternative)
@@ -276,20 +276,9 @@ class TestBackendFactory:
 
 ## Pre-commit Hooks
 
-### Setup
-
-```bash
-pip install pre-commit
-pre-commit install
-```
-
-### Hooks
-
-We use pre-commit hooks for:
-- Black formatting
-- isort import sorting
-- Flake8 linting
-- mypy type checking
+The repository has no `.pre-commit-config.yaml` (`pre-commit` is in the `dev` extra, but no hooks are
+configured), so `pre-commit install` has nothing to run. Run Black, isort, flake8 and mypy by hand before
+committing, as shown above.
 
 ## Best Practices
 

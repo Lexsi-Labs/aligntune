@@ -6,7 +6,8 @@ failed and how to fix it. ``allow_backend_fallback=True`` (a training setting, d
 the run go on with TRL or plain transformers instead: a WARNING at setup, the same reminder when
 training ends, and ``backend_requested``, ``backend_used`` and ``fallback_reason`` in the run's
 provenance record (``lexsi_provenance.json``). ``backend="auto"`` records its choice and the reason
-for it (``auto_reason``) the same way, and never stops for an Unsloth incompatibility: nobody asked
+for it (``auto_reason``) the same way, and does not stop for an Unsloth incompatibility (the GRPO-based
+trainers stop when Unsloth refuses a model at load time, see the backend selection guide): nobody asked
 for Unsloth, so the run goes on without it, with the same WARNING, reminder and record.
 
 The record is kept per config object (the factory, the model loaders and the trainer share the run's

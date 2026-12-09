@@ -13,7 +13,7 @@ Install documentation dependencies:
 pip install -r requirements-docs.txt
 
 # Or install manually
-pip install mkdocs mkdocs-material mkdocs-jupyter mkdocstrings[python] mkdocs-mermaid2-plugin pymdown-extensions
+pip install mkdocs mkdocs-material mkdocs-jupyter "mkdocstrings[python]" pymdown-extensions pygments
 ```
 
 ### Build Documentation
@@ -62,10 +62,16 @@ docs/
                                    #   long-context, tokenization, distillation,
                                    #   composition, indic
   examples/                        # overview, sft, rl, distillation, advanced
-  notebooks/                       # demo, lexsi-sdk, local + standalone .ipynb
+  embedding-finetuning/            # index, trainer, datasets, losses,
+                                   #   evaluation-export, sparse, reranker,
+                                   #   serving-export, distillation
+  notebooks.md                     # notebooks index
+  notebooks/                       # case-studies, demo, lexsi-sdk, local
+                                   #   + standalone .ipynb
   cli/                             # overview, commands, configuration,
                                    #   raw-factory-configs (+ cli-reference.md)
-  compatibility/                   # backend-matrix (+ unsloth_compatibility.md)
+  compatibility/                   # backend-matrix, looped-models
+                                   #   (+ unsloth_compatibility.md)
   contributing/                    # guide, code-style, testing
   community/                       # faq
   novelty_frontiers.md             # research roadmap

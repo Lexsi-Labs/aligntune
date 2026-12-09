@@ -52,12 +52,12 @@ trainer = create_rl_trainer(
 )
 ```
 
-For a custom reward, provide a TRL-style callable through a `custom` reward
-spec. It must return one numeric score per completion in the batch:
+For a custom reward, provide a callable through a `custom` reward spec. It
+scores one completion at a time and returns one number:
 
 ```python
-def short_answer_reward(completions, **kwargs):
-    return [1.0 if len(text.split()) <= 100 else 0.0 for text in completions]
+def short_answer_reward(text, **kwargs):
+    return 1.0 if len(text.split()) <= 100 else 0.0
 
 trainer = create_rl_trainer(
     model_name="Qwen/Qwen3-0.6B",
@@ -70,20 +70,23 @@ trainer = create_rl_trainer(
 ```
 
 TRL calls rewards batch-wise with `prompts`, `completions`, and any preserved
-dataset columns. Do not return one scalar for a multi-example batch. Keep
-reference columns in the dataset when the reward needs them.
+dataset columns. AlignTune wraps your callable into that interface: it calls it
+once per completion, with the completion text as the first argument and the
+dataset columns of that row as keyword arguments. Keep the columns the reward
+needs in the dataset.
 
 ## Define and Pass a Custom Reward
 
-Custom rewards must use TRL's batch interface. Return exactly one numeric score
-for every completion in the batch:
+A custom reward is a per-completion callable. Its first positional argument
+receives the completion text (a chat-style completion is flattened to its
+text), and it returns one number, or `None` when the reward does not apply to
+that completion. Do not return a list. Keyword arguments are filled from the
+row: `prompt`, and every dataset column whose name you declare (or all of them
+if you accept `**kwargs`):
 
 ```python
-def my_reward(prompts, completions, **kwargs):
-    return [
-        1.0 if "final answer" in completion.lower() else 0.0
-        for completion in completions
-    ]
+def my_reward(text, **kwargs):
+    return 1.0 if "final answer" in text.lower() else 0.0
 
 trainer = create_rl_trainer(
     model_name="Qwen/Qwen3-0.6B",
@@ -106,14 +109,13 @@ rewards=[
 ```
 
 If the reward needs a target or reference, include that column in the dataset
-and accept it as a batch argument:
+and accept it as a keyword argument. A column named `answer`, `solution`,
+`ground_truth`, `response` or `target` is also passed as `reference` when the
+dataset has no `reference` column:
 
 ```python
-def exact_match_reward(completions, reference, **kwargs):
-    return [
-        1.0 if prediction.strip() == target.strip() else 0.0
-        for prediction, target in zip(completions, reference)
-    ]
+def exact_match_reward(text, reference=None, **kwargs):
+    return 1.0 if text.strip() == str(reference).strip() else 0.0
 
 trainer = create_rl_trainer(
     model_name="Qwen/Qwen3-0.6B",
@@ -125,8 +127,9 @@ trainer = create_rl_trainer(
 
 Registry rewards such as `"math_correctness"` can still be passed by name in
 `reward_functions=[...]` or as `{"type": "math_correctness", ...}` in
-`rewards=[...]`; AlignTune adapts those built-in scalar `compute(...)` methods
-to TRL's batch interface automatically.
+`rewards=[...]`; AlignTune adapts those built-in `compute(...)` methods
+to TRL's batch interface in the same way. Custom callables are per-completion
+and cannot be `async`.
 
 ### Using Reward Functions in Reward Model Training
 
@@ -166,7 +169,9 @@ model_path = trainer.train_reward_model(
 ### Basic Quality Rewards
 
 #### Length Reward
-Encourages appropriate response length.
+Scores 1.0 when the word count is between `min_length` and `max_length`
+(defaults 10 and 500), else 0.0. With `target_length` it scores closeness to
+that word count instead.
 
 ```python
 reward_functions=["length"]
@@ -179,14 +184,17 @@ reward_config = {
 ```
 
 #### Coherence Reward
-Measures logical flow and coherence.
+A sentence-length heuristic: it favours sentences of moderate, similar length and
+scores 0.0 for text with fewer than two sentences.
 
 ```python
 reward_functions=["coherence"]
 ```
 
 #### Fluency Reward
-Measures grammatical correctness.
+A surface heuristic (capitalised sentences, punctuation, sentence length,
+connecting words), not a grammar check. `check_grammar` and `check_coherence`
+(both default `True`) switch its two parts off.
 
 ```python
 reward_functions=["fluency"]
@@ -195,7 +203,9 @@ reward_functions=["fluency"]
 ### Task-Specific Rewards
 
 #### Sentiment Reward
-Encourages specific sentiment.
+Scores a sentiment classifier (default `cardiffnlp/twitter-roberta-base-sentiment-latest`,
+or `model_name` in the reward config) against `target_sentiment` (default `"positive"`).
+The model is downloaded on first use.
 
 ```python
 reward_functions=["sentiment"]
@@ -208,20 +218,22 @@ reward_config = {
 ```
 
 #### Safety Reward
-Detects and penalizes harmful content.
+Runs a toxicity classifier (default `unitary/toxic-bert`, or `model_name` in the
+reward config); the reward is higher the less toxic the text scores. The model is
+downloaded on first use. The reward takes no parameters of its own.
 
 ```python
 reward_functions=["safety"]
-# With strict mode
 reward_config = {
  "type": "safety",
- "params": {"strict": True},
  "weight": 2.0
 }
 ```
 
 #### Factuality Reward
-Measures factual accuracy.
+A keyword heuristic: it counts citation-style phrases ("according to", "studies
+indicate") and entity-like patterns (years, dates, university names). It does not
+check facts against any source.
 
 ```python
 reward_functions=["factuality"]
@@ -230,25 +242,25 @@ reward_functions=["factuality"]
 ### Generation Quality Metrics
 
 #### BLEU Reward
-Measures n-gram overlap with reference.
+Sentence BLEU against the row's `reference`, scaled to 0-1 (0.0 without a
+reference). It takes no parameters.
 
 ```python
 reward_functions=["bleu"]
 reward_config = {
  "type": "bleu",
- "params": {"n_gram": 4},
  "weight": 0.8
 }
 ```
 
 #### ROUGE Reward
-Measures recall-oriented evaluation.
+ROUGE-L F1 against the row's `reference` (0.0 without a reference). It takes no
+parameters.
 
 ```python
 reward_functions=["rouge"]
 reward_config = {
  "type": "rouge",
- "params": {"rouge_type": "rouge-l"},
  "weight": 1.0
 }
 ```
@@ -256,19 +268,21 @@ reward_config = {
 ### Code Quality Rewards
 
 #### Code Syntax Reward
-Validates code syntax correctness.
+The fraction of fenced code blocks (triple backticks) in the completion that
+compile as Python; 0.0 when there is no fenced block. It checks Python only and
+takes no parameters.
 
 ```python
 reward_functions=["code_syntax"]
 reward_config = {
  "type": "code_syntax",
- "params": {"language": "python"},
  "weight": 1.0
 }
 ```
 
 #### Code Execution Reward
-Fraction of tests the code passes, or, with no tests, whether it runs to its end.
+Fraction of tests the code passes. With no tests it scores 0.0, because code that merely
+runs (a stub included) is not paid.
 
 ```python
 reward_functions=["code_execution"]
@@ -286,13 +300,15 @@ completion inside the training process. Each call starts a fresh interpreter
 (`sys.executable -I`, so no `python` on `PATH` is needed) and grades it by value:
 
 - **Tests.** Each reward reads the row's `test_cases`, MBPP's `test_list`, or HumanEval's
-  `test` plus `entry_point` (the asserts in `check(candidate)`), then `params["test_cases"]`.
+  `test` plus `entry_point`, then `params["test_cases"]` (`mbpp_reward` has no such parameter; it takes `params["test_data_by_id"]`). HumanEval's asserts in
+  `check(candidate)` are split out and graded like any assert; a `check()` that can't be split (a loop,
+  a local variable) runs in the trainer, and each call to `candidate` is answered by the child, values out.
   A HumanEval completion that only writes the function body is graded as prompt plus
   completion.
 - **Values, not output.** The child sends back plain data only: exact `None`, `bool`, `int`,
   `float`, `complex`, `str`, `list`, `tuple`, `set`, `frozenset` and `dict`, plus
-  `collections.Counter`, `OrderedDict` and `defaultdict`, which the trainer rebuilds from their
-  items. Any other value (an `re.Match`, a subclass, an object with its own `__eq__`) crosses as
+  `collections.Counter` and `OrderedDict`, which the trainer rebuilds from their items, and
+  `defaultdict`, which arrives as a plain `dict`. Any other value (an `re.Match`, a subclass, an object with its own `__eq__`) crosses as
   its truth value only: `assert f(x)` and `assert not f(x)` work as in Python, and it equals
   nothing. The trainer does the comparison. Printed text such as `PASS`, the exit code or a
   custom `__eq__` can't earn a pass, and a literal expected value never reaches the child.
@@ -302,10 +318,10 @@ completion inside the training process. Each call starts a fresh interpreter
   A builtin the completion redefines anywhere else fails the test.
 - **Asserts** are split with `ast`: comparisons (`==`, `!=`, `<` and the like, chained,
   `in`, `is`), `not x`, `math.isclose(a, b, ...)` and bare `assert x`. Any other shape, or
-  a test that isn't an `assert` string, fails with a warning. `input`/`expected_output`
+  a test that isn't an `assert` string, fails (an assert it can't split also logs a warning). `input`/`expected_output`
   tests call the first function the completion defines.
 - **Finishing.** A completion must run to its end: `sys.exit`, `os._exit`, a crash or a
-  timeout scores as a failure. `code_correctness` scores 0.0 and warns when no tests arrive.
+  timeout scores as a failure. With no tests all four score 0.0 (all but `mbpp_reward` also log one warning).
 - **Weights.** Rewards return unweighted scores; the trainer applies `weight`.
 
 **What the child process limits:**
@@ -313,10 +329,10 @@ completion inside the training process. Each call starts a fresh interpreter
 | Limit | Where |
 |---|---|
 | Wall clock (`timeout`, default 5 s); the child's whole process group is killed at the end of every call | all platforms |
-| CPU time (`timeout` + 1 s), file size (16 MB), no core dumps | where Python has `resource` (Linux, macOS) |
-| Memory (`memory_limit_mb`, default 4096, address space) | Linux only; macOS refuses the limit, so there only the wall clock bounds memory |
+| CPU time (`timeout` + 1 s), file size (16 MB; 10 MB for a `check()` that can't be split), no core dumps | where Python has `resource` (Linux, macOS) |
+| Memory (address space: `memory_limit_mb`, default 4096; 1 GB for a HumanEval `check()` that can't be split) | Linux only; macOS refuses the limit, so there only the wall clock bounds memory |
 | Environment: only `PATH` and the locale; `HOME`, `TMPDIR` and the working directory are an empty temporary directory, removed afterwards; no standard input | all platforms |
-| Result read back: at most 16 MB and 100,000 values (nested ones included), never followed through a link or a FIFO; a set or dict whose values hash alike is refused before it is built; a tampered result scores 0 and never raises | all platforms |
+| Result read back: at most 16 MB and 100,000 values (nested ones included; 8 MB per reply for a `check()` that can't be split), never followed through a link or a FIFO; a set or dict whose values hash alike is refused before it is built; a tampered result scores 0 and never raises | all platforms |
 
 **Kernel confinement (Linux).** Before the completion runs, the child applies a seccomp
 filter (no signals to other processes, `ptrace`, sockets, new processes or threads, and no
@@ -342,19 +358,21 @@ container or as a separate user when completions may be hostile.
 ### Math and Reasoning Rewards
 
 #### Math Correctness Reward
-Validates mathematical correctness.
+With a `reference` (the dataset's answer column), 1.0 when the completion's final
+answer matches it, else 0.0. Without one, the share of simple arithmetic
+expressions and equations in the text that are correct. It takes no parameters.
 
 ```python
 reward_functions=["math_correctness"]
 reward_config = {
  "type": "math_correctness",
- "params": {"tolerance": 1e-6},
  "weight": 1.0
 }
 ```
 
 #### Logical Consistency Reward
-Measures logical consistency.
+A keyword heuristic: it deducts for contradictory word pairs ("always" with "never")
+and adds a little for connectives such as "therefore".
 
 ```python
 reward_functions=["logical_consistency"]
@@ -409,10 +427,9 @@ from aligntune.rewards.core import RewardFunction, RewardConfig, RewardType
 from aligntune.rewards.registry import RewardRegistry
 from aligntune.core.backend_factory import create_rl_trainer
 
-def custom_reward(completions, **kwargs):
-    # Return exactly one numeric score per completion.
-    return [1.0 if "final answer" in text.lower() else 0.0
-            for text in completions]
+def custom_reward(text, **kwargs):
+    # Score one completion: return one number (or None if it does not apply).
+    return 1.0 if "final answer" in text.lower() else 0.0
 
 trainer = create_rl_trainer(
     model_name="Qwen/Qwen3-0.6B",
@@ -424,8 +441,12 @@ trainer = create_rl_trainer(
 )
 ```
 
-For a reusable named reward, register it with `RewardRegistry` and then use
-its name in `reward_functions` or `rewards`.
+For a reusable named reward, subclass `RewardFunction` (implement
+`compute(self, text, reference=None, **kwargs)`) and register the class with
+`RewardRegistry.register_custom_reward(name, reward_class, config)`. The
+`RewardConfig` argument is required; without it, using the name raises
+`No configuration provided for custom reward`. Then use the name in
+`reward_functions` or `rewards`.
 
 ## Best Practices
 

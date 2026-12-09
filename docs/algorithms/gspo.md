@@ -5,14 +5,14 @@ importance-sampling granularity from per-token to per-sequence.
 
 ## Overview
 
-Group Sequence Policy Optimization (GSPO) extends GRPO by computing importance sampling at the
-sequence level rather than the token level, which can give more stable gradients for long completions.
+Group Sequence Policy Optimization (GSPO) extends GRPO by computing the importance ratio once per
+completion (the mean of the token log-ratios, so it is length-normalized) instead of once per token.
 Both backends (TRL and Unsloth) implement GSPO as a subclass of their GRPO trainer that only overrides
 one or two config defaults (if not already set by the caller) before calling the GRPO parent unchanged.
 
 ## Key Features
 
-- **Sequence-level importance sampling**: Aggregates importance weights over the whole sequence instead of per-token
+- **Sequence-level importance sampling**: One importance weight per completion, the exponential of the mean token log-ratio, instead of one per token
 - **Multi-backend support**: Available in both TRL and Unsloth backends (see `backends/unsloth/rl/gspo/` for the Unsloth implementation)
 
 ## Usage
@@ -75,7 +75,6 @@ only overrides these defaults (and only if the caller hasn't already set them):
 
 ## Limitations
 
-- Higher computational cost than standard GRPO in some configurations
 - May require re-tuning `epsilon`/clip range relative to base GRPO since clipping now applies at the sequence level
 
 ## See Also

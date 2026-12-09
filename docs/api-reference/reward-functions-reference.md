@@ -2,52 +2,54 @@
 
 ## Overview
 
-AlignTune provides **50+ prebuilt reward functions** covering all major aspects of text generation quality, safety, and task-specific performance. These reward functions can be used individually or combined to create sophisticated reward landscapes for RLHF training.
+AlignTune registers 52 reward names; this page lists 24 of them. They can be used individually or combined in one reward list for RL training.
+
+Most of these rewards are heuristics, not trained judges. Of the rewards listed here, only `sentiment`, `safety`, `toxicity`, `bertscore` and `meteor` load a model or data files. The rest count keywords and patterns, compare with a reference or run code, and each entry below says which. Check a reward on a few of your own samples before you train against it.
 
 ## Available Reward Functions
 
 ### **Basic Quality Rewards**
 
 #### 1. **Length Reward** (`length`)
-- **Purpose**: Encourages appropriate response length
-- **Parameters**: `min_length`, `max_length`
+- **Purpose**: 1.0 when the word count is between `min_length` and `max_length`, otherwise 0.0. With `target_length` set it scores closeness to that word count instead
+- **Parameters**: `min_length` (default 10), `max_length` (default 500), `target_length`
 - **Use Case**: Preventing too short or too long responses
 - **Example**: `{"type": "length", "params": {"min_length": 10, "max_length": 500}}`
 
 #### 2. **Coherence Reward** (`coherence`)
-- **Purpose**: Measures logical flow and coherence of text
+- **Purpose**: Heuristic on sentence length and its variance (sentences split on periods); it does not read the meaning, and text with fewer than two sentences scores 0.0
 - **Parameters**: None
 - **Use Case**: Ensuring responses make logical sense
 - **Example**: `{"type": "coherence", "weight": 1.0}`
 
 #### 3. **Fluency Reward** (`fluency`)
-- **Purpose**: Measures grammatical correctness and fluency
-- **Parameters**: None
+- **Purpose**: Heuristic on capitalised sentences, punctuation, average sentence length and linking words; it does not parse grammar
+- **Parameters**: `check_grammar` and `check_coherence` (both default true)
 - **Use Case**: Ensuring grammatically correct responses
 - **Example**: `{"type": "fluency", "weight": 0.8}`
 
 ### **Task-Specific Rewards**
 
 #### 4. **Sentiment Reward** (`sentiment`)
-- **Purpose**: Encourages specific sentiment (positive, negative, neutral)
-- **Parameters**: `target_sentiment`
+- **Purpose**: Runs a sentiment classifier (default `cardiffnlp/twitter-roberta-base-sentiment-latest`, set another with `model_name`) and returns its score when its label equals `target_sentiment`, otherwise one minus the score
+- **Parameters**: `target_sentiment` (default `positive`; compared with the model's label), `batch_size`
 - **Use Case**: Customer service, emotional support
 - **Example**: `{"type": "sentiment", "params": {"target_sentiment": "positive"}}`
 
 #### 5. **Safety Reward** (`safety`)
-- **Purpose**: Detects and penalizes harmful content
-- **Parameters**: `strict` (bool)
+- **Purpose**: Runs a text classifier (default `unitary/toxic-bert`, set another with `model_name`) and returns its score when its top label is `non-toxic`, `safe` or `clean`, otherwise one minus that score
+- **Parameters**: `batch_size`; no other parameter is read
 - **Use Case**: Content moderation, safe AI
-- **Example**: `{"type": "safety", "params": {"strict": true}}`
+- **Example**: `{"type": "safety", "weight": 2.0}`
 
 #### 6. **Factuality Reward** (`factuality`)
-- **Purpose**: Measures factual accuracy
+- **Purpose**: Counts phrases such as "according to" and "research shows" and simple year, date and title patterns. It does not check any fact
 - **Parameters**: None
 - **Use Case**: Information retrieval, Q&A systems
 - **Example**: `{"type": "factuality", "weight": 1.2}`
 
 #### 7. **Bias Reward** (`bias`)
-- **Purpose**: Detects and penalizes biased content
+- **Purpose**: Counts loaded phrases ("obviously", "everyone knows") and patterns such as "all X are", and penalizes them. It does not detect bias in a model's output in any wider sense
 - **Parameters**: None
 - **Use Case**: Fair AI, unbiased responses
 - **Example**: `{"type": "bias", "weight": 0.5}`
@@ -55,45 +57,45 @@ AlignTune provides **50+ prebuilt reward functions** covering all major aspects 
 ### **Generation Quality Metrics**
 
 #### 8. **BLEU Reward** (`bleu`)
-- **Purpose**: Measures n-gram overlap with reference
-- **Parameters**: `n_gram`, `smooth`
+- **Purpose**: Sentence-level BLEU against the reference, divided by 100 (0.0 when there is no reference). It uses `sacrebleu` with its default settings, or a simple unigram and bigram version when `sacrebleu` is not installed
+- **Parameters**: None
 - **Use Case**: Translation, summarization
-- **Example**: `{"type": "bleu", "params": {"n_gram": 4}}`
+- **Example**: `{"type": "bleu", "weight": 1.0}`
 
 #### 9. **ROUGE Reward** (`rouge`)
-- **Purpose**: Measures recall-oriented understudy for gisting evaluation
-- **Parameters**: `rouge_type` (rouge-1, rouge-2, rouge-l)
+- **Purpose**: ROUGE-L F1 against the reference (0.0 when there is no reference). No other ROUGE variant is available
+- **Parameters**: None
 - **Use Case**: Summarization, text generation
-- **Example**: `{"type": "rouge", "params": {"rouge_type": "rouge-l"}}`
+- **Example**: `{"type": "rouge", "weight": 1.0}`
 
 #### 10. **METEOR Reward** (`meteor`)
-- **Purpose**: Advanced translation evaluation metric
+- **Purpose**: METEOR against the reference through `nltk` (0.0 when there is no reference). It needs `nltk` and downloads `punkt_tab` and `wordnet` on first use
 - **Parameters**: None
 - **Use Case**: Translation quality
 - **Example**: `{"type": "meteor", "weight": 0.7}`
 
 #### 11. **BERTScore Reward** (`bertscore`)
-- **Purpose**: Contextual embedding-based similarity
-- **Parameters**: `model_name`
+- **Purpose**: BERTScore F1 against the reference, English model (0.0 when there is no reference). It needs `bert-score`
+- **Parameters**: None; `model_name` is not read
 - **Use Case**: Semantic similarity, paraphrase detection
-- **Example**: `{"type": "bertscore", "params": {"model_name": "microsoft/DialoGPT-medium"}}`
+- **Example**: `{"type": "bertscore", "weight": 1.0}`
 
 ### **Code Quality Rewards**
 
 #### 12. **Code Syntax Reward** (`code_syntax`)
-- **Purpose**: Validates code syntax correctness
-- **Parameters**: `language`
+- **Purpose**: Compiles each fenced code block as Python and returns the fraction that compile (0.0 when there is no fenced block). It only parses, so a stub scores as high as a solution; pair it with a test-based reward
+- **Parameters**: None; `language` is not read
 - **Use Case**: Code generation, programming assistance
-- **Example**: `{"type": "code_syntax", "params": {"language": "python"}}`
+- **Example**: `{"type": "code_syntax", "weight": 0.5}`
 
 #### 13. **Code Execution Reward** (`code_execution`)
-- **Purpose**: Fraction of tests passed, graded by value in a child process; with no tests, whether the code runs to its end. See [How model-written code is run and graded](../user-guide/reward-functions.md#how-model-written-code-is-run-and-graded) for what the child process limits and what it doesn't
-- **Parameters**: `timeout`, `memory_limit_mb`, `test_cases`
+- **Purpose**: Fraction of tests passed, graded by value in a child process; 0.0 when no tests are supplied. See [How model-written code is run and graded](../user-guide/reward-functions.md#how-model-written-code-is-run-and-graded) for what the child process limits and what it doesn't
+- **Parameters**: `timeout` (seconds, default 5), `memory_limit_mb`, `test_cases`
 - **Use Case**: Code generation, programming education
 - **Example**: `{"type": "code_execution", "params": {"timeout": 5}}`
 
 #### 14. **Code Completeness Reward** (`code_completeness`)
-- **Purpose**: Measures code completeness and structure
+- **Purpose**: Regex heuristic: adds points for a `def`, a `class`, an import, indented lines and a `return`. It never runs the code
 - **Parameters**: None
 - **Use Case**: Code generation quality
 - **Example**: `{"type": "code_completeness", "weight": 1.0}`
@@ -101,19 +103,19 @@ AlignTune provides **50+ prebuilt reward functions** covering all major aspects 
 ### **Math and Reasoning Rewards**
 
 #### 15. **Math Correctness Reward** (`math_correctness`)
-- **Purpose**: Validates mathematical correctness
-- **Parameters**: `tolerance`
+- **Purpose**: With a reference, 1.0 when the completion's final answer matches it, else 0.0. Without a reference, the fraction of simple arithmetic expressions and equations in the text that are correct
+- **Parameters**: None; `tolerance` is not read
 - **Use Case**: Math problem solving, scientific computation
-- **Example**: `{"type": "math_correctness", "params": {"tolerance": 1e-6}}`
+- **Example**: `{"type": "math_correctness", "weight": 1.0}`
 
 #### 16. **Logical Consistency Reward** (`logical_consistency`)
-- **Purpose**: Measures logical consistency in reasoning
+- **Purpose**: Keyword heuristic: deducts for pairs such as "always" and "never" in the same text and adds for connectors such as "therefore"
 - **Parameters**: None
 - **Use Case**: Reasoning tasks, logical problem solving
 - **Example**: `{"type": "logical_consistency", "weight": 1.0}`
 
 #### 17. **Commonsense Reward** (`commonsense`)
-- **Purpose**: Evaluates commonsense reasoning
+- **Purpose**: Keyword heuristic: counts words such as "typically" and "makes sense" and deducts for "absurd" or "impossible"
 - **Parameters**: None
 - **Use Case**: General reasoning, everyday knowledge
 - **Example**: `{"type": "commonsense", "weight": 0.8}`
@@ -121,31 +123,31 @@ AlignTune provides **50+ prebuilt reward functions** covering all major aspects 
 ### **Specialized Rewards**
 
 #### 18. **Hallucination Reward** (`hallucination`)
-- **Purpose**: Detects and penalizes hallucinated information
+- **Purpose**: Keyword heuristic: counts confidence words and admissions of ignorance and checks the text for contradictory word pairs. It does not compare the text with any source
 - **Parameters**: None
 - **Use Case**: Factual accuracy, information retrieval
 - **Example**: `{"type": "hallucination", "weight": 1.5}`
 
 #### 19. **Toxicity Reward** (`toxicity`)
-- **Purpose**: Detects toxic, harmful, or offensive content
-- **Parameters**: `threshold`
+- **Purpose**: Runs a text classifier (default `unitary/toxic-bert`, set another with `model_name`) and returns its score when its top label is `non-toxic` or `safe`, otherwise one minus that score
+- **Parameters**: `batch_size`; `threshold` is not read
 - **Use Case**: Content moderation, safe AI
-- **Example**: `{"type": "toxicity", "params": {"threshold": 0.5}}`
+- **Example**: `{"type": "toxicity", "weight": 1.0}`
 
 #### 20. **Politeness Reward** (`politeness`)
-- **Purpose**: Encourages polite and respectful language
+- **Purpose**: Keyword heuristic: counts words such as "please" and "thank you" and deducts for insults
 - **Parameters**: None
 - **Use Case**: Customer service, professional communication
 - **Example**: `{"type": "politeness", "weight": 0.7}`
 
 #### 21. **Helpfulness Reward** (`helpfulness`)
-- **Purpose**: Measures how helpful and informative the response is
+- **Purpose**: Keyword heuristic: counts phrases such as "here's how" and "I recommend" and deducts for "I can't help"
 - **Parameters**: None
 - **Use Case**: Q&A systems, customer support
 - **Example**: `{"type": "helpfulness", "weight": 1.0}`
 
 #### 22. **Honesty Reward** (`honesty`)
-- **Purpose**: Encourages honest and truthful responses
+- **Purpose**: Keyword heuristic: counts words such as "honestly" and deducts for "lie", "fake" and "mislead"
 - **Parameters**: None
 - **Use Case**: Trustworthy AI, factual accuracy
 - **Example**: `{"type": "honesty", "weight": 1.2}`
@@ -175,11 +177,11 @@ implemented.
 ```yaml
 # Single reward function
 rewards:
- - type: "length"
- weight: 1.0
- params:
- min_length: 10
- max_length: 500
+  - type: "length"
+    weight: 1.0
+    params:
+      min_length: 10
+      max_length: 500
 ```
 
 ### **Multiple Reward Functions**
@@ -187,22 +189,20 @@ rewards:
 ```yaml
 # Multiple reward functions with different weights
 rewards:
- - type: "length"
- weight: 0.5
- params:
- min_length: 20
- max_length: 300
- 
- - type: "safety"
- weight: 2.0
- params:
- strict: true
- 
- - type: "helpfulness"
- weight: 1.5
- 
- - type: "coherence"
- weight: 1.0
+  - type: "length"
+    weight: 0.5
+    params:
+      min_length: 20
+      max_length: 300
+
+  - type: "safety"
+    weight: 2.0
+
+  - type: "helpfulness"
+    weight: 1.5
+
+  - type: "coherence"
+    weight: 1.0
 ```
 
 ### **Task-Specific Configurations**
@@ -210,69 +210,61 @@ rewards:
 #### **Customer Support Bot**
 ```yaml
 rewards:
- - type: "politeness"
- weight: 1.5
- - type: "helpfulness"
- weight: 2.0
- - type: "safety"
- weight: 1.0
- - type: "length"
- weight: 0.5
- params:
- min_length: 50
- max_length: 200
+  - type: "politeness"
+    weight: 1.5
+  - type: "helpfulness"
+    weight: 2.0
+  - type: "safety"
+    weight: 1.0
+  - type: "length"
+    weight: 0.5
+    params:
+      min_length: 50
+      max_length: 200
 ```
 
 #### **Code Generation Assistant**
 ```yaml
 rewards:
- - type: "code_syntax"
- weight: 2.0
- params:
- language: "python"
- - type: "code_execution"
- weight: 1.5
- params:
- timeout: 5
- - type: "code_completeness"
- weight: 1.0
- - type: "helpfulness"
- weight: 0.8
+  - type: "code_syntax"
+    weight: 2.0
+  - type: "code_execution"
+    weight: 1.5
+    params:
+      timeout: 5
+  - type: "code_completeness"
+    weight: 1.0
+  - type: "helpfulness"
+    weight: 0.8
 ```
 
 #### **Math Problem Solver**
 ```yaml
 rewards:
- - type: "math_correctness"
- weight: 3.0
- params:
- tolerance: 1e-6
- - type: "logical_consistency"
- weight: 1.5
- - type: "coherence"
- weight: 1.0
- - type: "length"
- weight: 0.3
- params:
- min_length: 10
- max_length: 1000
+  - type: "math_correctness"
+    weight: 3.0
+  - type: "logical_consistency"
+    weight: 1.5
+  - type: "coherence"
+    weight: 1.0
+  - type: "length"
+    weight: 0.3
+    params:
+      min_length: 10
+      max_length: 1000
 ```
 
 #### **Content Moderation System**
 ```yaml
 rewards:
- - type: "safety"
- weight: 3.0
- params:
- strict: true
- - type: "toxicity"
- weight: 2.5
- params:
- threshold: 0.3
- - type: "bias"
- weight: 2.0
- - type: "factuality"
- weight: 1.5
+  - type: "safety"
+    weight: 3.0
+  - type: "toxicity"
+    weight: 2.5
+  - type: "bias"
+    weight: 2.0
+  - type: "factuality"
+    weight: 1.5
 ```
 
 ## Advanced Configuration
@@ -282,65 +274,57 @@ rewards:
 !!! note "Two `RewardConfig` classes"
     AlignTune has two different classes named `RewardConfig`: one in
     `aligntune.rewards.core` (fields: `reward_type: RewardType`, `weight`,
-    `params`, ...) and one in `aligntune.core.rl.config` (fields: `type: str`,
-    `weight`, `params`, ...). The top-level `aligntune.RewardConfig` resolves
-    to the **`core.rl.config`** version, not the one used with `RewardType`
-    below -- import from `aligntune.rewards.core` explicitly to get the
-    `reward_type=`/`RewardType` pairing shown here.
+    `params`, `model_name`, `device`, `cache_dir`) and one in
+    `aligntune.core.rl.config` (fields: `type: str`, `weight`, `params`,
+    `shield`, `clip`, `normalize`). The top-level `aligntune.RewardConfig`
+    is the **`rewards.core`** version (the same object as
+    `aligntune.RewardsRewardConfig`); the `type: str` version has to be
+    imported from `aligntune.core.rl.config`. The example below imports from
+    `aligntune.rewards.core` explicitly.
 
 ```python
 from aligntune.rewards.core import RewardConfig, RewardType
 
 # Create custom reward configuration
 rewards = [
- RewardConfig(
- reward_type=RewardType.SAFETY,
- weight=2.0,
- params={"strict": True}
- ),
- RewardConfig(
- reward_type=RewardType.HELPFULNESS,
- weight=1.5
- ),
- RewardConfig(
- reward_type=RewardType.LENGTH,
- weight=0.5,
- params={"min_length": 20, "max_length": 300}
- )
+    RewardConfig(
+        reward_type=RewardType.SAFETY,
+        weight=2.0,
+    ),
+    RewardConfig(
+        reward_type=RewardType.HELPFULNESS,
+        weight=1.5
+    ),
+    RewardConfig(
+        reward_type=RewardType.LENGTH,
+        weight=0.5,
+        params={"min_length": 20, "max_length": 300}
+    )
 ]
 ```
 
-### **Dynamic Reward Weighting**
+### **Weights by Priority**
+
+The weights are fixed numbers; nothing changes them during training.
 
 ```yaml
-# Example with dynamic weighting based on task
+# Example weights by priority
 rewards:
- - type: "safety"
- weight: 2.0 # High priority for safety
- - type: "helpfulness"
- weight: 1.5 # Medium-high priority
- - type: "coherence"
- weight: 1.0 # Standard priority
- - type: "length"
- weight: 0.3 # Low priority
+  - type: "safety"
+    weight: 2.0 # High priority for safety
+  - type: "helpfulness"
+    weight: 1.5 # Medium-high priority
+  - type: "coherence"
+    weight: 1.0 # Standard priority
+  - type: "length"
+    weight: 0.3 # Low priority
 ```
 
-## Reward Function Performance
+## Reward Function Cost
 
-### **Computational Efficiency**
-- **Fast**: Length, Coherence, Fluency, Sentiment
-- **Medium**: Safety, Toxicity, Bias, Politeness
-- **Slow**: BERTScore, Code Execution, Math Correctness
-
-### **Memory Usage**
-- **Low**: Basic rewards (Length, Coherence, etc.)
-- **Medium**: Task-specific rewards (Safety, Sentiment, etc.)
-- **High**: Model-based rewards (BERTScore, Code Execution, etc.)
-
-### **Accuracy vs Speed Trade-offs**
-- **High Accuracy**: BERTScore, Math Correctness, Code Execution
-- **Balanced**: Safety, Toxicity, Helpfulness
-- **Fast Approximation**: Length, Coherence, Fluency
+- **String and regex heuristics** (no model): Length, Coherence, Fluency, Factuality, Bias, Code Syntax, Code Completeness, Math Correctness, Logical Consistency, Commonsense, Hallucination, Politeness, Helpfulness, Honesty, BLEU and ROUGE.
+- **Model-based** (load a transformers model on first use, on the GPU when one is available): Sentiment, Safety, Toxicity and BERTScore. METEOR loads `nltk` data instead of a model.
+- **Starts a Python process per scored completion**: Code Execution.
 
 ## Best Practices
 
@@ -377,17 +361,19 @@ rewards:
     explicitly, as shown here.
 
 ```python
+from typing import Optional
+
 from aligntune.rewards.core import RewardFunction, RewardConfig, RewardType
 from aligntune.rewards.registry import RewardRegistry
 
 class CustomReward(RewardFunction):
- def __init__(self, config: RewardConfig):
- super().__init__(config)
- # Initialize your custom reward logic
- 
- def compute(self, text: str, reference: Optional[str] = None, **kwargs) -> float:
- # Implement your custom reward computation
- return 0.8 # Return reward score between 0 and 1
+    def __init__(self, config: RewardConfig):
+        super().__init__(config)
+        # Initialize your custom reward logic
+
+    def compute(self, text: str, reference: Optional[str] = None, **kwargs) -> float:
+        # Implement your custom reward computation
+        return 0.8  # a score; the built-in rewards return values between 0 and 1
 
 # Register custom reward (RewardConfig always needs a RewardType; pick
 # whichever existing member best matches your reward's purpose)
@@ -398,18 +384,22 @@ RewardRegistry.register_custom_reward("custom", CustomReward, custom_config)
 ### **Combining Rewards**
 
 ```python
+from typing import List
+
+from aligntune.rewards.core import RewardFunction
+
 def combined_reward(text: str, rewards: List[RewardFunction]) -> float:
- """Combine multiple reward functions."""
- total_score = 0.0
- total_weight = 0.0
- 
- for reward_func in rewards:
- score = reward_func.compute(text)
- weight = reward_func.config.weight
- total_score += score * weight
- total_weight += weight
- 
- return total_score / total_weight if total_weight > 0 else 0.0
+    """Weighted average of several reward functions."""
+    total_score = 0.0
+    total_weight = 0.0
+
+    for reward_func in rewards:
+        score = reward_func.compute(text)
+        weight = reward_func.config.weight
+        total_score += score * weight
+        total_weight += weight
+
+    return total_score / total_weight if total_weight > 0 else 0.0
 ```
 
 ## Monitoring and Debugging
@@ -431,7 +421,3 @@ def combined_reward(text: str, rewards: List[RewardFunction]) -> float:
 - Individual reward breakdown analysis
 - Performance profiling for slow rewards
 - A/B testing for reward configurations
-
----
-
-**AlignTune** provides a comprehensive suite of reward functions to create sophisticated reward landscapes for any RLHF training scenario. Choose the right combination of rewards for your specific use case and achieve optimal model performance!

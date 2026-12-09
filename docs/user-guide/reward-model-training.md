@@ -134,6 +134,7 @@ Train reward model as part of PPO training:
 ```python
 trainer = create_rl_trainer(
  model_name="unsloth/Llama-3.2-1B-Instruct-bnb-4bit",
+ dataset_name="HuggingFaceH4/ultrafeedback_binarized",
  algorithm="ppo",
  backend="unsloth",
  train_custom_reward_model=True,
@@ -144,6 +145,11 @@ trainer = create_rl_trainer(
  reward_training_output_dir="./reward_models/custom"
 )
 ```
+
+The examples on this page use `backend="unsloth"`, which reads
+`train_custom_reward_model`. The TRL PPO backend ignores that flag; it trains a
+reward model only when `create_rl_trainer` gets a `reward_training` dict with
+the fields of `RewardModelTrainingConfig` (below).
 
 ## Configuration
 
@@ -205,6 +211,7 @@ source_config = RewardModelSourceConfig(
 ```python
 trainer = create_rl_trainer(
  model_name="unsloth/Llama-3.2-1B-Instruct-bnb-4bit",
+ dataset_name="HuggingFaceH4/ultrafeedback_binarized",
  algorithm="ppo",
  backend="unsloth",
  reward_model_name="Skywork/Skywork-Reward-V2-Qwen3-0.6B"
@@ -216,6 +223,7 @@ trainer = create_rl_trainer(
 ```python
 trainer = create_rl_trainer(
  model_name="unsloth/Llama-3.2-1B-Instruct-bnb-4bit",
+ dataset_name="HuggingFaceH4/ultrafeedback_binarized",
  algorithm="ppo",
  backend="unsloth",
  reward_model_path="./reward_models/my_custom_model"
@@ -369,19 +377,17 @@ if __name__ == "__main__":
 
 ### Strict Validation Rules
 
-AlignTune enforces strict validation:
+`create_rl_trainer` and `RewardModelTrainingConfig` enforce:
 
-1. **Exactly One Source**: Must specify exactly one reward source
-2. **No Empty Fields**: All required fields must be non-empty
-3. **Minimum Data**: At least 10 training texts required
-4. **Valid Functions**: All reward functions must exist in registry
-5. **Positive Weights**: All reward weights must be positive
+1. **One Source**: At most one of `reward_model_name`, `reward_model_path` or `train_custom_reward_model=True`; more than one raises `ValueError`
+2. **No Empty Fields**: With `train_custom_reward_model=True`, `reward_training_texts`, `reward_functions`, `reward_training_base_model` and `reward_training_output_dir` are required
+3. **Minimum Data**: At least 10 training texts (checked by `RewardModelTrainingConfig`; the standalone `RewardModelTrainer` does not check it)
+4. **Positive Weights**: `reward_function_weights` must be positive and match `reward_functions` in length, and `reference_texts`, if given, must match `training_texts` in length
 
-### Error Handling
-
-- **No Fallbacks**: System fails fast with clear errors
-- **Clear Messages**: Errors include actionable information
-- **Comprehensive Validation**: All inputs validated before processing
+Reward function names are not checked when the config is built. They are looked
+up in the registry when the reward model is trained, and a name that is not
+registered is skipped with a warning; training stops only if none of the names
+can be loaded. Check the names against `RewardRegistry().list_rewards()` first.
 
 ## Troubleshooting
 
@@ -394,6 +400,9 @@ if len(training_texts) < 10:
 ```
 
 ### Invalid Reward Functions
+
+A misspelled name in `reward_functions` is skipped with a warning during
+reward model training, so check the names first:
 
 ```python
 from aligntune.rewards.registry import RewardRegistry

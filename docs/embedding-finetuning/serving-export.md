@@ -117,8 +117,9 @@ For vLLM the trained prompts are also written into
 ### Long inputs
 
 Training cut inputs at `max_seq_length` (256 for the FiQA EmbeddingGemma run).
-Servers must do the same, or long passages give different vectors (
-saw cosine 0.72):
+Servers must do the same, or long passages give different vectors (the 16-bit FiQA run
+reloaded documents above 256 tokens at cosine 0.72, see
+[Dense trainer](trainer.md)):
 
 - llama-server refuses inputs longer than its context rather than cutting
   them. Send token ids cut to `max_seq_length` with the tokenizer saved
@@ -155,7 +156,7 @@ skipped check.
    longer than about 128 tokens fell to min cosine 0.930 (444 of 1,000
    below 0.999), while queries were unaffected. This was fixed upstream in
    transformers 5.16 (huggingface/transformers#47940), which saves 512 and
-   reloads 257 again, so the package floor is now `transformers>=5.16` and
+   reloads 257 again, so AlignTune now pins `transformers==5.24.1` and
    the export no longer rewrites the config. Checked from configs alone:
    5.15.0 saves 257 and reloads 129; 5.16.0 and 5.17.0 save 512 and reload
    257. A merged export written under an older transformers still carries
@@ -246,8 +247,7 @@ for Gemma, 24 for bge).
 In the CPU tests, all 12 model type x target pairs (fixtures for dense,
 sparse, reranker and ColBERT) match the matrix, and so do the specific
 refusals: a Dense head on BERT for GGUF, max pooling, quantisation without
-`llama-quantize`, and vLLM with quantisation. On real folders,
-A refusal check gave 15 of 15 pairs matching: the FiQA Gemma adapter
+`llama-quantize`, and vLLM with quantisation. On real folders, a refusal check gave 15 of 15 pairs matching: the FiQA Gemma adapter
 export and bge (dense, all three exported), two sparse SPLADE exports
 (DistilBERT and OpenSearch v2-distill, refused everywhere), and
 `BAAI/bge-reranker-v2-m3` (reranker, refused everywhere).
@@ -267,5 +267,5 @@ export and bge (dense, all three exported), two sparse SPLADE exports
   from, so the window and tokenizer fixes apply to it.
 - **Test 6 (reranker and sparse to vLLM).** Not run; those pairs are refused
   and point to the upstream path.
-- **TEI** (MAY): not run.
+- **TEI**: not run.
 - Test 4 used the same 1,000 passages plus 400 queries as the others.

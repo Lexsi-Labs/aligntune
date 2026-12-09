@@ -33,8 +33,14 @@ from the mean of their constituent subword embeddings instead of random noise.
 Embedding initialization is applied when the model is loaded for SFT via
 `embedding_init_method`:
 
-- `"random"` (default): HuggingFace's standard resize, random init.
-- `"mean"` / `"mean_of_constituents"`: FVT.
+- unset: no embedding adaptation step runs when the model is loaded. This is what
+  `create_sft_trainer()` passes when you do not set `embedding_init_method`; the SFT config
+  dataclass default (YAML/CLI path) is `"random"`.
+- `"random"`: resize to the new tokenizer and give new rows a random normal init.
+  Nothing changes if the tokenizer's vocabulary equals the base model's.
+- `"mean"`: new rows get the mean of the existing embeddings.
+- `"mean_of_constituents"`: FVT, the mean of the embeddings of the token's pieces
+  under the base tokenizer (the mean of all embeddings if none are found).
 
 Use `train_embeddings=True` when the new input/output embedding rows should be
 updated during SFT (with or without adapter training). `embedding_pad_to_multiple_of`
@@ -74,7 +80,8 @@ The supported workflow is:
    train the embedding rows during an SFT run.
 3. Continue with normal SFT using the resulting model (optional second stage).
 
-There is no separate `EmbeddingTrainer`; embedding initialization and embedding
+There is no separate trainer for the new embedding rows (`create_embedding_trainer()` trains
+sentence-embedding models, which is a different task); embedding initialization and embedding
 updates are handled by the SFT model loader/trainer.
 
 ```python
@@ -142,8 +149,7 @@ trainer = create_sft_trainer(
 trainer.train()
 ```
 
-This mirrors the original PR's "End-to-End Example: Multilingual Hindi LLM" workflow:
-continued BPE → FVT init → SFT/RL fine-tune.
+This is the end-to-end Hindi workflow: continued BPE → FVT init → SFT/RL fine-tune.
 
 ## Column validation caveat
 

@@ -1,11 +1,11 @@
 # Qualitative Sample Logging
 
-AlignTune can periodically generate qualitative samples during RL training to spot regressions long before metrics change. The feature is powered by `aligntune.core.rl.sample_logger` and governed by `SampleLoggingConfig`.
+AlignTune can generate qualitative samples when RL training ends, so regressions that metrics miss show up in the logs. The feature is powered by `aligntune.core.rl.sample_logger` and governed by `SampleLoggingConfig`.
 
 ## When Samples Are Logged
 
-- Available on TRL RL trainers (`ppo`, `grpo`, `gspo`) and Unsloth PPO via their calls to `generate_and_log_samples`.
-- Samples run **after** key checkpoints (for PPO this happens at the end of training, and additional hooks log mid-training when `interval_steps` or `percent_of_max_steps` triggers fire).
+- Available on the TRL `ppo`, `grpo` and `counterfact_grpo` trainers, on the trainers that reuse the GRPO training loop (`gspo`, `dapo`, `drgrpo`), and on Unsloth PPO, through their calls to `generate_and_log_samples`.
+- Samples are generated once, when training ends (the output is labelled `post-train`). `interval_steps` and `percent_of_max_steps` are validated but no trainer reads them, so they do not trigger logging during training.
 - Responses and optional reward scores are streamed to both the configured logger and stdout so they appear in notebooks and terminal logs.
 
 ## Configuration Fields
@@ -16,8 +16,8 @@ AlignTune can periodically generate qualitative samples during RL training to sp
 | --- | --- | --- | --- |
 | `enabled` | bool | `False` | Master switch for sample generation |
 | `prompts` | list[str] | built-in prompt trio | Prompts to feed into `model.generate`; falls back to defaults when empty |
-| `interval_steps` | int? | `None` | Log every N optimizer steps |
-| `percent_of_max_steps` | float? | `None` | Log at percentages of `train.max_steps` (e.g., `0.25`) |
+| `interval_steps` | int? | `None` | Accepted but not used: no trainer logs during training |
+| `percent_of_max_steps` | float? | `None` | Accepted but not used: no trainer logs during training |
 | `num_samples` | int | `3` | How many prompts to evaluate (capped at the number of prompts) |
 | `max_new_tokens` | int | `80` | Max tokens per response |
 | `temperature` | float | `0.6` | Sampling temperature |
@@ -29,18 +29,17 @@ Validation in `__post_init__` ensures all numeric values are positive and that p
 
 ```yaml
 logging:
- output_dir: ./output/ppo_run
- loggers: [tensorboard]
- sample_logging:
- enabled: true
- prompts:
- - "Summarize the core idea of reinforcement learning in two sentences."
- - "Write a concise plan for debugging PPO training instabilities."
- interval_steps: 200
- num_samples: 2
- max_new_tokens: 96
- temperature: 0.6
- top_p: 0.95
+  output_dir: ./output/ppo_run
+  loggers: [tensorboard]
+  sample_logging:
+    enabled: true
+    prompts:
+      - "Summarize the core idea of reinforcement learning in two sentences."
+      - "Write a concise plan for debugging PPO training instabilities."
+    num_samples: 2
+    max_new_tokens: 96
+    temperature: 0.6
+    top_p: 0.95
 ```
 
 ## Python API Example
@@ -57,7 +56,6 @@ trainer = create_rl_trainer(
  batch_size=1,
  sample_logging={
  "enabled": True,
- "percent_of_max_steps": 0.5,
  "num_samples": 2,
  "max_new_tokens": 72,
  "temperature": 0.8,
@@ -84,7 +82,7 @@ Qualitative samples (post-train) - prompts: 2
 ## Best Practices
 
 - Keep prompts short and deterministic so diffs are easier to read in CI logs.
-- Use `percent_of_max_steps` for long-running jobs where `max_steps` is known, otherwise rely on step intervals.
+- Samples are generated once, after training, so keep `num_samples` and `max_new_tokens` small to keep that step short.
 - On distributed training setups the samples run on the trainer's primary device; make sure enough GPU memory remains to run generation with the configured `max_new_tokens`.
 - Disable qualitative samples on highly resource-constrained runs to avoid extra generation overhead.
 

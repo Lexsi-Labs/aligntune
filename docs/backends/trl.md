@@ -6,7 +6,7 @@ Complete guide to using the TRL (Transformers Reinforcement Learning) backend in
 
 ## Overview
 
-The **TRL Backend** is AlignTune's default implementation, built on HuggingFace's TRL library. It supports every algorithm in AlignTune, including the ones Unsloth doesn't (see Key Features below).
+The **TRL Backend** is built on HuggingFace's TRL library. It supports every SFT and RL algorithm in AlignTune, and it is what `backend="auto"` falls back to when Unsloth cannot be used.
 
 ---
 
@@ -30,7 +30,7 @@ Use TRL backend when:
  - Long-running training jobs
 
 2. **Algorithm Requirements**
- - Need all algorithm support (GSPO is supported on both TRL and Unsloth)
+ - Need any algorithm without a CUDA GPU (every SFT and RL algorithm is registered on both TRL and Unsloth, but Unsloth needs CUDA)
 
 3. **Hardware Constraints**
  - CPU-only environments
@@ -105,13 +105,20 @@ TRL backend supports all algorithms:
 
 | Algorithm | Support | Notes |
 |-----------|---------|-------|
-| SFT | | Full support |
-| DPO | | Full support |
-| PPO | | Full support |
-| GRPO | | Full support |
-| GSPO | | Full support (also supported on Unsloth) |
-| DAPO | | Full support |
-| Dr. GRPO | | Full support |
+| SFT | Yes | Full support |
+| DPO | Yes | Full support |
+| Online-DPO | Yes | Full support |
+| PPO | Yes | Full support |
+| GRPO | Yes | Full support |
+| GSPO | Yes | Full support (also supported on Unsloth) |
+| DAPO | Yes | Full support |
+| Dr. GRPO | Yes | Full support |
+| GBMPO | Yes | Full support |
+| Counterfactual GRPO | Yes | Full support |
+| PACE | Yes | Full support |
+| ORPO | Yes | Full support |
+| SPIN | Yes | Full support |
+| Distillation, SDFT | Yes | Full support |
 
 ---
 
@@ -225,9 +232,9 @@ See [Troubleshooting Guide](../user-guide/troubleshooting.md) for more details.
 |---------|-----|---------|
 | Speed | Baseline | faster |
 | Memory | Baseline | 60-80% less |
-| Algorithm Support | All | Most |
+| Algorithm Support | Every SFT and RL algorithm | Every SFT and RL algorithm |
 | CPU Support | Yes | No |
-| Reliability | Default, most-used backend | Production-ready |
+| Reliability | Fallback of `backend="auto"`, most-used backend | Production-ready |
 
 See [Backend Comparison](comparison.md) for detailed comparison.
 

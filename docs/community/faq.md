@@ -2,7 +2,8 @@
 
 **Which backend should I use, TRL or Unsloth?**
 Unsloth gives faster training and lower memory use on supported model/GPU
-combinations; TRL is the more general, broadly compatible default. See
+combinations; TRL is the more general, broadly compatible backend. The default,
+`backend="auto"`, uses Unsloth where it can train the run and TRL otherwise. See
 [Backend Selection](../getting-started/backend-selection.md) and the
 [Backend Comparison](../backends/comparison.md) for the full trade-offs.
 
@@ -12,7 +13,7 @@ Check the [Unsloth Compatibility](../unsloth_compatibility.md) page and the
 and known-broken combinations.
 
 **What algorithms are supported?**
-13+ RL algorithms (DPO, PPO, GRPO, GSPO, DAPO, PACE, ORPO, SPIN, and more),
+12 RL algorithms (DPO, PPO, GRPO, GSPO, DAPO, PACE, ORPO, SPIN, and more), plus SFT and distillation,
 all documented in the [Algorithm Zoo](../algorithms/overview.md).
 
 **Where do I report a bug or ask a usage question?**

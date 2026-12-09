@@ -23,13 +23,14 @@ trainer = create_sft_trainer(
     model_name="microsoft/DialoGPT-medium",
     dataset_name="tatsu-lab/alpaca",
     backend="trl",
-    num_epochs=3
+    num_epochs=3,
+    val_split_ratio=0.1  # hold out 10% as the validation split
 )
 
-# Train with automatic evaluation
+# Train; the validation split is scored during training
 trainer.train()
 
-# Evaluate on validation set
+# Evaluate on the validation split (without one there is no eval_loss)
 metrics = trainer.evaluate()
 print(metrics)
 ```
@@ -40,9 +41,10 @@ print(metrics)
 from datasets import load_dataset
 
 # Load evaluation dataset
-eval_dataset = load_dataset("tatsu-lab/alpaca", split="test")
+eval_dataset = load_dataset("tatsu-lab/alpaca", split="train[:100]")
 
-# Evaluate
+# Evaluate. The dataset you pass is used for the quality metrics (eval_rouge1, eval_bleu and so on);
+# eval_loss and eval_perplexity still come from the trainer's own validation split.
 metrics = trainer.evaluate(eval_dataset=eval_dataset)
 print(f"Loss: {metrics['eval_loss']}")
 print(f"Perplexity: {metrics.get('eval_perplexity', 'N/A')}")
@@ -85,8 +87,8 @@ print(f"Win Rate: {results.get('win_rate', 0.0):.2%}")
 ## Post-training sample check
 
 When `train()` returns, the TRL and Unsloth SFT, DPO and GRPO trainers generate a few answers, flag
-broken ones and write `sample_check.jsonl` to the output directory. It fails the run on looped models
-and only warns on others. Turn it off with `sample_check={"enabled": False}` or
+broken ones and write `sample_check.jsonl` to the output directory. On looped models it fails the run when more than 25% are broken (with fewer than 8 prompts it only warns),
+and on other models it only warns. Turn it off with `sample_check={"enabled": False}` or
 `ALIGNTUNE_SAMPLE_CHECK=0`; all settings are on the [Looped Models](../compatibility/looped-models.md) page.
 
 ## Evaluation Types
@@ -101,11 +103,12 @@ trainer = create_sft_trainer(
     dataset_name="tatsu-lab/alpaca",
     backend="trl",
     num_epochs=3,
-    eval_interval=100,  # Evaluate every 100 steps
-    save_interval=500   # Save every 500 steps
+    val_split_ratio=0.1,  # Hold out 10% as the validation split
+    eval_interval=100,    # Evaluate every 100 steps
+    save_interval=500     # Save every 500 steps
 )
 
-trainer.train()  # Evaluation runs automatically
+trainer.train()  # Evaluation runs automatically on the validation split
 ```
 
 ### 2. Standalone Evaluation
@@ -118,36 +121,30 @@ metrics = trainer.evaluate()
 
 # With custom dataset
 from datasets import load_dataset
-eval_dataset = load_dataset("tatsu-lab/alpaca", split="test")
+eval_dataset = load_dataset("tatsu-lab/alpaca", split="train[:100]")
 metrics = trainer.evaluate(eval_dataset=eval_dataset)
-
-# With custom metric prefix
-metrics = trainer.evaluate(
-    eval_dataset=eval_dataset,
-    metric_key_prefix="test"
-)
 ```
 
 ### 3. Zero-Shot Evaluation
 
-Generate predictions for test prompts:
+Generate responses for test prompts (call `trainer.train()` or `trainer.setup_model()` first):
 
 ```python
-# Single prediction
-result = trainer.predict("What is machine learning?")
-print(result)
+# Single prompt
+result = trainer.generate_samples(custom_prompts=["What is machine learning?"])[0]
+print(result["response"])
 
-# Batch predictions
+# Several prompts: num_samples (default 3) caps how many are used
 prompts = [
     "What is AI?",
     "Explain deep learning",
     "What is NLP?"
 ]
 
-results = trainer.predict(prompts)
-for prompt, result in zip(prompts, results):
-    print(f"Q: {prompt}")
-    print(f"A: {result}\n")
+results = trainer.generate_samples(num_samples=len(prompts), custom_prompts=prompts)
+for result in results:
+    print(f"Q: {result['prompt']}")
+    print(f"A: {result['response']}\n")
 ```
 
 ### 4. Benchmark Evaluation
@@ -155,18 +152,17 @@ for prompt, result in zip(prompts, results):
 Run standard benchmarks with lm-eval (install it with `pip install "aligntune[eval]"`):
 
 ```python
-from aligntune.eval.lm_eval_integration import LMEvalRunner
+from aligntune.eval.evaluator import BaseEvaluator
 
-runner = LMEvalRunner()
+evaluator = BaseEvaluator(batch_size=1)
 
 # Run standard benchmarks
-results = runner.run_benchmark(
-    model_name="your-model-name",
-    tasks=["hellaswag", "arc", "mmlu"],
-    batch_size=1
+results = evaluator.evaluate_benchmark(
+    "your-model-name",
+    tasks=["hellaswag", "arc_challenge", "mmlu"]
 )
 
-print(results)
+print(results)  # {"hellaswag/acc": ..., "hellaswag/acc_norm": ..., ...}
 ```
 
 ### 5. Custom Evaluation
@@ -174,22 +170,38 @@ print(results)
 Create custom evaluation tasks:
 
 ```python
-from aligntune.eval.core import EvalRunner, EvalTask, TaskCategory
+from aligntune.eval.core import (
+    EvalConfig, EvalRegistry, EvalRunner, EvalTask, EvalType, TaskCategory
+)
 
-# Create custom task
+# EvalRunner computes the metrics registered in aligntune.eval.core.EvalRegistry
+# (only the embedding_* metrics are registered by default).
+# A metric is a function of (predictions, targets) that returns a number.
+def exact_match(predictions, targets):
+    return sum(p == t for p, t in zip(predictions, targets)) / len(targets)
+
+EvalRegistry.register_metric("exact_match", exact_match)
+
+# Create custom task. The dataset is read from its "test" split when
+# dataset_config is set, and from its "validation" split otherwise.
 task = EvalTask(
     name="custom_sentiment",
     category=TaskCategory.SENTIMENT_ANALYSIS,
     description="Custom sentiment analysis task",
     dataset_name="imdb",
+    dataset_config="plain_text",
     input_column="text",
     target_column="label",
-    metrics=["accuracy", "f1"]
+    metrics=["exact_match"]
 )
 
-# Run evaluation
-runner = EvalRunner()
-results = runner.run_evaluation(model, [task])
+# Run evaluation (model and tokenizer are already loaded)
+runner = EvalRunner(EvalConfig(
+    eval_type=EvalType.CUSTOM,
+    task_categories=[TaskCategory.SENTIMENT_ANALYSIS]
+))
+result = runner.evaluate_task(task, model, tokenizer)
+print(result.metrics)
 ```
 
 ### 6. RL Evaluation
@@ -320,9 +332,9 @@ print(f"Improvement: {trained_results['win_rate'] - base_results['win_rate']:.2%
 ### Classification Metrics
 
 ```python
-# For text classification
-metrics = trainer.evaluate(eval_dataset=eval_dataset)
-# Returns: accuracy, f1, precision, recall
+# For text and token classification (evaluate() takes no arguments here)
+metrics = trainer.evaluate()
+# Returns: eval_loss, eval_perplexity, eval_accuracy, eval_f1, eval_precision, eval_recall
 ```
 
 ### Generation Metrics
@@ -330,7 +342,8 @@ metrics = trainer.evaluate(eval_dataset=eval_dataset)
 ```python
 # For text generation
 metrics = trainer.evaluate(eval_dataset=eval_dataset)
-# Returns: perplexity, loss, BLEU, ROUGE (if applicable)
+# Returns: eval_loss, eval_perplexity, task_type, qualitative_samples and, for the
+# sft task type, quality metrics such as eval_rouge1, eval_rouge2, eval_rougeL and eval_bleu
 ```
 
 ### RL Metrics
@@ -377,7 +390,11 @@ from aligntune.eval.core import EvalTask, TaskCategory
 task = EvalTask(
     name="custom_task",
     category=TaskCategory.TEXT_GENERATION,
-    metrics=["accuracy", "f1", "custom_metric"],
+    description="My custom task",
+    dataset_name="your/dataset",
+    metrics=[],  # names registered with EvalRegistry.register_metric
+    # Each function takes (predictions, targets); its score is reported as
+    # custom_<function name>
     custom_metrics=[your_custom_metric_function]
 )
 ```
@@ -391,6 +408,7 @@ trainer = create_sft_trainer(
     model_name="microsoft/DialoGPT-medium",
     dataset_name="tatsu-lab/alpaca",
     # Evaluation settings
+    val_split_ratio=0.1,            # Hold out a validation split to evaluate on
     eval_interval=100,              # Evaluate every N steps
     save_interval=500,              # Save every N steps
     load_best_model_at_end=True,   # Load best model
@@ -471,14 +489,22 @@ Supported `task_type` values for evaluation:
 
 | Task Type | Description | Default Metrics | Data Schema |
 |-----------|-------------|----------------|-------------|
-| `"text"` | Text generation | perplexity, accuracy | sft |
-| `"math"` | Math problems | math_accuracy, pass_at_k | sft |
-| `"code"` | Code generation | pass_at_k | code |
-| `"dpo"` | DPO models | reward_margin, preference_accuracy, win_rate | dpo |
-| `"ppo"` | PPO models | perplexity, reward_accuracy | sft |
-| `"generic"` | Generic evaluation | perplexity, accuracy | sft |
+| `"text"` | Text generation | perplexity, rouge, bleu | sft |
+| `"math"` | Math problems | perplexity, rouge, bleu | sft |
+| `"code"` | Code generation | pass_at_k, kl_divergence, reward_accuracy, policy_entropy | code |
+| `"dpo"` | DPO models | perplexity, accuracy, kl_divergence, reward_accuracy, policy_entropy | dpo |
+| `"ppo"` | PPO models | perplexity, accuracy, kl_divergence, reward_accuracy, policy_entropy | grpo |
+| `"grpo"` | GRPO models | perplexity, accuracy, kl_divergence, reward_accuracy, policy_entropy | grpo |
+| `"generic"` | Generic evaluation | perplexity, rouge, bleu | sft |
 
-**Note**: For RL evaluation, `task_type` and `data_task_type` must match (e.g., both `"dpo"` for DPO models).
+The default metrics apply when `metrics` is not set. The Data Schema column is what `data_task_type`
+is inferred as when it is not set. The default metrics also depend on the data schema: an `sft`
+schema always gives perplexity, rouge and bleu. Name the metrics you want in `metrics`: `math_accuracy`
+and the DPO metrics (`reward_margin`, `preference_accuracy`, `win_rate`) are not in any default set.
+
+**Note**: `task_type` picks the default metrics and `data_task_type` the data schema, and they are
+separate settings. DPO metrics need the preference pairs (`chosen` and `rejected`), so set
+`data_task_type="dpo"` to evaluate a DPO model.
 
 ## Complete Examples
 
@@ -494,22 +520,23 @@ trainer = create_sft_trainer(
     dataset_name="tatsu-lab/alpaca",
     backend="trl",
     num_epochs=3,
+    val_split_ratio=0.1,
     eval_interval=100
 )
 
 # Train
 trainer.train()
 
-# Evaluate on test set
-test_dataset = load_dataset("tatsu-lab/alpaca", split="test")
+# Evaluate on a dataset of your own (used for the quality metrics)
+test_dataset = load_dataset("tatsu-lab/alpaca", split="train[:100]")
 metrics = trainer.evaluate(eval_dataset=test_dataset)
 print(f"Test metrics: {metrics}")
 
 # Zero-shot evaluation
 prompts = ["What is AI?", "Explain machine learning"]
-results = trainer.predict(prompts)
-for prompt, result in zip(prompts, results):
-    print(f"Q: {prompt}\nA: {result}\n")
+results = trainer.generate_samples(custom_prompts=prompts)
+for result in results:
+    print(f"Q: {result['prompt']}\nA: {result['response']}\n")
 ```
 
 ### RL Evaluation
@@ -578,62 +605,65 @@ print(f"\nImprovement: {trained_results['win_rate'] - base_results['win_rate']:.
 ### Benchmark Evaluation
 
 ```python
-from aligntune.eval.lm_eval_integration import LMEvalRunner
+from aligntune.eval.lm_eval_integration import LMEvalConfig, LMEvalRunner, get_lm_eval_task
 
-runner = LMEvalRunner()
-
-# Run multiple benchmarks
-results = runner.run_benchmark(
+runner = LMEvalRunner(LMEvalConfig(
     model_name="your-model-name",
-    tasks=[
-        "hellaswag",    # Commonsense reasoning
-        "arc",          # Science questions
-        "mmlu",         # Multitask language understanding
-        "truthfulqa"    # Truthful question answering
-    ],
     batch_size=1,
     limit=100  # Limit samples per task
-)
+))
+
+# Run multiple benchmarks
+tasks = [get_lm_eval_task(name) for name in [
+    "hellaswag",       # Commonsense reasoning
+    "arc_challenge",   # Science questions
+    "mmlu",            # Multitask language understanding
+    "truthfulqa"       # Truthful question answering
+]]
+results = runner.evaluate_tasks(tasks)
 
 # Print results
-for task, metrics in results.items():
-    print(f"{task}: {metrics}")
+for result in results:
+    print(f"{result.task_name}: {result.metrics}")
 ```
 
 ### Custom Task Evaluation
 
 ```python
-from aligntune.eval.core import EvalRunner, EvalTask, TaskCategory
+from aligntune.eval.core import (
+    EvalConfig, EvalRegistry, EvalRunner, EvalTask, EvalType, TaskCategory
+)
 
-# Create custom tasks
+# A metric is a function of (predictions, targets) that returns a number
+def exact_match(predictions, targets):
+    return sum(p == t for p, t in zip(predictions, targets)) / len(targets)
+
+EvalRegistry.register_metric("exact_match", exact_match)
+
+# Create custom tasks (the split is "test" when dataset_config is set, else "validation")
 tasks = [
     EvalTask(
         name="sentiment_analysis",
         category=TaskCategory.SENTIMENT_ANALYSIS,
         description="IMDB sentiment analysis",
         dataset_name="imdb",
+        dataset_config="plain_text",
         input_column="text",
         target_column="label",
-        metrics=["accuracy", "f1"]
-    ),
-    EvalTask(
-        name="text_generation",
-        category=TaskCategory.TEXT_GENERATION,
-        description="Alpaca instruction following",
-        dataset_name="tatsu-lab/alpaca",
-        input_column="instruction",
-        target_column="output",
-        metrics=["bleu", "rouge"]
+        metrics=["exact_match"]
     )
 ]
 
-# Run evaluation
-runner = EvalRunner()
-results = runner.run_evaluation(model, tasks)
+# Run evaluation (model and tokenizer are already loaded)
+runner = EvalRunner(EvalConfig(
+    eval_type=EvalType.CUSTOM,
+    task_categories=[TaskCategory.SENTIMENT_ANALYSIS]
+))
 
 # Print results
-for task_name, metrics in results.items():
-    print(f"{task_name}: {metrics}")
+for task in tasks:
+    result = runner.evaluate_task(task, model, tokenizer)
+    print(f"{result.task_name}: {result.metrics}")
 ```
 
 ## Best Practices
@@ -674,18 +704,20 @@ for task_name, metrics in results.items():
 - Use consistent evaluation settings
 - Use greedy decoding (temperature=0.0) for deterministic results
 - Reuse dataset_dict when possible
-- Match task_type and data_task_type for RL models
+- Set data_task_type="dpo" when evaluating DPO models
 
 ## Troubleshooting
 
 ### Evaluation Too Slow
 
 ```python
-# Reduce batch size or max samples
-metrics = trainer.evaluate(
-    eval_dataset=eval_dataset,
-    batch_size=16,    # Reduce from default
-    max_samples=500   # Limit samples
+# evaluate() takes no batch size or sample limit: set them when creating the trainer
+trainer = create_sft_trainer(
+    model_name="microsoft/DialoGPT-medium",
+    dataset_name="tatsu-lab/alpaca",
+    eval_batch_size=4,                    # Per-device batch size for evaluation
+    max_samples_for_quality_metrics=20,   # Quality metrics on fewer samples (default 50)
+    compute_rouge=False                   # Or skip a metric
 )
 ```
 
@@ -694,6 +726,8 @@ metrics = trainer.evaluate(
 ```python
 # Use smaller batch size
 config = EvalConfig(
+    model_path="./output/model",
+    output_dir="./eval_results",
     batch_size=8,      # Smaller batch
     max_samples=100,   # Limit samples
     precision="fp16"   # Lower precision
@@ -703,11 +737,15 @@ config = EvalConfig(
 ### Missing Metrics
 
 ```python
-# Specify metrics explicitly
+# EvalRunner computes only the metrics registered with EvalRegistry.register_metric;
+# any other name is skipped with an "Unknown metric" warning
+EvalRegistry.register_metric("exact_match", exact_match)
 task = EvalTask(
     name="my_task",
     category=TaskCategory.TEXT_CLASSIFICATION,
-    metrics=["accuracy", "f1", "precision", "recall"]
+    description="My task",
+    dataset_name="your/dataset",
+    metrics=["exact_match"]
 )
 ```
 
@@ -715,14 +753,18 @@ task = EvalTask(
 
 ```python
 # Missing required columns for DPO
-# Fix: Ensure task types match
+# Fix: set the data schema to dpo, so the rows carry chosen and rejected
 config = EvalConfig(
+    model_path="./model",
+    output_dir="./eval_results",
     task_type="dpo",
-    data_task_type="dpo"  # Must match
+    data_task_type="dpo"
 )
 
 # KL divergence requires reference model
 config = EvalConfig(
+    model_path="./model",
+    output_dir="./eval_results",
     metrics=["kl_divergence"],
     reference_model_path="microsoft/phi-2"
 )
@@ -730,6 +772,7 @@ config = EvalConfig(
 # LoRA adapter not loading
 config = EvalConfig(
     model_path="./lora_adapter",
+    output_dir="./eval_results",
     use_lora=True,
     base_model="microsoft/phi-2"
 )
