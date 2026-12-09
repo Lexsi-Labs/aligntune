@@ -13,7 +13,7 @@ hide:
 
 <p class="at-tagline">
 AlignTune is a modular post-training ecosystem for LLMs: switch between SFT,
-DPO, PPO, and 13+ RL algorithms with a single flag, route training through
+DPO, PPO, and 12 RL algorithms with a single flag, route training through
 TRL, Unsloth, or gradient-free backends, and keep one config format from
 research to production.
 </p>
@@ -24,7 +24,7 @@ research to production.
 <p class="at-chips">
 <span>Python 3.11+</span>
 <span>TRL · Unsloth · ES backends</span>
-<span>13+ RL algorithms</span>
+<span>12 RL algorithms</span>
 <span>27+ reward functions</span>
 <span>MIT</span>
 </p>
@@ -68,7 +68,7 @@ flowchart TD
     Mixture-of-Adapters (MoA) and Text2LoRA/Doc2LoRA ship as composable
     building blocks, not separate forks.
 
--   :material-scale-balance:{ .lg .middle } **13+ RL algorithms**
+-   :material-scale-balance:{ .lg .middle } **12 RL algorithms**
 
     ---
 
@@ -172,7 +172,7 @@ flowchart TD
 |---|---|
 | **[Getting started](getting-started/installation.md)** | Install, quickstart, backend selection |
 | **[User guide](user-guide/overview.md)** | SFT and RL workflows in depth |
-| **[Algorithm zoo](algorithms/overview.md)** | 13+ supported RL algorithms |
+| **[Algorithm zoo](algorithms/overview.md)** | 12 supported RL algorithms |
 | **[API reference](api-reference/overview.md)** | Generated from the source docstrings |
 | **[Examples](examples/overview.md)** | Runnable SFT, RL, and advanced recipes |
 

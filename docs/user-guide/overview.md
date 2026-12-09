@@ -9,7 +9,7 @@ Welcome to the AlignTune User Guide! This section provides comprehensive tutoria
 AlignTune is a production-ready fine-tuning library for Large Language Models (LLMs) that supports:
 
 - **Supervised Fine-Tuning (SFT)**: Including classification tasks
-- **Reinforcement Learning (RL)**: Align models using 13+ RLHF algorithms — DPO, PPO, GRPO, GSPO, PACE, ORPO, SPIN, RAFT, and more; see the [Algorithms Overview](../algorithms/overview.md) for the full list
+- **Reinforcement Learning (RL)**: Align models using 12 RL algorithms — DPO, PPO, GRPO, GSPO, PACE, ORPO, SPIN, RAFT, and more; see the [Algorithms Overview](../algorithms/overview.md) for the full list
 - **Multi-Backend Support**: Choose between TRL, Unsloth, and ES backends (plus an optional veRL backend for PPO and GRPO); see [Backends](../backends/overview.md)
 - **Distillation**: Train student models natively
 - **Advanced Adapters**: MoA, Text2LoRA/Doc2LoRA
