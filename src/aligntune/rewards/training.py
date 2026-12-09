@@ -567,7 +567,7 @@ class RewardModelTrainer:
                 model=model,
                 args=training_args,
                 train_dataset=training_data,
-                tokenizer=tokenizer
+                processing_class=tokenizer
             )
             
             # Train model

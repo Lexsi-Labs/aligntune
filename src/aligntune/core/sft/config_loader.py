@@ -10,7 +10,7 @@ import logging
 from typing import Dict, Any, Union
 from pathlib import Path
 
-from .config import SFTConfig, ModelConfig, DatasetConfig, TrainingConfig, LoggingConfig, EvaluationConfig, TaskType, PrecisionType
+from .config import SFTConfig, ModelConfig, PeftConfigData, DatasetConfig, TrainingConfig, LoggingConfig, EvaluationConfig, TaskType, PrecisionType
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,8 @@ class SFTConfigLoader:
         # Store backend separately since ModelConfig doesn't have it
         backend = model_data.get("backend", "auto")
         
+        peft_enabled = model_data.get("use_peft", model_data.get("peft_enabled", False))
+        lora_rank = model_data.get("lora_r", model_data.get("lora_rank", 16))
         model_config = ModelConfig(
             name_or_path=model_data["name_or_path"],
             precision=PrecisionType(model_data.get("precision", "bf16")),
@@ -52,11 +54,15 @@ class SFTConfigLoader:
             max_memory=model_data.get("max_memory"),
             use_unsloth=model_data.get("use_unsloth", False),
             max_seq_length=model_data.get("max_seq_length", 2048),
-            peft_enabled=model_data.get("peft_enabled", False),
-            lora_rank=model_data.get("lora_rank", 16),
-            lora_alpha=model_data.get("lora_alpha", 32),
-            lora_dropout=model_data.get("lora_dropout", 0.1),
-            target_modules=model_data.get("target_modules")
+            peft=PeftConfigData(
+                enabled=peft_enabled,
+                rank=lora_rank,
+                alpha=model_data.get("lora_alpha", 32),
+                dropout=model_data.get("lora_dropout", 0.1),
+                target_modules=model_data.get("lora_target_modules", model_data.get("target_modules")),
+            ),
+            peft_enabled=peft_enabled,
+            lora_rank=lora_rank,
         )
         
         # Attach backend to model_config for trainer factory to access
