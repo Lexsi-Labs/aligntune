@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1356,6 +1419,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1388,7 +1598,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1494,7 +1704,7 @@ Transformers directly:</p>
 <tr>
 <td>Retrieval</td>
 <td><code>MultipleNegativesRankingLoss</code></td>
-<td><code>CachedMultipleNegativesRankingLoss</code> (<code>loss="cached_mnrl"</code>)</td>
+<td><code>CachedMultipleNegativesRankingLoss</code> (<code>loss="cached_mnrl"</code>); the teacher-score losses <code>distill_kl</code>, <code>margin_mse</code> and <code>distill_combined</code> (see Distillation)</td>
 </tr>
 <tr>
 <td>Similarity</td>
@@ -1518,7 +1728,7 @@ distance) controls <code>OnlineContrastiveLoss</code>; <code>triplet_margin</cod
 distance) controls <code>BatchHardTripletLoss</code>. Sentence Transformers defaults to 5,
 which suits unnormalised embeddings; EmbeddingGemma ends in a <code>Normalize</code>
 module, so distances are at most 2 and a margin of 5 keeps the hinge positive
-for every triplet. A margin of 2 or more is refused for models that normalise. <code>negative_sampling</code> plus <code>hardness_strength</code> are sent
+for every triplet. A <code>triplet_margin</code> of 2 or more is refused for models that normalise. <code>negative_sampling</code> plus <code>hardness_strength</code> are sent
 to the retrieval losses. Cached MNRL exposes both <code>cached_mini_batch_size</code> and
 the Sentence Transformers 5.7 <code>cached_mini_batch_num_tokens</code> limit.</p>
 <p>When <code>matryoshka_dims</code> is nonempty, the selected task loss is wrapped in

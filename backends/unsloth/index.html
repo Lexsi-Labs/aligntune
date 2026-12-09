@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1919,6 +1982,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1951,7 +2161,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -2326,7 +2536,7 @@
 <li><strong>GPU Optimized</strong>: CUDA-specific optimizations</li>
 <li><strong>LoRA/QLoRA</strong>: Automatic PEFT configuration</li>
 <li><strong>GPU Required</strong>: Needs CUDA-capable GPU</li>
-<li><strong>Limited</strong>: Some algorithms not supported</li>
+<li><strong>Same algorithms as TRL</strong>: every SFT and RL algorithm is registered on both backends</li>
 </ul>
 <hr />
 <h2 id="when-to-use-unsloth-backend">When to Use Unsloth Backend<a class="headerlink" href="#when-to-use-unsloth-backend" title="Permanent link">&para;</a></h2>
@@ -2405,7 +2615,7 @@
 </code></pre></div>
 <hr />
 <h2 id="algorithm-support">Algorithm Support<a class="headerlink" href="#algorithm-support" title="Permanent link">&para;</a></h2>
-<p>Unsloth backend supports most algorithms:</p>
+<p>Unsloth backend supports every SFT and RL algorithm TRL does:</p>
 <table>
 <thead>
 <tr>
@@ -2477,6 +2687,11 @@
 </tr>
 <tr>
 <td>SPIN</td>
+<td>Yes</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td>Distillation, SDFT</td>
 <td>Yes</td>
 <td>Full support</td>
 </tr>
@@ -2581,8 +2796,8 @@ full TRL/Unsloth comparison.</p>
 </tr>
 <tr>
 <td>Algorithm Support</td>
-<td>Most</td>
-<td>All</td>
+<td>Every SFT and RL algorithm</td>
+<td>Every SFT and RL algorithm</td>
 </tr>
 <tr>
 <td>CPU Support</td>

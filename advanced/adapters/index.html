@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1408,6 +1471,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1440,7 +1650,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1602,6 +1812,8 @@ layers:</p>
 <p>Only the standard LoRA variant is selected automatically through
 <code>create_sft_trainer(..., lora_variant=...)</code>. The standalone tools require their
 own APIs or recipes and are not implicitly injected into every trainer.</p>
+<p>Any other <code>lora_variant</code> value (for example <code>"moa"</code>) is accepted without an error but is not
+read: <code>PEFTFactory.get_adapter</code> always builds the standard LoRA adapter.</p>
 <h2 id="support-map">Support Map<a class="headerlink" href="#support-map" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -1658,8 +1870,10 @@ own APIs or recipes and are not implicitly injected into every trainer.</p>
 <h2 id="advanced-adapters-coreadapters">Advanced adapters (<code>core/adapters/</code>)<a class="headerlink" href="#advanced-adapters-coreadapters" title="Permanent link">&para;</a></h2>
 <p>The tools in this section are experimental. They have standalone smoke
 tests and reference recipes, but they are not automatically integrated into
-the SFT/RL trainer pipeline. Doc2LoRA currently uses a placeholder chunk
-embedding path unless a production embedding implementation is supplied.</p>
+the SFT/RL trainer pipeline. Doc2LoRA does not embed the document yet:
+<code>DocToLoRA._embed_chunks</code> returns random vectors (it ignores the
+<code>embedding_model</code> argument), so the generated weights do not depend on the
+document text, only on the number of chunks and the pooling strategy.</p>
 <h3 id="mixture-of-adapters-moa">Mixture of Adapters (MoA)<a class="headerlink" href="#mixture-of-adapters-moa" title="Permanent link">&para;</a></h3>
 <p>The <code>MoALoraLayer</code> wraps standard PyTorch linear layers with <em>N</em> different LoRA experts and uses a learned router to determine the top <em>K</em> experts per token dynamically.</p>
 <p><strong>Key benefits:</strong>
@@ -1679,9 +1893,11 @@ embedding path unless a production embedding implementation is supplied.</p>
 <code>recipes/configs/sft/llama3_moa_4experts.yaml</code> (and its ES router-only-tuning counterpart,
 <code>recipes/configs/es/moa_router_tune.yaml</code>).</p>
 <h3 id="text2lora-doc2lora">Text2LoRA &amp; Doc2LoRA<a class="headerlink" href="#text2lora-doc2lora" title="Permanent link">&para;</a></h3>
-<p>Training-free adapter generation: a hypernetwork maps a task-description embedding (Text2LoRA)
-or a chunked-and-pooled long document (Doc2LoRA) directly to LoRA A/B matrices, no per-task
-LoRA training loop required. Useful for per-tenant or per-document adapters generated on demand.</p>
+<p>Adapter generation without a per-task training loop: a hypernetwork maps a task-description
+embedding (Text2LoRA) or a chunked-and-pooled long document (Doc2LoRA) to LoRA A/B matrices.
+<code>TextToLoRATrainer</code> is the meta-training loop (see the recipes below). Note that
+<code>TextToLoRAHypernet.forward</code> multiplies every generated B matrix by zero, so in the current
+code the generated B matrices are always zero and the generated adapter is a no-op.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.adapters</span><span class="w"> </span><span class="kn">import</span> <span class="n">TextToLoRAHypernet</span><span class="p">,</span> <span class="n">DocToLoRA</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>

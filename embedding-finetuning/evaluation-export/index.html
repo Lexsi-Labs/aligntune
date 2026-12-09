@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1308,6 +1371,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1340,7 +1550,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1496,8 +1706,9 @@ without <code>model</code> behaves as before.</p>
 card records one) and for the train and eval datasets (name, local sources by
 basename, <code>split</code>, <code>rows</code>, <code>columns</code>, and a row-content <code>sha256</code>). <code>params</code>
 holds the embedding configuration (task, loss, LoRA and 4-bit settings),
-<code>merged</code> and <code>loss_class</code>; <code>dependencies</code> lists the installed versions of
-torch, transformers, sentence-transformers, peft, unsloth and datasets. Local
+<code>merged</code>, <code>loss_class</code> and <code>dependencies</code>, the installed versions of
+torch, transformers, sentence-transformers, peft and datasets (plus unsloth
+for <code>backend="unsloth"</code>). Local
 paths are written relative to the export directory, or as basenames when
 outside it, so the manifest has no absolute machine paths.</p>
 <p>Run the no-network CPU tests with:</p>

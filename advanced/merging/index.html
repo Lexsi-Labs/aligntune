@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1397,6 +1460,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1429,7 +1639,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1574,7 +1784,8 @@
 checkpoint, without any additional training. It provides two thin wrappers:</p>
 <ul>
 <li><strong><code>MergekitMerger</code></strong>, routes to <a href="https://github.com/arcee-ai/mergekit">mergekit</a> for
-  <code>linear</code>, <code>task_arithmetic</code>, and <code>ram</code>.</li>
+  <code>linear</code>, <code>slerp</code>, <code>task_arithmetic</code>, <code>ties</code>, <code>dare_ties</code> and <code>della</code>
+  (<code>ram</code> and <code>ramplus_tl</code> are accepted names but are not implemented, see below).</li>
 <li><strong><code>PEFTMerger</code></strong>, a direct <code>peft.PeftModel.merge_and_unload()</code> wrapper for folding a single
   LoRA adapter into its base model, with no mergekit YAML pipeline involved.</li>
 </ul>
@@ -1612,16 +1823,21 @@ small compatibility patches applied on top of vendored mergekit <code>v0.1.4</co
 <td>Simplest multi-task merge</td>
 </tr>
 <tr>
+<td><code>slerp</code>, <code>ties</code>, <code>dare_ties</code>, <code>della</code></td>
+<td>Spherical interpolation (two models only); task vectors with sparsification and sign consensus; random-prune variants</td>
+<td>Pass <code>method=</code> to <code>merge_models()</code>; <code>density</code> is forwarded to the methods that use it</td>
+</tr>
+<tr>
 <td><code>ram</code></td>
 <td>Reinforced Agent Merging, separates shared vs. task-unique updates from <strong>RL-trained</strong> task vectors</td>
 <td>Merging multiple RL-fine-tuned agents (GRPO/PPO adapters) without diluting specialization</td>
 </tr>
 </tbody>
 </table>
-<p><strong><code>ram</code> is not actually implemented</strong>, not in mergekit (checked every released
-version) nor anywhere in aligntune. <code>merge_models(..., method="ram")</code> raises
-<code>RuntimeError: Unimplemented merge method</code>. This is a pre-existing gap in mergekit itself, not
-an aligntune bug.</p>
+<p><strong><code>ram</code> is not implemented</strong>: the vendored mergekit (<code>v0.1.4</code>) does not register <code>ram</code> or
+<code>ramplus_tl</code>, and aligntune has no implementation of its own.
+<code>merge_models(..., method="ram")</code> raises <code>ValueError: Merge method 'ram' is not implemented by the
+installed mergekit</code>. Use <code>della</code>, <code>ties</code> or <code>dare_ties</code> instead.</p>
 <h2 id="merge_models"><code>merge_models()</code><a class="headerlink" href="#merge_models" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">merge_models</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
@@ -1638,7 +1854,8 @@ an aligntune bug.</p>
 <ul>
 <li><code>models</code>: model paths/HF IDs to merge. If <code>lora_adapters</code> is given, these are the <strong>base</strong>
   models the adapters get applied to before merging.</li>
-<li><code>base_model</code>: required for every method except <code>linear</code>.</li>
+<li><code>base_model</code>: the pretrained base for every method except <code>linear</code>. If you leave it out, the
+  first model is used as the base and a warning is logged.</li>
 <li><code>weights</code>: per-model weights (defaults to equal weights).</li>
 </ul>
 <p>For merges that need per-layer weight gradients, filters, or layer ranges beyond what

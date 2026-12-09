@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1122,17 +1185,6 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#why-compositions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Why compositions
-      
-    </span>
-  </a>
-  
-</li>
-      
-        <li class="md-nav__item">
   <a href="#composition-files" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1380,6 +1432,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1412,7 +1611,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1465,17 +1664,6 @@
       Table of contents
     </label>
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
-      
-        <li class="md-nav__item">
-  <a href="#why-compositions" class="md-nav__link">
-    <span class="md-ellipsis">
-      
-        Why compositions
-      
-    </span>
-  </a>
-  
-</li>
       
         <li class="md-nav__item">
   <a href="#composition-files" class="md-nav__link">
@@ -1536,11 +1724,13 @@
 
 
 <h1 id="production-compositions">Production Compositions<a class="headerlink" href="#production-compositions" title="Permanent link">&para;</a></h1>
-<p>AlignTune can orchestrate multi-stage training pipelines, e.g. <code>SFT → MoA → ES → DPO → audit</code>: with checkpoints threaded automatically from one stage to the next, via <code>core/composition/</code> (<code>Composition</code>, <code>Stage</code>, <code>CompositionLoader</code>, <code>CompositionRunner</code>).</p>
-<h2 id="why-compositions">Why compositions<a class="headerlink" href="#why-compositions" title="Permanent link">&para;</a></h2>
-<p>Chaining SFT, adapter, RL, and audit stages by hand means manually wiring each stage's output checkpoint as the next stage's <code>init_from</code>, and re-running failed pipelines from scratch. A composition YAML declares the stages once; the runner threads checkpoints between them and can skip/resume around failures.</p>
+<p><code>core/composition/</code> (<code>Composition</code>, <code>Stage</code>, <code>CompositionLoader</code>, <code>CompositionRunner</code>) defines multi-stage pipelines such as <code>SFT → MoA → ES → DPO → audit</code> in YAML and walks through them in order, passing each stage's checkpoint directory to the stage that names it in <code>init_from</code>.</p>
+<div class="admonition warning">
+<p class="admonition-title">The runner does not train yet</p>
+<p>In this release <code>CompositionRunner</code> only handles the pipeline bookkeeping: it loads each stage config, applies <code>target_params</code>, resolves <code>init_from</code>, creates the stage output folder and records a checkpoint path. The steps that would create a trainer, run it and save a checkpoint are placeholders (<code>_create_trainer</code> returns <code>None</code>, <code>_run_trainer</code> returns fixed numbers, <code>_save_checkpoint</code> only creates an empty <code>checkpoint/</code> folder). <code>aligntune compose run</code> therefore reports every stage as successful without training anything, and the metrics it shows (<code>final_loss</code> 0.5, 1000 steps) are not real. To train each stage, run its config with the normal trainer entry points.</p>
+</div>
 <h2 id="composition-files">Composition Files<a class="headerlink" href="#composition-files" title="Permanent link">&para;</a></h2>
-<p>A composition is a YAML file listing ordered stages, each pointing at a normal training config and optionally overriding parameters. Below is a real, working example built entirely from recipe configs that ship in this repo, a base SFT run, followed by a Mixture-of-Adapters (MoA) stage initialized from it, followed by an Evolution-Strategies (ES) router-tuning stage initialized from the MoA checkpoint:</p>
+<p>A composition is a YAML file listing ordered stages, each pointing at a normal training config and optionally overriding parameters. The example below uses recipe configs that ship in this repo, a base SFT run, then a Mixture-of-Adapters (MoA) stage that names it in <code>init_from</code>, then an Evolution-Strategies (ES) stage that names the MoA stage:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="s">"sft_moa_es"</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="s">"SFT</span><span class="nv"> </span><span class="s">-&gt;</span><span class="nv"> </span><span class="s">MoA</span><span class="nv"> </span><span class="s">-&gt;</span><span class="nv"> </span><span class="s">ES</span><span class="nv"> </span><span class="s">pipeline</span><span class="nv"> </span><span class="s">using</span><span class="nv"> </span><span class="s">real</span><span class="nv"> </span><span class="s">repo</span><span class="nv"> </span><span class="s">recipe</span><span class="nv"> </span><span class="s">configs"</span>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
@@ -1563,14 +1753,16 @@
 <a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a><span class="w">    </span><span class="nt">config_path</span><span class="p">:</span><span class="w"> </span><span class="s">"recipes/configs/es/moa_router_tune.yaml"</span>
 <a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a><span class="w">    </span><span class="nt">init_from</span><span class="p">:</span><span class="w"> </span><span class="s">"moa"</span>
 </code></pre></div>
-<p><code>init_from</code> threads the checkpoint from a named earlier stage into the current one; <code>target_params</code> overrides specific fields of that stage's config without duplicating the whole file.</p>
-<p>⚠️ <strong>Note</strong>: The two bundled templates in <code>recipes/configs/compositions/</code>: <code>full_stack.yaml</code> and
-<code>minimal_stack.yaml</code>: describe a longer <code>SFT → MoA → ES → DPO → audit</code> pipeline, but several of the
-per-stage <code>config_path</code> entries they reference (e.g. <code>recipes/configs/sft/llama3_supervised.yaml</code>,
-<code>recipes/configs/sft/llama3_audit.yaml</code>, and anything under a <code>recipes/configs/rl/</code> directory) do not
-currently exist in this repo, there is no <code>recipes/configs/rl/</code> directory at all. Treat those two files
-as illustrative structural templates to copy and adapt with your own config paths, not as run-as-is
-examples; the inline example above is the one that works unmodified against files in this repo today.</p>
+<p><code>init_from</code> names an earlier stage whose checkpoint the current stage starts from; <code>target_params</code> overrides specific fields of that stage's config without duplicating the whole file. A stage without <code>init_from</code> starts from the checkpoint of the stage right before it. A relative <code>config_path</code> is resolved against the parent folder of the output directory, not the current directory, so use absolute paths (or run with an output directory whose parent is the repo root, for example <code>--output-dir ./out</code>). With the default output directory (<code>./output/&lt;name&gt;</code>), the relative paths above are not found.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>The two bundled templates in <code>recipes/configs/compositions/</code>, <code>full_stack.yaml</code> and
+<code>minimal_stack.yaml</code>, describe a longer <code>SFT → MoA → ES → DPO → audit</code> pipeline, but several of the
+per-stage <code>config_path</code> entries they reference (<code>recipes/configs/sft/llama3_supervised.yaml</code>,
+<code>recipes/configs/sft/llama3_audit.yaml</code> and the files under <code>recipes/configs/rl/</code>) do not
+exist in this repo, and there is no <code>recipes/configs/rl/</code> directory. Treat those two files
+as structural templates to copy and adapt with your own config paths, not as files to run as they are.</p>
+</div>
 <h2 id="running-compositions">Running Compositions<a class="headerlink" href="#running-compositions" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="c1"># Run a composition pipeline</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>aligntune<span class="w"> </span>compose<span class="w"> </span>run<span class="w"> </span>recipes/configs/compositions/full_stack.yaml

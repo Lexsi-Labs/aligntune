@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1582,6 +1645,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1614,7 +1824,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1772,17 +1982,14 @@
 
 
 <h1 id="gbmpo-group-based-mirror-policy-optimization">GBMPO (Group-Based Mirror Policy Optimization)<a class="headerlink" href="#gbmpo-group-based-mirror-policy-optimization" title="Permanent link">&para;</a></h1>
-<p>Group-Based Mirror Policy Optimization (GBMPO) replaces the standard PPO clipping mechanism with trust-region mirror-descent updates built on top of a GRPO-style grouped sampling strategy.</p>
+<p>Group-Based Mirror Policy Optimization (GBMPO) keeps the GRPO objective (grouped sampling, group-relative advantages, the clipped policy-gradient loss) and adds an L2 penalty that pulls the policy toward the reference policy.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>GBMPO avoids the complexities of PPO value networks by generating groups of responses and scoring them relatively. It applies a forward KL-divergence constraint directly inside the optimization step to guarantee monotonic policy improvement, often outperforming both PPO and standard GRPO.</p>
+<p>GBMPO subclasses the GRPO trainer and patches its loss. After the GRPO loss is computed (including the <code>beta</code> KL term when <code>beta</code> is not 0), it adds <code>l2_coefficient</code> times the mean, over completion tokens, of the squared difference between the policy's and the reference model's per-token log-probabilities (or probabilities, for the <code>prob_</code> variants). No value network is used, and the clipping of the GRPO loss is not replaced.</p>
 <h3 id="when-to-use-gbmpo">When to use GBMPO?<a class="headerlink" href="#when-to-use-gbmpo" title="Permanent link">&para;</a></h3>
 <ul>
-<li>When standard GRPO fails due to over-optimization collapses.</li>
-<li>When you want guaranteed stable improvements similar to TRPO/PPO but without the memory footprint of a value network.</li>
+<li>When you want a stronger, explicit pull toward the reference policy than the <code>beta</code> KL term alone, tuned with <code>gbmpo_l2_coefficient</code>.</li>
 </ul>
-<p>As of PR #34, GBMPO was refactored into a single <code>GBMPOConfig</code> (extends TRL's
-<code>GRPOConfig</code>) covering all four divergence variants through one <code>divergence_type</code>
-field, instead of four separate config classes:</p>
+<p><code>gbmpo_divergence_type</code> selects the penalty:</p>
 <table>
 <thead>
 <tr>
@@ -1792,23 +1999,24 @@ field, instead of four separate config classes:</p>
 </thead>
 <tbody>
 <tr>
-<td><code>"l2"</code> (default)</td>
-<td>L2 norm regularization in log-space</td>
+<td><code>"l2"</code></td>
+<td>L2 penalty on log-probabilities; <code>beta=0.0</code> is allowed</td>
 </tr>
 <tr>
 <td><code>"l2kl"</code></td>
-<td>Dual L2 + KL divergence (uses both <code>l2_coefficient</code> and <code>beta</code>)</td>
+<td>L2 penalty on log-probabilities, meant to be used with a nonzero <code>beta</code> (the KL term)</td>
 </tr>
 <tr>
 <td><code>"prob_l2"</code></td>
-<td>L2 norm in probability space</td>
+<td>L2 penalty on probabilities; <code>beta=0.0</code> is allowed</td>
 </tr>
 <tr>
 <td><code>"prob_l2kl"</code></td>
-<td>Dual probability-space L2 + KL</td>
+<td>L2 penalty on probabilities, meant to be used with a nonzero <code>beta</code></td>
 </tr>
 </tbody>
 </table>
+<p>The <code>beta</code> KL term of the GRPO loss applies with every variant whenever <code>beta</code> is not 0. The only code difference between the two variants of a pair is how <code>beta=0.0</code> is handled (see below). The trainers do not use the <code>GBMPOConfig</code> class (a <code>GRPOConfig</code> subclass with <code>divergence_type</code> and <code>l2_coefficient</code> fields, exported from <code>aligntune.backends.trl.rl.gbmpo</code>); they read <code>gbmpo_divergence_type</code> and <code>gbmpo_l2_coefficient</code> from the training config, with <code>"l2"</code> and <code>0.0001</code> as their own defaults when called without the factory.</p>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
 <p>To use GBMPO, pass <code>algorithm="gbmpo"</code> to the factory method:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_rl_trainer</span>
@@ -1853,9 +2061,10 @@ algorithms' parameters. If you construct <code>GBMPOConfig</code> directly inste
 going through the factory, the unprefixed field names (<code>divergence_type</code>,
 <code>l2_coefficient</code>) are what <code>GBMPOConfig</code> itself takes.</p>
 <p>When <code>gbmpo_divergence_type</code> is omitted, the factory selects <code>"l2kl"</code>.
-For <code>"l2"</code> and <code>"prob_l2"</code>, setting <code>beta=0.0</code> disables the separate KL term;
-the trainer temporarily uses a tiny positive beta internally when required
-by the parent TRL GRPO configuration.</p>
+For <code>"l2"</code> and <code>"prob_l2"</code>, an explicit <code>beta=0.0</code> is replaced by <code>1e-10</code> (it is not restored afterwards): TRL
+computes the reference log-probabilities only when <code>beta</code> is not 0, and the L2 term needs them. For <code>"l2kl"</code> and
+<code>"prob_l2kl"</code> with <code>beta=0.0</code> there are no reference log-probabilities, so the L2 term is skipped and the loss
+is the plain GRPO loss.</p>
 <h2 id="configuration-parameters">Configuration Parameters<a class="headerlink" href="#configuration-parameters" title="Permanent link">&para;</a></h2>
 <p>GBMPO subclasses the full GRPO trainer, so it inherits every parameter on the
 <a href="../grpo/#configuration-parameters">GRPO page</a>, plus:</p>

@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1588,6 +1651,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1620,7 +1830,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1987,7 +2197,7 @@ own losses: <code>distill_kl</code>, <code>margin_mse</code> and <code>distill_c
 <p>The same settings are in <code>recipes/configs/embedding/retrieval_distill.yaml</code>
 (EmbeddingGemma student, LoRA).</p>
 <h3 id="teacher-scoring-score_with_teacher">Teacher scoring: <code>score_with_teacher</code><a class="headerlink" href="#teacher-scoring-score_with_teacher" title="Permanent link">&para;</a></h3>
-<p><code>aligntune.data.score_with_teacher(dataset, teacher, *, revision, num_negatives=19, batch_size=64, max_length=512, cache_dir=None, device=None, dtype=None, teacher_id=None, rows_per_chunk=256)</code>
+<p><code>aligntune.data.score_with_teacher(dataset, teacher, *, revision=None, num_negatives=19, batch_size=64, max_length=512, cache_dir=None, device=None, dtype=None, teacher_id=None, rows_per_chunk=256)</code>
 (<code>data/embedding.py</code>).</p>
 <ul>
 <li>Input: <code>query, positive, negative_1 .. negative_K</code> rows from
@@ -2084,7 +2294,7 @@ its own percentiles. <code>teacher_mask_ratio=None</code> masks nothing.</p>
 <tr>
 <td><code>loss</code></td>
 <td><code>None</code> (MNRL)</td>
-<td><code>distill_kl</code>, <code>margin_mse</code>, <code>distill_combined</code> (aliases <code>kl</code>, <code>distill_kl_div</code>, <code>marginmse</code>, <code>combined</code>). Not yet the default; see Decisions.</td>
+<td><code>distill_kl</code>, <code>margin_mse</code>, <code>distill_combined</code> (aliases <code>kl</code>, <code>distill_kl_div</code>, <code>marginmse</code>, <code>combined</code>). Not the default (see requirement 9).</td>
 </tr>
 <tr>
 <td><code>teacher_model</code></td>
@@ -2331,7 +2541,7 @@ and Matryoshka composition (point 9 of the plan,
   seed; three are needed before adopting it. Not run, because the
   KD-off rows are effectively InfoNCE-only training (see test 3), so the
   setting is not a distillation setting to adopt.</li>
-<li><strong>Known limits found in review, not fixed in this PR:</strong></li>
+<li><strong>Known limits found in review, not fixed:</strong></li>
 <li><code>margin_mse</code> fits the student's cosine margins (at most 2) to the
     teacher's raw-logit margins (up to about 20), with no scale on the
     student side, so it cannot fit and collapses (test 1). A student-side

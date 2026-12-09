@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1546,6 +1609,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1578,7 +1788,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1957,7 +2167,7 @@
 <ul>
 <li>Python 3.11 or higher</li>
 <li>PyTorch 2.11 to 2.13 (<code>torch&gt;=2.11,&lt;2.14</code>; installed with AlignTune)</li>
-<li>Optional: dataset curation via CuratorKIT — <code>pip install "aligntune[curation]"</code> (CuratorKIT is under the Lexsi Labs Source Available License, noncommercial)</li>
+<li>CuratorKIT (dataset curation) is installed with AlignTune; it is under the Lexsi Labs Source Available License (noncommercial use without a separate licence)</li>
 <li>CUDA-capable GPU (recommended for training, optional for inference)</li>
 </ul>
 <h2 id="installation-methods">Installation Methods<a class="headerlink" href="#installation-methods" title="Permanent link">&para;</a></h2>
@@ -2019,7 +2229,7 @@ models. Heavier or platform-specific packages are extras you add when you need t
 </tr>
 <tr>
 <td><code>aligntune[all]</code></td>
-<td>all of the above</td>
+<td>the <code>vllm</code>, <code>eval</code>, <code>wandb</code>, <code>tokenizer</code> and <code>unsloth</code> extras</td>
 <td>The previous full install</td>
 </tr>
 </tbody>
@@ -2032,9 +2242,9 @@ step. See <a href="#unsloth">Unsloth</a> below.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip<span class="w"> </span>install<span class="w"> </span>uv
 <a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
 </code></pre></div>
-<p><code>mergekit</code> (model merging, notebooks 35-42) is included and installs with the
-single <code>pip install -e .</code> / <code>uv pip install -e .</code> above. CuratorKIT (data
-curation) is the optional <code>aligntune[curation]</code> extra.</p>
+<p><code>mergekit</code> (model merging, notebooks <code>35_merge_models</code> and <code>42_merge_peft_direct_lora</code>) is included and installs with the
+single <code>pip install -e .</code> / <code>uv pip install -e .</code> above, as does CuratorKIT (data
+curation). <code>aligntune[curation]</code> adds CuratorKIT's remaining connectors.</p>
 <h3 id="model-merging-mergekit">Model Merging (mergekit)<a class="headerlink" href="#model-merging-mergekit" title="Permanent link">&para;</a></h3>
 <p><code>mergekit</code> is vendored <em>as part of the <code>aligntune</code> package itself</em> (under
 <code>third_party/mergekit</code>, built into the same wheel/editable install rather
@@ -2102,16 +2312,17 @@ its own torch:</p>
 <li><code>datasets</code> - HuggingFace Datasets</li>
 <li><code>torch</code> - PyTorch</li>
 <li><code>numpy</code>, <code>pandas</code> - Data processing</li>
+<li><code>scikit-learn</code> - Evaluation metrics</li>
+<li><code>tensorboard</code> - TensorBoard logging</li>
 <li><code>pyyaml</code> - Configuration management</li>
 <li><code>tqdm</code> - Progress bars</li>
 </ul>
 <h3 id="optional-dependencies">Optional Dependencies<a class="headerlink" href="#optional-dependencies" title="Permanent link">&para;</a></h3>
 <ul>
 <li><code>wandb</code> - Weights &amp; Biases logging (<code>aligntune[wandb]</code>)</li>
-<li><code>tensorboard</code> - TensorBoard logging</li>
 <li><code>lm-eval</code> - Language model evaluation (<code>aligntune[eval]</code>)</li>
-<li><code>scikit-learn</code> - Evaluation metrics</li>
-<li><code>seqeval</code> - Sequence evaluation</li>
+<li><code>vllm</code> - vLLM generation (<code>aligntune[vllm]</code>)</li>
+<li><code>PyICU</code> - Unicode script checks for tokenizer extension (<code>aligntune[tokenizer]</code>)</li>
 </ul>
 <h2 id="gpu-setup">GPU Setup<a class="headerlink" href="#gpu-setup" title="Permanent link">&para;</a></h2>
 <h3 id="cuda-installation">CUDA Installation<a class="headerlink" href="#cuda-installation" title="Permanent link">&para;</a></h3>
@@ -2125,9 +2336,10 @@ its own torch:</p>
 <a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"CUDA device: </span><span class="si">{</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">get_device_name</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="w"> </span><span class="k">if</span><span class="w"> </span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span><span class="w"> </span><span class="k">else</span><span class="w"> </span><span class="s1">'N/A'</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 </code></pre></div>
 <h2 id="unsloth-setup">Unsloth Setup<a class="headerlink" href="#unsloth-setup" title="Permanent link">&para;</a></h2>
-<p>Install Unsloth as shown in <a href="#unsloth">Unsloth</a> above. Once installed, it is used
-automatically when a CUDA-capable GPU is available; otherwise AlignTune falls
-back to the TRL backend.</p>
+<p>Install Unsloth as shown in <a href="#unsloth">Unsloth</a> above. With <code>backend="auto"</code> (the
+default of <code>create_sft_trainer</code> and <code>create_rl_trainer</code>), Unsloth is used when it
+is installed and a CUDA-capable GPU is available, and the run uses TRL otherwise.
+<code>backend="unsloth"</code> raises an error when Unsloth cannot be used.</p>
 <h3 id="verify-unsloth">Verify Unsloth<a class="headerlink" href="#verify-unsloth" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">get_backend_status</span>
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>

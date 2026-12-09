@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1402,6 +1465,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1434,7 +1644,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1738,12 +1948,15 @@ trainer receive the same <code>max_seq_length</code> and RoPE settings:</p>
 override needed): see <code>recipes/configs/sft/mistral_7b_32k_sliding_window.yaml</code>.</p>
 <h2 id="sequence-packing-attention-overrides">Sequence packing &amp; attention overrides<a class="headerlink" href="#sequence-packing-attention-overrides" title="Permanent link">&para;</a></h2>
 <ul>
-<li><strong>Sequence Packing</strong> (<code>DocumentPacker</code>): efficient batch compilation via
-  <code>pack_sequences_best_fit</code>, drastically reducing zero-padding when stacking many
-  variable-length conversations/documents.</li>
-<li><strong>Attention Overrides</strong>: <code>LongContextAttentionHelper</code> auto-detects the best available
-  attention implementation (<code>flash_attention_2</code> → <code>sdpa</code> → <code>eager</code>) and patches it to respect
-  sequence-packing boundaries correctly.</li>
+<li><strong>Document packing</strong> (<code>DocumentPacker</code> in <code>aligntune.core.long_context</code>):
+  <code>pack_documents</code> concatenates documents back-to-back (EOS-separated when
+  <code>eos_between_docs=True</code>) into fixed-length chunks, and <code>pack_with_stride</code>
+  builds overlapping chunks, so a long-context SFT run does not waste tokens on padding.</li>
+<li><strong>Attention selection</strong> (<code>LongContextAttentionHelper.get_attn_implementation</code>):
+  returns the best <code>attn_implementation</code> available in the current environment
+  (<code>flash_attention_2</code> if <code>flash_attn</code> imports, else <code>sdpa</code>, else <code>eager</code>) as
+  keyword arguments for <code>from_pretrained</code>. It only inspects the environment; it does not patch
+  the attention code.</li>
 </ul>
 <h2 id="notebooks">Notebooks<a class="headerlink" href="#notebooks" title="Permanent link">&para;</a></h2>
 <ul>

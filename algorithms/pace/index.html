@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1582,6 +1645,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1614,7 +1824,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1772,13 +1982,13 @@
 
 
 <h1 id="pace-baseline-optimized-learning-technique">PACE (Baseline-Optimized Learning Technique)<a class="headerlink" href="#pace-baseline-optimized-learning-technique" title="Permanent link">&para;</a></h1>
-<p>PACE is a relative preference algorithmic strategy that incorporates learned baselines per-prompt directly into the scoring mechanism.</p>
+<p>PACE (Baseline-Optimized Learning Technique) is GRPO with an optional persistent per-prompt baseline and optional curriculum sampling.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>PACE dynamically tracks the historical baseline reward for specific prompts and penalizes generations that fail to beat their historical average. This curriculum-style baseline tracking makes the gradient updates significantly less noisy than standard GRPO or PPO.</p>
+<p>With <code>use_baseline_advantages=True</code>, PACE keeps a running estimate v̂(x) of the success probability of each prompt and uses the advantage <code>A = r - v̂(x)</code> in place of GRPO's <code>A = r - mean(r_group)</code>. The advantages are then normalized across the batch and clamped to [-5, 5]. After each step the estimates are updated from the rewards of that step. The estimate is a Beta-Bernoulli tracker with exponential forgetting; a reward above 0.5 counts as a success, so the baseline is meant for rewards in [0, 1]. The forgetting rate adapts to how far the batch mean has moved from the estimate (a proxy for how much the policy changed).</p>
 <h3 id="when-to-use-pace">When to use PACE?<a class="headerlink" href="#when-to-use-pace" title="Permanent link">&para;</a></h3>
 <ul>
-<li>When your reward signals have high variance across different prompts.</li>
-<li>When you want to continuously track and improve upon historical bests in specific reasoning tasks.</li>
+<li>When you want an advantage baseline that persists across steps for each prompt, instead of one recomputed from the current group only.</li>
+<li>When your rewards are in [0, 1] and can be read as success or failure.</li>
 </ul>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
 <p>To use PACE, pass <code>algorithm="pace"</code> to the factory method:</p>
@@ -1814,10 +2024,16 @@ custom-callable examples.</p>
 <p>PACE expects prompt-oriented data with a <code>prompt</code> column. A ground-truth
 column such as <code>reference</code>, <code>answer</code>, or <code>solution</code> is forwarded to rewards
 that require it.</p>
-<p><code>use_baseline_advantages=True</code> uses the learned per-prompt baseline for the
-advantage calculation. <code>baseline_enabled</code> persists the baseline table.
-<code>curriculum_enabled</code> (uncertainty-based prompt sampling) is not available in
-this build and is always forced to <code>False</code>.</p>
+<p><code>use_baseline_advantages=True</code> uses the per-prompt baseline for the
+advantage calculation, and it is the only setting that updates the baseline table
+during training. <code>baseline_enabled</code> (or <code>curriculum_enabled</code>) creates the table
+(warm-started from <code>baseline_warm_start</code> when given); the table is saved as
+<code>pace_baseline.pkl</code> in the output directory after training (the TRL backend also writes <code>bolt_baseline.pkl</code> into each checkpoint folder).
+<code>curriculum_enabled</code> samples prompts with weight proportional to
+sqrt(v̂(1 - v̂)) + <code>curriculum_epsilon</code>, refreshed every <code>curriculum_update_freq</code>
+steps. Both are independent optional features, but with
+<code>use_baseline_advantages=False</code> the table is never updated, so the curriculum
+weights stay at their starting values.</p>
 <h3 id="configuration-options">Configuration Options<a class="headerlink" href="#configuration-options" title="Permanent link">&para;</a></h3>
 <p>PACE subclasses the GRPO trainer, so it inherits every parameter on the
 <a href="../grpo/#configuration-parameters">GRPO page</a>, plus:</p>

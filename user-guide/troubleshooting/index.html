@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1837,6 +1900,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1869,7 +2079,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -2429,79 +2639,77 @@
 </li>
 <li>
 <p><strong>Run Diagnostics</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>aligntune<span class="w"> </span>diagnose
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>aligntune<span class="w"> </span>diagnose<span class="w"> </span>system
 </code></pre></div></p>
 </li>
 </ol>
 <h3 id="backend-interference">Backend Interference<a class="headerlink" href="#backend-interference" title="Permanent link">&para;</a></h3>
 <p><strong>Error</strong>: Unsloth patches interfering with TRL backend</p>
-<p><strong>Cause</strong>: Importing <code>BackendType</code> enum triggers Unsloth loading</p>
-<p><strong>Solution</strong>: Use string-based backend selection</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="c1"># CORRECT - String-based selection</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_rl_trainer</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a> <span class="n">model_name</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-0.6B"</span><span class="p">,</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a> <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"Anthropic/hh-rlhf"</span><span class="p">,</span>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a> <span class="n">algorithm</span><span class="o">=</span><span class="s2">"dpo"</span><span class="p">,</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a> <span class="n">backend</span><span class="o">=</span><span class="s2">"trl"</span> <span class="c1"># Use string, not BackendType enum</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">)</span>
-</code></pre></div>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="c1"># AVOID - Importing BackendType causes Unsloth interference</span>
-<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_rl_trainer</span><span class="p">,</span> <span class="n">BackendType</span>
-<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="c1"># This import triggers Unsloth loading even when using TRL backend</span>
+<p><strong>Cause</strong>: Once Unsloth is imported (by an earlier <code>backend="unsloth"</code> trainer, or by your own
+<code>import unsloth</code>), it patches TRL classes for the rest of the process. AlignTune itself imports
+Unsloth lazily, so importing <code>create_rl_trainer</code> or <code>BackendType</code> does not load it.</p>
+<p><strong>Solution</strong>: Select the backend explicitly. <code>backend="trl"</code> puts the factory in TRL-only mode, so
+Unsloth is not imported for that trainer. Run TRL and Unsloth jobs in separate processes.</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_rl_trainer</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a> <span class="n">model_name</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-0.6B"</span><span class="p">,</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a> <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"Anthropic/hh-rlhf"</span><span class="p">,</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a> <span class="n">algorithm</span><span class="o">=</span><span class="s2">"dpo"</span><span class="p">,</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a> <span class="n">backend</span><span class="o">=</span><span class="s2">"trl"</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="p">)</span>
 </code></pre></div>
 <hr />
 <h2 id="cuda-and-gpu-issues">CUDA and GPU Issues<a class="headerlink" href="#cuda-and-gpu-issues" title="Permanent link">&para;</a></h2>
 <h3 id="cuda-out-of-memory-oom">CUDA Out of Memory (OOM)<a class="headerlink" href="#cuda-out-of-memory-oom" title="Permanent link">&para;</a></h3>
-<p><strong>Error</strong>: <code>RuntimeError: CUDA out of memory</code></p>
+<p><strong>Error</strong>: <code>torch.cuda.OutOfMemoryError: CUDA out of memory</code></p>
 <p><strong>Solutions</strong>:</p>
 <ol>
 <li>
 <p><strong>Reduce Batch Size</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">1</span> <span class="c1"># Reduce from default</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">)</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
+<a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
+<a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">1</span> <span class="c1"># Reduce from default</span>
+<a id="__codelineno-4-5" name="__codelineno-4-5" href="#__codelineno-4-5"></a><span class="p">)</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Enable Gradient Checkpointing</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
-<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
-<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
-<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">gradient_checkpointing</span><span class="o">=</span><span class="kc">True</span>
-<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="p">)</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">gradient_checkpointing</span><span class="o">=</span><span class="kc">True</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="p">)</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Use LoRA/QLoRA</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
-<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
-<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
-<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">use_peft</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="n">lora_r</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="c1"># Lower rank = less memory</span>
-<a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="n">lora_alpha</span><span class="o">=</span><span class="mi">16</span>
-<a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="p">)</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
+<a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
+<a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
+<a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="n">use_peft</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="n">lora_r</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="c1"># Lower rank = less memory</span>
+<a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="n">lora_alpha</span><span class="o">=</span><span class="mi">16</span>
+<a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="p">)</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Use 4-bit Quantization</strong> (Unsloth):
- <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
-<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"unsloth/Llama-3.2-1B-Instruct-bnb-4bit"</span><span class="p">,</span>
-<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
-<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">backend</span><span class="o">=</span><span class="s2">"unsloth"</span>
-<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">)</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
+<a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"unsloth/Llama-3.2-1B-Instruct-bnb-4bit"</span><span class="p">,</span>
+<a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
+<a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="n">backend</span><span class="o">=</span><span class="s2">"unsloth"</span>
+<a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="p">)</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Use CPU</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
-<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
-<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
-<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a><span class="n">device_map</span><span class="o">=</span><span class="s2">"cpu"</span>
-<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="p">)</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">device_map</span><span class="o">=</span><span class="s2">"cpu"</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="p">)</span>
 </code></pre></div></p>
 </li>
 </ol>
@@ -2512,17 +2720,17 @@
 <ol>
 <li>
 <p><strong>Use TRL Backend</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">backend</span><span class="o">=</span><span class="s2">"trl"</span> <span class="c1"># TRL is more compatible</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">backend</span><span class="o">=</span><span class="s2">"trl"</span> <span class="c1"># TRL is more compatible</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Reinstall PyTorch with Matching CUDA</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"torch&gt;=2.11,&lt;2.14"</span><span class="w"> </span>torchvision<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cu128
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"torch&gt;=2.11,&lt;2.14"</span><span class="w"> </span>torchvision<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cu128
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Check Compatibility</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>aligntune<span class="w"> </span>diagnose
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>aligntune<span class="w"> </span>validate<span class="w"> </span>system
 </code></pre></div></p>
 </li>
 </ol>
@@ -2534,7 +2742,7 @@
 <ol>
 <li>
 <p><strong>Validate Configuration</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a>aligntune<span class="w"> </span>validate<span class="w"> </span>config.yaml
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a>aligntune<span class="w"> </span>validate<span class="w"> </span>config<span class="w"> </span>config.yaml
 </code></pre></div></p>
 </li>
 <li>
@@ -2543,50 +2751,51 @@
 <li><code>model_name</code>: Must be a valid HuggingFace model ID</li>
 <li><code>dataset_name</code>: Must be a valid HuggingFace dataset ID</li>
 <li>
-<p><code>algorithm</code>: Must be one of: <code>dpo</code>, <code>ppo</code>, <code>grpo</code>, <code>gspo</code>, <code>dapo</code>, <code>drgrpo</code>, <code>gbmpo</code>, <code>counterfact_grpo</code>, <code>pace</code></p>
+<p><code>algorithm</code>: Must be one of: <code>dpo</code>, <code>online_dpo</code>, <code>ppo</code>, <code>grpo</code>, <code>gspo</code>, <code>dapo</code>, <code>drgrpo</code>, <code>gbmpo</code>, <code>counterfact_grpo</code>, <code>pace</code>, <code>orpo</code>, <code>spin</code></p>
 </li>
 <li>
 <p><strong>Check Parameter Types</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># CORRECT</span>
-<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">num_epochs</span><span class="o">=</span><span class="mi">3</span> <span class="c1"># int</span>
-<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-5</span> <span class="c1"># float</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">4</span> <span class="c1"># int</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="c1"># INCORRECT</span>
-<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="n">num_epochs</span><span class="o">=</span><span class="s2">"3"</span> <span class="c1"># string</span>
-<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="n">learning_rate</span><span class="o">=</span><span class="s2">"5e-5"</span> <span class="c1"># string</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="c1"># CORRECT</span>
+<a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">num_epochs</span><span class="o">=</span><span class="mi">3</span> <span class="c1"># int</span>
+<a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-5</span> <span class="c1"># float</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">4</span> <span class="c1"># int</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a>
+<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="c1"># INCORRECT</span>
+<a id="__codelineno-13-7" name="__codelineno-13-7" href="#__codelineno-13-7"></a><span class="n">num_epochs</span><span class="o">=</span><span class="s2">"3"</span> <span class="c1"># string</span>
+<a id="__codelineno-13-8" name="__codelineno-13-8" href="#__codelineno-13-8"></a><span class="n">learning_rate</span><span class="o">=</span><span class="s2">"5e-5"</span> <span class="c1"># string</span>
 </code></pre></div></p>
 </li>
 </ol>
 <h3 id="missing-required-parameters">Missing Required Parameters<a class="headerlink" href="#missing-required-parameters" title="Permanent link">&para;</a></h3>
-<p><strong>Error</strong>: <code>ValueError: Missing required parameter</code></p>
+<p><strong>Error</strong>: <code>ValueError: algorithm must be provided either as argument or in config</code> (the same for <code>model_name</code> and <code>dataset_name</code>)</p>
 <p><strong>Common Missing Parameters</strong>:</p>
 <ol>
 <li>
 <p><strong>RL Training without Algorithm</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># MISSING algorithm</span>
-<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
-<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-medium"</span><span class="p">,</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"Anthropic/hh-rlhf"</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="p">)</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a>
-<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="c1"># CORRECT</span>
-<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
-<a id="__codelineno-15-9" name="__codelineno-15-9" href="#__codelineno-15-9"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-medium"</span><span class="p">,</span>
-<a id="__codelineno-15-10" name="__codelineno-15-10" href="#__codelineno-15-10"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"Anthropic/hh-rlhf"</span><span class="p">,</span>
-<a id="__codelineno-15-11" name="__codelineno-15-11" href="#__codelineno-15-11"></a><span class="n">algorithm</span><span class="o">=</span><span class="s2">"dpo"</span>
-<a id="__codelineno-15-12" name="__codelineno-15-12" href="#__codelineno-15-12"></a><span class="p">)</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="c1"># MISSING algorithm</span>
+<a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
+<a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-medium"</span><span class="p">,</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"Anthropic/hh-rlhf"</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="p">)</span>
+<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a>
+<a id="__codelineno-14-7" name="__codelineno-14-7" href="#__codelineno-14-7"></a><span class="c1"># CORRECT</span>
+<a id="__codelineno-14-8" name="__codelineno-14-8" href="#__codelineno-14-8"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
+<a id="__codelineno-14-9" name="__codelineno-14-9" href="#__codelineno-14-9"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-medium"</span><span class="p">,</span>
+<a id="__codelineno-14-10" name="__codelineno-14-10" href="#__codelineno-14-10"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"Anthropic/hh-rlhf"</span><span class="p">,</span>
+<a id="__codelineno-14-11" name="__codelineno-14-11" href="#__codelineno-14-11"></a><span class="n">algorithm</span><span class="o">=</span><span class="s2">"dpo"</span>
+<a id="__codelineno-14-12" name="__codelineno-14-12" href="#__codelineno-14-12"></a><span class="p">)</span>
 </code></pre></div></p>
 </li>
 <li>
-<p><strong>PPO without Reward Model</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># PPO requires reward model</span>
-<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
-<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-medium"</span><span class="p">,</span>
-<a id="__codelineno-16-4" name="__codelineno-16-4" href="#__codelineno-16-4"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"Anthropic/hh-rlhf"</span><span class="p">,</span>
-<a id="__codelineno-16-5" name="__codelineno-16-5" href="#__codelineno-16-5"></a><span class="n">algorithm</span><span class="o">=</span><span class="s2">"ppo"</span><span class="p">,</span>
-<a id="__codelineno-16-6" name="__codelineno-16-6" href="#__codelineno-16-6"></a><span class="n">reward_model_name</span><span class="o">=</span><span class="s2">"your-reward-model"</span> <span class="c1"># Required for PPO</span>
-<a id="__codelineno-16-7" name="__codelineno-16-7" href="#__codelineno-16-7"></a><span class="p">)</span>
+<p><strong>PPO reward source</strong>:
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="c1"># With no reward model, reward path or reward functions, PPO uses model_name</span>
+<a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="c1"># as its reward model. Name a real reward model instead.</span>
+<a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-medium"</span><span class="p">,</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"Anthropic/hh-rlhf"</span><span class="p">,</span>
+<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="n">algorithm</span><span class="o">=</span><span class="s2">"ppo"</span><span class="p">,</span>
+<a id="__codelineno-15-7" name="__codelineno-15-7" href="#__codelineno-15-7"></a><span class="n">reward_model_name</span><span class="o">=</span><span class="s2">"your-reward-model"</span>
+<a id="__codelineno-15-8" name="__codelineno-15-8" href="#__codelineno-15-8"></a><span class="p">)</span>
 </code></pre></div></p>
 </li>
 </ol>
@@ -2598,9 +2807,9 @@
 <ol>
 <li>
 <p><strong>Check Dataset Name</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="c1"># Use correct HuggingFace dataset ID</span>
-<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span> <span class="c1"># </span>
-<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"alpaca"</span> <span class="c1"># May not work</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="c1"># Use correct HuggingFace dataset ID</span>
+<a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span> <span class="c1"># </span>
+<a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"alpaca"</span> <span class="c1"># May not work</span>
 </code></pre></div></p>
 </li>
 <li>
@@ -2612,9 +2821,9 @@
 </li>
 <li>
 <p><strong>Use Local Dataset</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
-<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a>
-<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">"path/to/local/dataset"</span><span class="p">)</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+<a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a>
+<a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a><span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">"path/to/local/dataset"</span><span class="p">)</span>
 </code></pre></div></p>
 </li>
 </ol>
@@ -2624,22 +2833,22 @@
 <ol>
 <li>
 <p><strong>Specify Column Mapping</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
-<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
-<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
-<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="n">column_mapping</span><span class="o">=</span><span class="p">{</span>
-<a id="__codelineno-19-5" name="__codelineno-19-5" href="#__codelineno-19-5"></a><span class="s2">"instruction"</span><span class="p">:</span> <span class="s2">"prompt"</span><span class="p">,</span>
-<a id="__codelineno-19-6" name="__codelineno-19-6" href="#__codelineno-19-6"></a><span class="s2">"output"</span><span class="p">:</span> <span class="s2">"response"</span>
-<a id="__codelineno-19-7" name="__codelineno-19-7" href="#__codelineno-19-7"></a><span class="p">}</span>
-<a id="__codelineno-19-8" name="__codelineno-19-8" href="#__codelineno-19-8"></a><span class="p">)</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
+<a id="__codelineno-18-2" name="__codelineno-18-2" href="#__codelineno-18-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span><span class="p">,</span>
+<a id="__codelineno-18-3" name="__codelineno-18-3" href="#__codelineno-18-3"></a><span class="n">dataset_name</span><span class="o">=</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">,</span>
+<a id="__codelineno-18-4" name="__codelineno-18-4" href="#__codelineno-18-4"></a><span class="n">column_mapping</span><span class="o">=</span><span class="p">{</span>
+<a id="__codelineno-18-5" name="__codelineno-18-5" href="#__codelineno-18-5"></a><span class="s2">"instruction"</span><span class="p">:</span> <span class="s2">"prompt"</span><span class="p">,</span>
+<a id="__codelineno-18-6" name="__codelineno-18-6" href="#__codelineno-18-6"></a><span class="s2">"output"</span><span class="p">:</span> <span class="s2">"completion"</span>
+<a id="__codelineno-18-7" name="__codelineno-18-7" href="#__codelineno-18-7"></a><span class="p">}</span>
+<a id="__codelineno-18-8" name="__codelineno-18-8" href="#__codelineno-18-8"></a><span class="p">)</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Check Dataset Structure</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
-<a id="__codelineno-20-2" name="__codelineno-20-2" href="#__codelineno-20-2"></a>
-<a id="__codelineno-20-3" name="__codelineno-20-3" href="#__codelineno-20-3"></a><span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">)</span>
-<a id="__codelineno-20-4" name="__codelineno-20-4" href="#__codelineno-20-4"></a><span class="nb">print</span><span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s2">"train"</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span> <span class="c1"># Check structure</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-19-1" name="__codelineno-19-1" href="#__codelineno-19-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+<a id="__codelineno-19-2" name="__codelineno-19-2" href="#__codelineno-19-2"></a>
+<a id="__codelineno-19-3" name="__codelineno-19-3" href="#__codelineno-19-3"></a><span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">"tatsu-lab/alpaca"</span><span class="p">)</span>
+<a id="__codelineno-19-4" name="__codelineno-19-4" href="#__codelineno-19-4"></a><span class="nb">print</span><span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s2">"train"</span><span class="p">][</span><span class="mi">0</span><span class="p">])</span> <span class="c1"># Check structure</span>
 </code></pre></div></p>
 </li>
 </ol>
@@ -2651,14 +2860,14 @@
 <ol>
 <li>
 <p><strong>Reduce Learning Rate</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="n">learning_rate</span><span class="o">=</span><span class="mf">1e-6</span> <span class="c1"># Try lower learning rate</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-20-1" name="__codelineno-20-1" href="#__codelineno-20-1"></a><span class="n">learning_rate</span><span class="o">=</span><span class="mf">1e-6</span> <span class="c1"># Try lower learning rate</span>
 </code></pre></div></p>
 </li>
 <li>
-<p><strong>Increase Warmup Steps</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="n">warmup_steps</span><span class="o">=</span><span class="mi">100</span>
-<a id="__codelineno-22-2" name="__codelineno-22-2" href="#__codelineno-22-2"></a><span class="n">warmup_ratio</span><span class="o">=</span><span class="mf">0.1</span>
-</code></pre></div></p>
+<p><strong>Increase Warmup</strong>:
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-21-1" name="__codelineno-21-1" href="#__codelineno-21-1"></a><span class="n">warmup_ratio</span><span class="o">=</span><span class="mf">0.2</span> <span class="c1"># fraction of total steps</span>
+</code></pre></div>
+ For SFT, <code>warmup_steps</code> is used only when <code>warmup_ratio=None</code>.</p>
 </li>
 <li>
 <p><strong>Check Data Quality</strong>:</p>
@@ -2669,7 +2878,7 @@
 </li>
 <li>
 <p><strong>Use Different Optimizer</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="n">optimizer</span><span class="o">=</span><span class="s2">"adamw_torch"</span> <span class="c1"># or "lion", "adafactor"</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-22-1" name="__codelineno-22-1" href="#__codelineno-22-1"></a><span class="n">optimizer</span><span class="o">=</span><span class="s2">"adamw_torch"</span> <span class="c1"># or "lion_8bit", "adafactor"</span>
 </code></pre></div></p>
 </li>
 </ol>
@@ -2678,23 +2887,23 @@
 <ol>
 <li>
 <p><strong>Use Unsloth Backend</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="n">backend</span><span class="o">=</span><span class="s2">"unsloth"</span> <span class="c1"># faster</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-23-1" name="__codelineno-23-1" href="#__codelineno-23-1"></a><span class="n">backend</span><span class="o">=</span><span class="s2">"unsloth"</span> <span class="c1"># faster</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Increase Batch Size</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">8</span> <span class="c1"># If memory allows</span>
-<a id="__codelineno-25-2" name="__codelineno-25-2" href="#__codelineno-25-2"></a><span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">4</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-24-1" name="__codelineno-24-1" href="#__codelineno-24-1"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">8</span> <span class="c1"># If memory allows</span>
+<a id="__codelineno-24-2" name="__codelineno-24-2" href="#__codelineno-24-2"></a><span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">4</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Use Mixed Precision</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="n">precision</span><span class="o">=</span><span class="s2">"bf16"</span> <span class="c1"># or "fp16"</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-25-1" name="__codelineno-25-1" href="#__codelineno-25-1"></a><span class="n">precision</span><span class="o">=</span><span class="s2">"bf16"</span> <span class="c1"># or "fp16"</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Enable Flash Attention</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="n">use_flash_attention_2</span><span class="o">=</span><span class="kc">True</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-26-1" name="__codelineno-26-1" href="#__codelineno-26-1"></a><span class="n">attn_implementation</span><span class="o">=</span><span class="s2">"flash_attention_2"</span>
 </code></pre></div></p>
 </li>
 </ol>
@@ -2703,38 +2912,36 @@
 <p><strong>Solutions</strong>:</p>
 <ol>
 <li>
-<p><strong>Check Logs</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="c1"># Check training logs</span>
-<a id="__codelineno-28-2" name="__codelineno-28-2" href="#__codelineno-28-2"></a>tail<span class="w"> </span>-f<span class="w"> </span>output/training.log
-</code></pre></div></p>
+<p><strong>Check the Console Output</strong>: read the traceback and the warnings printed before it.
+ AlignTune does not write a <code>training.log</code> file.</p>
 </li>
 <li>
 <p><strong>Reduce Batch Size</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">1</span> <span class="c1"># Minimal batch size</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-27-1" name="__codelineno-27-1" href="#__codelineno-27-1"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">1</span> <span class="c1"># Minimal batch size</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Disable Gradient Checkpointing</strong> (if causing issues):
- <div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="n">gradient_checkpointing</span><span class="o">=</span><span class="kc">False</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-28-1" name="__codelineno-28-1" href="#__codelineno-28-1"></a><span class="n">gradient_checkpointing</span><span class="o">=</span><span class="kc">False</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Use TRL Backend</strong> (more stable):
- <div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="n">backend</span><span class="o">=</span><span class="s2">"trl"</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-29-1" name="__codelineno-29-1" href="#__codelineno-29-1"></a><span class="n">backend</span><span class="o">=</span><span class="s2">"trl"</span>
 </code></pre></div></p>
 </li>
 </ol>
 <hr />
 <h2 id="model-issues">Model Issues<a class="headerlink" href="#model-issues" title="Permanent link">&para;</a></h2>
 <h3 id="model-not-found">Model Not Found<a class="headerlink" href="#model-not-found" title="Permanent link">&para;</a></h3>
-<p><strong>Error</strong>: <code>ModelNotFoundError</code> or <code>OSError: Can't load model</code></p>
+<p><strong>Error</strong>: <code>OSError: Can't load model</code> or a Hub repository-not-found error</p>
 <p><strong>Solutions</strong>:</p>
 <ol>
 <li>
 <p><strong>Check Model Name</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="c1"># Use correct HuggingFace model ID</span>
-<a id="__codelineno-32-2" name="__codelineno-32-2" href="#__codelineno-32-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span> <span class="c1"># </span>
-<a id="__codelineno-32-3" name="__codelineno-32-3" href="#__codelineno-32-3"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"DialoGPT-small"</span> <span class="c1"># May not work</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-30-1" name="__codelineno-30-1" href="#__codelineno-30-1"></a><span class="c1"># Use correct HuggingFace model ID</span>
+<a id="__codelineno-30-2" name="__codelineno-30-2" href="#__codelineno-30-2"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"microsoft/DialoGPT-small"</span> <span class="c1"># </span>
+<a id="__codelineno-30-3" name="__codelineno-30-3" href="#__codelineno-30-3"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"DialoGPT-small"</span> <span class="c1"># May not work</span>
 </code></pre></div></p>
 </li>
 <li>
@@ -2746,7 +2953,7 @@
 </li>
 <li>
 <p><strong>Use Local Model</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"./path/to/local/model"</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-31-1" name="__codelineno-31-1" href="#__codelineno-31-1"></a><span class="n">model_name</span><span class="o">=</span><span class="s2">"./path/to/local/model"</span>
 </code></pre></div></p>
 </li>
 </ol>
@@ -2761,37 +2968,37 @@
 </li>
 <li>
 <p><strong>Use Device Map</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="n">device_map</span><span class="o">=</span><span class="s2">"auto"</span> <span class="c1"># Automatic device placement</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-32-1" name="__codelineno-32-1" href="#__codelineno-32-1"></a><span class="n">device_map</span><span class="o">=</span><span class="s2">"auto"</span> <span class="c1"># Automatic device placement</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Use Quantization</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="n">quantization</span><span class="o">=</span><span class="p">{</span><span class="s2">"load_in_4bit"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="c1"># 4-bit quantization</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-33-1" name="__codelineno-33-1" href="#__codelineno-33-1"></a><span class="n">quantization</span><span class="o">=</span><span class="p">{</span><span class="s2">"load_in_4bit"</span><span class="p">:</span> <span class="kc">True</span><span class="p">}</span> <span class="c1"># 4-bit quantization</span>
 </code></pre></div></p>
 </li>
 </ol>
 <hr />
 <h2 id="evaluation-issues">Evaluation Issues<a class="headerlink" href="#evaluation-issues" title="Permanent link">&para;</a></h2>
 <h3 id="evaluation-fails">Evaluation Fails<a class="headerlink" href="#evaluation-fails" title="Permanent link">&para;</a></h3>
-<p><strong>Error</strong>: <code>EvaluationError</code> or evaluation crashes</p>
+<p><strong>Error</strong>: evaluation crashes or returns no metrics</p>
 <p><strong>Solutions</strong>:</p>
 <ol>
 <li>
 <p><strong>Check Evaluation Dataset</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="c1"># Ensure eval dataset exists</span>
-<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="k">if</span> <span class="n">trainer</span><span class="o">.</span><span class="n">eval_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-<a id="__codelineno-36-3" name="__codelineno-36-3" href="#__codelineno-36-3"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"No evaluation dataset available"</span><span class="p">)</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-34-1" name="__codelineno-34-1" href="#__codelineno-34-1"></a><span class="c1"># Ensure eval dataset exists</span>
+<a id="__codelineno-34-2" name="__codelineno-34-2" href="#__codelineno-34-2"></a><span class="k">if</span> <span class="n">trainer</span><span class="o">.</span><span class="n">eval_dataset</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+<a id="__codelineno-34-3" name="__codelineno-34-3" href="#__codelineno-34-3"></a><span class="nb">print</span><span class="p">(</span><span class="s2">"No evaluation dataset available"</span><span class="p">)</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Reduce Evaluation Samples</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="n">max_samples_for_quality_metrics</span><span class="o">=</span><span class="mi">50</span> <span class="c1"># Limit samples</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-35-1" name="__codelineno-35-1" href="#__codelineno-35-1"></a><span class="n">max_samples_for_quality_metrics</span><span class="o">=</span><span class="mi">50</span> <span class="c1"># Limit samples</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Skip Quality Metrics</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="n">compute_rouge</span><span class="o">=</span><span class="kc">False</span>
-<a id="__codelineno-38-2" name="__codelineno-38-2" href="#__codelineno-38-2"></a><span class="n">compute_bleu</span><span class="o">=</span><span class="kc">False</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-36-1" name="__codelineno-36-1" href="#__codelineno-36-1"></a><span class="n">compute_rouge</span><span class="o">=</span><span class="kc">False</span>
+<a id="__codelineno-36-2" name="__codelineno-36-2" href="#__codelineno-36-2"></a><span class="n">compute_bleu</span><span class="o">=</span><span class="kc">False</span>
 </code></pre></div></p>
 </li>
 </ol>
@@ -2807,34 +3014,34 @@
 </li>
 <li>
 <p><strong>Optimize Training</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="n">gradient_checkpointing</span><span class="o">=</span><span class="kc">True</span>
-<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a><span class="n">activation_offloading</span><span class="o">=</span><span class="kc">True</span>
-<a id="__codelineno-39-3" name="__codelineno-39-3" href="#__codelineno-39-3"></a><span class="n">use_peft</span><span class="o">=</span><span class="kc">True</span> <span class="c1"># LoRA reduces memory</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-37-1" name="__codelineno-37-1" href="#__codelineno-37-1"></a><span class="n">gradient_checkpointing</span><span class="o">=</span><span class="kc">True</span>
+<a id="__codelineno-37-2" name="__codelineno-37-2" href="#__codelineno-37-2"></a><span class="n">activation_offloading</span><span class="o">=</span><span class="kc">True</span>
+<a id="__codelineno-37-3" name="__codelineno-37-3" href="#__codelineno-37-3"></a><span class="n">use_peft</span><span class="o">=</span><span class="kc">True</span> <span class="c1"># LoRA reduces memory</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Reduce Sequence Length</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="n">max_seq_length</span><span class="o">=</span><span class="mi">256</span> <span class="c1"># Reduce from 512</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-38-1" name="__codelineno-38-1" href="#__codelineno-38-1"></a><span class="n">max_seq_length</span><span class="o">=</span><span class="mi">256</span> <span class="c1"># Reduce from 512</span>
 </code></pre></div></p>
 </li>
 <li>
 <p><strong>Use Gradient Accumulation</strong>:
- <div class="highlight"><pre><span></span><code><a id="__codelineno-41-1" name="__codelineno-41-1" href="#__codelineno-41-1"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">1</span>
-<a id="__codelineno-41-2" name="__codelineno-41-2" href="#__codelineno-41-2"></a><span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">8</span> <span class="c1"># Simulates batch_size=8</span>
+ <div class="highlight"><pre><span></span><code><a id="__codelineno-39-1" name="__codelineno-39-1" href="#__codelineno-39-1"></a><span class="n">batch_size</span><span class="o">=</span><span class="mi">1</span>
+<a id="__codelineno-39-2" name="__codelineno-39-2" href="#__codelineno-39-2"></a><span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">8</span> <span class="c1"># Simulates batch_size=8</span>
 </code></pre></div></p>
 </li>
 </ol>
 <hr />
 <h2 id="getting-help">Getting Help<a class="headerlink" href="#getting-help" title="Permanent link">&para;</a></h2>
 <h3 id="diagnostic-commands">Diagnostic Commands<a class="headerlink" href="#diagnostic-commands" title="Permanent link">&para;</a></h3>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-42-1" name="__codelineno-42-1" href="#__codelineno-42-1"></a><span class="c1"># Run comprehensive diagnostics</span>
-<a id="__codelineno-42-2" name="__codelineno-42-2" href="#__codelineno-42-2"></a>aligntune<span class="w"> </span>diagnose
-<a id="__codelineno-42-3" name="__codelineno-42-3" href="#__codelineno-42-3"></a>
-<a id="__codelineno-42-4" name="__codelineno-42-4" href="#__codelineno-42-4"></a><span class="c1"># Validate configuration</span>
-<a id="__codelineno-42-5" name="__codelineno-42-5" href="#__codelineno-42-5"></a>aligntune<span class="w"> </span>validate<span class="w"> </span>config.yaml
-<a id="__codelineno-42-6" name="__codelineno-42-6" href="#__codelineno-42-6"></a>
-<a id="__codelineno-42-7" name="__codelineno-42-7" href="#__codelineno-42-7"></a><span class="c1"># Check backend availability</span>
-<a id="__codelineno-42-8" name="__codelineno-42-8" href="#__codelineno-42-8"></a>aligntune<span class="w"> </span>list-backends-cmd
+<div class="highlight"><pre><span></span><code><a id="__codelineno-40-1" name="__codelineno-40-1" href="#__codelineno-40-1"></a><span class="c1"># Run comprehensive diagnostics</span>
+<a id="__codelineno-40-2" name="__codelineno-40-2" href="#__codelineno-40-2"></a>aligntune<span class="w"> </span>diagnose<span class="w"> </span>system
+<a id="__codelineno-40-3" name="__codelineno-40-3" href="#__codelineno-40-3"></a>
+<a id="__codelineno-40-4" name="__codelineno-40-4" href="#__codelineno-40-4"></a><span class="c1"># Validate configuration</span>
+<a id="__codelineno-40-5" name="__codelineno-40-5" href="#__codelineno-40-5"></a>aligntune<span class="w"> </span>validate<span class="w"> </span>config<span class="w"> </span>config.yaml
+<a id="__codelineno-40-6" name="__codelineno-40-6" href="#__codelineno-40-6"></a>
+<a id="__codelineno-40-7" name="__codelineno-40-7" href="#__codelineno-40-7"></a><span class="c1"># Check backend availability</span>
+<a id="__codelineno-40-8" name="__codelineno-40-8" href="#__codelineno-40-8"></a>aligntune<span class="w"> </span>list-backends-cmd
 </code></pre></div>
 <h3 id="useful-resources">Useful Resources<a class="headerlink" href="#useful-resources" title="Permanent link">&para;</a></h3>
 <ul>
@@ -2849,7 +3056,7 @@
 <li><strong>Error Message</strong>: Full error traceback</li>
 <li><strong>Configuration</strong>: Your configuration file or code</li>
 <li><strong>Environment</strong>: Python version, PyTorch version, CUDA version</li>
-<li><strong>Diagnostics</strong>: Output of <code>aligntune diagnose</code></li>
+<li><strong>Diagnostics</strong>: Output of <code>aligntune diagnose system</code></li>
 </ol>
 <hr />
 <h2 id="common-error-messages">Common Error Messages<a class="headerlink" href="#common-error-messages" title="Permanent link">&para;</a></h2>
@@ -2866,11 +3073,11 @@
 <hr />
 <h2 id="prevention-tips">Prevention Tips<a class="headerlink" href="#prevention-tips" title="Permanent link">&para;</a></h2>
 <ol>
-<li><strong>Always Validate Configuration</strong>: Use <code>aligntune validate</code> before training</li>
+<li><strong>Always Validate Configuration</strong>: Use <code>aligntune validate config</code> before training</li>
 <li><strong>Start Small</strong>: Test with small datasets and models first</li>
 <li><strong>Monitor Resources</strong>: Watch GPU memory and CPU usage</li>
 <li><strong>Use Auto Backend</strong>: Let AlignTune select the best backend</li>
-<li><strong>Check Compatibility</strong>: Run <code>aligntune diagnose</code> regularly</li>
+<li><strong>Check Compatibility</strong>: Run <code>aligntune diagnose system</code> regularly</li>
 </ol>
 <hr />
 <h2 id="next-steps">Next Steps<a class="headerlink" href="#next-steps" title="Permanent link">&para;</a></h2>

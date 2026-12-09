@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1441,6 +1504,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1473,7 +1683,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1700,8 +1910,14 @@ from the mean of their constituent subword embeddings instead of random noise.
 Embedding initialization is applied when the model is loaded for SFT via
 <code>embedding_init_method</code>:</p>
 <ul>
-<li><code>"random"</code> (default): HuggingFace's standard resize, random init.</li>
-<li><code>"mean"</code> / <code>"mean_of_constituents"</code>: FVT.</li>
+<li>unset: no embedding adaptation step runs when the model is loaded. This is what
+  <code>create_sft_trainer()</code> passes when you do not set <code>embedding_init_method</code>; the SFT config
+  dataclass default (YAML/CLI path) is <code>"random"</code>.</li>
+<li><code>"random"</code>: resize to the new tokenizer and give new rows a random normal init.
+  Nothing changes if the tokenizer's vocabulary equals the base model's.</li>
+<li><code>"mean"</code>: new rows get the mean of the existing embeddings.</li>
+<li><code>"mean_of_constituents"</code>: FVT, the mean of the embeddings of the token's pieces
+  under the base tokenizer (the mean of all embeddings if none are found).</li>
 </ul>
 <p>Use <code>train_embeddings=True</code> when the new input/output embedding rows should be
 updated during SFT (with or without adapter training). <code>embedding_pad_to_multiple_of</code>
@@ -1736,7 +1952,8 @@ embedding controls are currently supported by the TRL SFT path.</p>
    train the embedding rows during an SFT run.</li>
 <li>Continue with normal SFT using the resulting model (optional second stage).</li>
 </ol>
-<p>There is no separate <code>EmbeddingTrainer</code>; embedding initialization and embedding
+<p>There is no separate trainer for the new embedding rows (<code>create_embedding_trainer()</code> trains
+sentence-embedding models, which is a different task); embedding initialization and embedding
 updates are handled by the SFT model loader/trainer.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_tokenization_trainer</span><span class="p">,</span> <span class="n">create_sft_trainer</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>
@@ -1796,8 +2013,7 @@ updates are handled by the SFT model loader/trainer.</p>
 <a id="__codelineno-2-9" name="__codelineno-2-9" href="#__codelineno-2-9"></a><span class="p">)</span>
 <a id="__codelineno-2-10" name="__codelineno-2-10" href="#__codelineno-2-10"></a><span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
 </code></pre></div>
-<p>This mirrors the original PR's "End-to-End Example: Multilingual Hindi LLM" workflow:
-continued BPE → FVT init → SFT/RL fine-tune.</p>
+<p>This is the end-to-end Hindi workflow: continued BPE → FVT init → SFT/RL fine-tune.</p>
 <h2 id="column-validation-caveat">Column validation caveat<a class="headerlink" href="#column-validation-caveat" title="Permanent link">&para;</a></h2>
 <p>Like the rest of the <code>data</code> module, column validation only warns, it doesn't block. A dataset
 missing an expected text column will proceed and fail later, rather than at data-prep time.</p>

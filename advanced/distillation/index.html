@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1408,6 +1471,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1440,7 +1650,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1614,7 +1824,7 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 <tr>
 <td><strong>Standard</strong></td>
 <td>default (nothing below set)</td>
-<td><code>trl.experimental.distillation.DistillationConfig</code></td>
+<td><code>DistillationConfig</code> from <code>trl</code> (<code>trl.experimental.distillation</code> on older trl); <code>trl.experimental.gkd.GKDConfig</code> when the resolved <code>lmbda</code> is not 1.0 on a trl whose <code>DistillationConfig</code> has no <code>lmbda</code> field</td>
 </tr>
 <tr>
 <td><strong>SDFT</strong></td>
@@ -1630,8 +1840,10 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 <ul>
 <li><strong>Standard</strong>: <code>alpha</code> is accepted but not forwarded to the trainer, see the
   <code>alpha</code> row in <a href="../../PARAMETERS/#distillation-parameters">Distillation Parameters</a>.</li>
-<li><strong>Standard</strong>: the underlying TRL <code>lmbda</code> field remains available for
-  compatibility but is not part of the recommended API; use <code>on_policy</code> instead.</li>
+<li><strong>Standard</strong>: <code>on_policy</code> is the public switch (<code>True</code> resolves to <code>lmbda=1.0</code>,
+  <code>False</code> to <code>0.0</code>); an explicit <code>lmbda</code> overrides it. The newer stable TRL
+  <code>DistillationConfig</code> has no <code>lmbda</code> field and trains purely on-policy, so
+  <code>lmbda</code> other than 1.0 is routed to <code>trl.experimental.gkd</code>.</li>
 <li><strong>Standard (<code>backend="unsloth"</code>)</strong>: experimental, can improve
   throughput, but has additional model-loading and on-policy generation
   caveats documented in the parameter reference.</li>
@@ -1640,7 +1852,8 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 </ul>
 <h2 id="parameter-reference">Parameter reference<a class="headerlink" href="#parameter-reference" title="Permanent link">&para;</a></h2>
 <h3 id="standard-offline-distillation">Standard / Offline Distillation<a class="headerlink" href="#standard-offline-distillation" title="Permanent link">&para;</a></h3>
-<p>Config: <code>trl.experimental.distillation.DistillationConfig</code>.</p>
+<p>Config: <code>trl.DistillationConfig</code> for fully on-policy runs (<code>on_policy=True</code> or <code>lmbda=1.0</code>), and <code>trl.experimental.gkd.GKDConfig</code> (trainer <code>GKDTrainer</code>) for offline and mixed runs, which includes the default (<code>on_policy=False</code>). trl 1.15.0, the pinned version, has no <code>lmbda</code> in <code>DistillationConfig</code>: its <code>DistillationTrainer</code> always generates the completions itself. The on-policy run also falls back to <code>GKDTrainer</code> when trl's Triton divergence kernel is unavailable (no CUDA or no Triton, for example on macOS).</p>
+<p>The table lists the settings AlignTune passes or backfills for these configs. <code>DistillationConfig</code> in trl 1.15.0 has no <code>loss_top_k</code>, <code>loss_add_tail</code>, <code>reverse_kl_top_1_mode</code>, <code>max_length</code>, <code>max_prompt_length</code>, <code>num_generations</code>, <code>generation_batch_size</code>, <code>vllm_sync_frequency</code> or <code>log_completions_steps</code>; those belong to trl 1.7.1 and have no effect with the pinned version. On the <code>GKDConfig</code> path AlignTune sets <code>temperature=1.0</code>, <code>max_new_tokens=512</code>, <code>lmbda</code>, <code>beta</code> and <code>disable_dropout=True</code>, and the loss is computed on the full vocabulary.</p>
 <p><strong>Backend status:</strong> use <code>backend="trl"</code> as the recommended Standard Distillation path. <code>backend="unsloth"</code> is experimental and intended for acceleration; review the Unsloth-specific teacher-loading and on-policy generation caveats below before using it in production.</p>
 <table>
 <thead>
@@ -1655,7 +1868,7 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 <tr>
 <td><code>learning_rate</code></td>
 <td>float</td>
-<td><code>5e-5</code> (overrides TRL's own default of <code>1e-6</code>)</td>
+<td><code>5e-5</code></td>
 <td>LR</td>
 </tr>
 <tr>
@@ -1679,56 +1892,14 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 <tr>
 <td><code>temperature</code></td>
 <td>float</td>
-<td><code>3.0</code> (via config-backfill; overrides TRL's own default of <code>1.0</code>)</td>
+<td><code>3.0</code> (via config-backfill; <code>DistillationConfig</code> only, TRL's own default is <code>1.0</code>; the <code>GKDConfig</code> path uses <code>1.0</code>)</td>
 <td>KD softmax temperature</td>
-</tr>
-<tr>
-<td><code>reverse_kl_top_1_mode</code></td>
-<td>str</td>
-<td><code>'sampled'</code></td>
-<td>Reverse-KL top-1 selection: <code>'sampled'</code> or <code>'argmax'</code>; applies when <code>beta &gt; 0</code> and <code>loss_top_k == 1</code></td>
-</tr>
-<tr>
-<td><code>loss_top_k</code></td>
-<td>int</td>
-<td><code>1</code></td>
-<td>Number of top tokens used for the KL/JSD support; <code>0</code> uses the full vocabulary</td>
-</tr>
-<tr>
-<td><code>loss_add_tail</code></td>
-<td>bool</td>
-<td><code>True</code></td>
-<td>Include the remaining probability mass outside the selected top-k support</td>
-</tr>
-<tr>
-<td><code>max_length</code></td>
-<td>int</td>
-<td><code>1024</code> (TRL)</td>
-<td>Total prompt plus completion length; AlignTune's model default is commonly <code>512</code></td>
-</tr>
-<tr>
-<td><code>max_prompt_length</code></td>
-<td>int or <code>None</code></td>
-<td><code>None</code></td>
-<td>Prompt truncation limit; auto-derived from <code>max_length - max_completion_length</code> when unset</td>
 </tr>
 <tr>
 <td><code>max_completion_length</code></td>
 <td>int</td>
-<td><code>512</code></td>
-<td>Maximum generated completion length for on-policy training</td>
-</tr>
-<tr>
-<td><code>num_generations</code></td>
-<td>int</td>
-<td><code>1</code></td>
-<td>Completions generated per prompt in on-policy mode</td>
-</tr>
-<tr>
-<td><code>generation_batch_size</code></td>
-<td>int or <code>None</code></td>
-<td><code>None</code></td>
-<td>Unique prompts generated per optimizer step; auto-derived when unset</td>
+<td><code>256</code> (via config-backfill; TRL's own default is <code>512</code>)</td>
+<td>Maximum generated completion length for on-policy training; <code>DistillationConfig</code> only</td>
 </tr>
 <tr>
 <td><code>top_p</code></td>
@@ -1785,12 +1956,6 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 <td>Maximum sequence length for the vLLM engine</td>
 </tr>
 <tr>
-<td><code>vllm_sync_frequency</code></td>
-<td>int</td>
-<td><code>1</code></td>
-<td>Student-weight synchronization frequency</td>
-</tr>
-<tr>
 <td><code>vllm_enable_sleep_mode</code></td>
 <td>bool</td>
 <td><code>False</code></td>
@@ -1801,12 +1966,6 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 <td>bool</td>
 <td><code>False</code></td>
 <td>Log generated prompt/completion samples</td>
-</tr>
-<tr>
-<td><code>log_completions_steps</code></td>
-<td>int</td>
-<td><code>100</code></td>
-<td>Logging interval for generated samples</td>
 </tr>
 <tr>
 <td><code>num_completions_to_print</code></td>
@@ -1864,7 +2023,7 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 <tr>
 <td><code>distillation_topk</code></td>
 <td>int</td>
-<td><code>100</code></td>
+<td><code>5</code> (via config-backfill from <code>train.distillation_topk</code>)</td>
 <td>Number of teacher logits retained for <code>topk_logits</code> mode</td>
 </tr>
 <tr>
@@ -1906,13 +2065,13 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 <tr>
 <td><code>temperature</code></td>
 <td>float</td>
-<td><code>1.0</code></td>
+<td><code>3.0</code> (via config-backfill from <code>train.temperature</code>)</td>
 <td>Rollout sampling temperature</td>
 </tr>
 <tr>
 <td><code>top_p</code> / <code>top_k</code></td>
 <td>float / int</td>
-<td><code>1.0</code> / <code>0</code></td>
+<td><code>0.95</code> / <code>0</code> (via config-backfill)</td>
 <td>Rollout sampling controls</td>
 </tr>
 <tr>

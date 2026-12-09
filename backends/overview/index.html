@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1018,6 +1081,17 @@
     <span class="md-ellipsis">
       
         3. ES Backend (Evolution Strategies)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-verl-backend-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. veRL Backend (optional)
       
     </span>
   </a>
@@ -1697,6 +1771,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1729,7 +1950,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1828,6 +2049,17 @@
   
 </li>
         
+          <li class="md-nav__item">
+  <a href="#4-verl-backend-optional" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. veRL Backend (optional)
+      
+    </span>
+  </a>
+  
+</li>
+        
       </ul>
     </nav>
   
@@ -1870,7 +2102,7 @@
 
 
 <h1 id="backends-overview">Backends Overview<a class="headerlink" href="#backends-overview" title="Permanent link">&para;</a></h1>
-<p>AlignTune routes training through one of three backends behind a single config format, so switching between them (say, from TRL to Unsloth for speed) doesn't require rewriting your training code.</p>
+<p>AlignTune routes training through one of three main backends behind a single config format, so switching between them (say, from TRL to Unsloth for speed) doesn't require rewriting your training code.</p>
 <h2 id="supported-backends">Supported Backends<a class="headerlink" href="#supported-backends" title="Permanent link">&para;</a></h2>
 <h3 id="1-trl-backend-transformer-reinforcement-learning">1. TRL Backend (Transformer Reinforcement Learning)<a class="headerlink" href="#1-trl-backend-transformer-reinforcement-learning" title="Permanent link">&para;</a></h3>
 <p>The most comprehensive and battle-tested backend. It supports every single SFT and RL algorithm offered by AlignTune.
@@ -1884,13 +2116,17 @@
 <p>A gradient-free optimization backend that aligns models without standard backward passes, relying on evolutionary sampling and variation perturbations.
 - <strong>Best for:</strong> Non-differentiable reward scenarios and experimental neuro-evolution experiments.
 - <strong>Identifier:</strong> <code>backend="es"</code>
-- As of PR #33, rollout/generation is abstracted behind a <code>BaseRolloutBackend</code>
+- Rollout/generation is abstracted behind a <code>BaseRolloutBackend</code>
   interface (<code>core/rollout/</code>), with two implementations: <code>HFRolloutBackend</code>
   (standard <code>transformers</code> generation) and <code>VLLMRolloutBackend</code> (vLLM-backed,
   ~5-10x faster generation via continuous batching, LoRA-adapter swapping, and
-  PagedAttention). <strong>Note:</strong> the <code>ESTrainer</code> itself
-  currently hardcodes <code>VLLMRolloutBackend</code>: <code>HFRolloutBackend</code> exists and is
-  unit-tested but isn't yet wired in as a selectable option for ES training.</p>
+  PagedAttention). <strong>Note:</strong> <code>ESTrainer</code> tries <code>VLLMRolloutBackend</code> first and,
+  if vLLM cannot be imported or fails to start, logs a warning and falls back to
+  <code>HFRolloutBackend</code>. There is no setting to pick one.</p>
+<h3 id="4-verl-backend-optional">4. veRL Backend (optional)<a class="headerlink" href="#4-verl-backend-optional" title="Permanent link">&para;</a></h3>
+<p><code>backend="verl"</code> is registered for PPO and GRPO only. It needs the <code>verl</code>
+package, which AlignTune does not install (<code>pip install verl</code>); without it the
+trainer raises an <code>ImportError</code>.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_es_trainer</span>
 <a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
 <a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_es_trainer</span><span class="p">(</span>
@@ -1900,7 +2136,7 @@
 <a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>    <span class="n">sigma</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
 <a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>    <span class="n">reward_type</span><span class="o">=</span><span class="s2">"math_correctness"</span><span class="p">,</span>
 <a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="p">)</span>
-<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>  <span class="c1"># internally uses VLLMRolloutBackend for generation</span>
+<a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>  <span class="c1"># generates with VLLMRolloutBackend, or HFRolloutBackend if vLLM is unavailable</span>
 </code></pre></div>
 <p><code>HFRolloutBackend</code>/<code>VLLMRolloutBackend</code> can also be used standalone for plain
 generation outside of ES training:</p>

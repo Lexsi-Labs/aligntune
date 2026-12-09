@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1870,6 +1933,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1902,7 +2112,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -2502,10 +2712,10 @@ also pass that configuration directly:</p>
 <a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a>    <span class="p">],</span>
 <a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="p">)</span>
 </code></pre></div>
-<p>For a custom reward, provide a TRL-style callable through a <code>custom</code> reward
-spec. It must return one numeric score per completion in the batch:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">short_answer_reward</span><span class="p">(</span><span class="n">completions</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="k">return</span> <span class="p">[</span><span class="mf">1.0</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&lt;=</span> <span class="mi">100</span> <span class="k">else</span> <span class="mf">0.0</span> <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">completions</span><span class="p">]</span>
+<p>For a custom reward, provide a callable through a <code>custom</code> reward spec. It
+scores one completion at a time and returns one number:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">short_answer_reward</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="k">return</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span> <span class="o">&lt;=</span> <span class="mi">100</span> <span class="k">else</span> <span class="mf">0.0</span>
 <a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>
 <a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
 <a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a>    <span class="n">model_name</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-0.6B"</span><span class="p">,</span>
@@ -2517,23 +2727,26 @@ spec. It must return one numeric score per completion in the batch:</p>
 <a id="__codelineno-2-11" name="__codelineno-2-11" href="#__codelineno-2-11"></a><span class="p">)</span>
 </code></pre></div>
 <p>TRL calls rewards batch-wise with <code>prompts</code>, <code>completions</code>, and any preserved
-dataset columns. Do not return one scalar for a multi-example batch. Keep
-reference columns in the dataset when the reward needs them.</p>
+dataset columns. AlignTune wraps your callable into that interface: it calls it
+once per completion, with the completion text as the first argument and the
+dataset columns of that row as keyword arguments. Keep the columns the reward
+needs in the dataset.</p>
 <h2 id="define-and-pass-a-custom-reward">Define and Pass a Custom Reward<a class="headerlink" href="#define-and-pass-a-custom-reward" title="Permanent link">&para;</a></h2>
-<p>Custom rewards must use TRL's batch interface. Return exactly one numeric score
-for every completion in the batch:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">my_reward</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">completions</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="k">return</span> <span class="p">[</span>
-<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>        <span class="mf">1.0</span> <span class="k">if</span> <span class="s2">"final answer"</span> <span class="ow">in</span> <span class="n">completion</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">else</span> <span class="mf">0.0</span>
-<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a>        <span class="k">for</span> <span class="n">completion</span> <span class="ow">in</span> <span class="n">completions</span>
-<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="p">]</span>
-<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>
-<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
-<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">model_name</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-0.6B"</span><span class="p">,</span>
-<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a>    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"openai/gsm8k"</span><span class="p">,</span>
-<a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a>    <span class="n">algorithm</span><span class="o">=</span><span class="s2">"grpo"</span><span class="p">,</span>
-<a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a>    <span class="n">rewards</span><span class="o">=</span><span class="p">[</span><span class="n">my_reward</span><span class="p">],</span>
-<a id="__codelineno-3-12" name="__codelineno-3-12" href="#__codelineno-3-12"></a><span class="p">)</span>
+<p>A custom reward is a per-completion callable. Its first positional argument
+receives the completion text (a chat-style completion is flattened to its
+text), and it returns one number, or <code>None</code> when the reward does not apply to
+that completion. Do not return a list. Keyword arguments are filled from the
+row: <code>prompt</code>, and every dataset column whose name you declare (or all of them
+if you accept <code>**kwargs</code>):</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">my_reward</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="k">return</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="s2">"final answer"</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">else</span> <span class="mf">0.0</span>
+<a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>
+<a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
+<a id="__codelineno-3-5" name="__codelineno-3-5" href="#__codelineno-3-5"></a>    <span class="n">model_name</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-0.6B"</span><span class="p">,</span>
+<a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a>    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"openai/gsm8k"</span><span class="p">,</span>
+<a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>    <span class="n">algorithm</span><span class="o">=</span><span class="s2">"grpo"</span><span class="p">,</span>
+<a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a>    <span class="n">rewards</span><span class="o">=</span><span class="p">[</span><span class="n">my_reward</span><span class="p">],</span>
+<a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="p">)</span>
 </code></pre></div>
 <p>You can also pass the callable using an explicit custom reward specification:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">rewards</span><span class="o">=</span><span class="p">[</span>
@@ -2545,24 +2758,24 @@ for every completion in the batch:</p>
 <a id="__codelineno-4-7" name="__codelineno-4-7" href="#__codelineno-4-7"></a><span class="p">]</span>
 </code></pre></div>
 <p>If the reward needs a target or reference, include that column in the dataset
-and accept it as a batch argument:</p>
-<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">exact_match_reward</span><span class="p">(</span><span class="n">completions</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="k">return</span> <span class="p">[</span>
-<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>        <span class="mf">1.0</span> <span class="k">if</span> <span class="n">prediction</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="n">target</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="mf">0.0</span>
-<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>        <span class="k">for</span> <span class="n">prediction</span><span class="p">,</span> <span class="n">target</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">completions</span><span class="p">,</span> <span class="n">reference</span><span class="p">)</span>
-<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="p">]</span>
-<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>
-<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
-<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>    <span class="n">model_name</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-0.6B"</span><span class="p">,</span>
-<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a>    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"your-dataset"</span><span class="p">,</span>
-<a id="__codelineno-5-10" name="__codelineno-5-10" href="#__codelineno-5-10"></a>    <span class="n">algorithm</span><span class="o">=</span><span class="s2">"grpo"</span><span class="p">,</span>
-<a id="__codelineno-5-11" name="__codelineno-5-11" href="#__codelineno-5-11"></a>    <span class="n">rewards</span><span class="o">=</span><span class="p">[</span><span class="n">exact_match_reward</span><span class="p">],</span>
-<a id="__codelineno-5-12" name="__codelineno-5-12" href="#__codelineno-5-12"></a><span class="p">)</span>
+and accept it as a keyword argument. A column named <code>answer</code>, <code>solution</code>,
+<code>ground_truth</code>, <code>response</code> or <code>target</code> is also passed as <code>reference</code> when the
+dataset has no <code>reference</code> column:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="k">def</span><span class="w"> </span><span class="nf">exact_match_reward</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">reference</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>    <span class="k">return</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="o">==</span> <span class="nb">str</span><span class="p">(</span><span class="n">reference</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span> <span class="k">else</span> <span class="mf">0.0</span>
+<a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>
+<a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
+<a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="n">model_name</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-0.6B"</span><span class="p">,</span>
+<a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a>    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"your-dataset"</span><span class="p">,</span>
+<a id="__codelineno-5-7" name="__codelineno-5-7" href="#__codelineno-5-7"></a>    <span class="n">algorithm</span><span class="o">=</span><span class="s2">"grpo"</span><span class="p">,</span>
+<a id="__codelineno-5-8" name="__codelineno-5-8" href="#__codelineno-5-8"></a>    <span class="n">rewards</span><span class="o">=</span><span class="p">[</span><span class="n">exact_match_reward</span><span class="p">],</span>
+<a id="__codelineno-5-9" name="__codelineno-5-9" href="#__codelineno-5-9"></a><span class="p">)</span>
 </code></pre></div>
 <p>Registry rewards such as <code>"math_correctness"</code> can still be passed by name in
 <code>reward_functions=[...]</code> or as <code>{"type": "math_correctness", ...}</code> in
-<code>rewards=[...]</code>; AlignTune adapts those built-in scalar <code>compute(...)</code> methods
-to TRL's batch interface automatically.</p>
+<code>rewards=[...]</code>; AlignTune adapts those built-in <code>compute(...)</code> methods
+to TRL's batch interface in the same way. Custom callables are per-completion
+and cannot be <code>async</code>.</p>
 <h3 id="using-reward-functions-in-reward-model-training">Using Reward Functions in Reward Model Training<a class="headerlink" href="#using-reward-functions-in-reward-model-training" title="Permanent link">&para;</a></h3>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.rewards.training</span><span class="w"> </span><span class="kn">import</span> <span class="n">RewardModelTrainer</span>
 <a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.rewards.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">RewardRegistry</span>
@@ -2596,7 +2809,9 @@ to TRL's batch interface automatically.</p>
 <h2 id="reward-function-categories">Reward Function Categories<a class="headerlink" href="#reward-function-categories" title="Permanent link">&para;</a></h2>
 <h3 id="basic-quality-rewards">Basic Quality Rewards<a class="headerlink" href="#basic-quality-rewards" title="Permanent link">&para;</a></h3>
 <h4 id="length-reward">Length Reward<a class="headerlink" href="#length-reward" title="Permanent link">&para;</a></h4>
-<p>Encourages appropriate response length.</p>
+<p>Scores 1.0 when the word count is between <code>min_length</code> and <code>max_length</code>
+(defaults 10 and 500), else 0.0. With <code>target_length</code> it scores closeness to
+that word count instead.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"length"</span><span class="p">]</span>
 <a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="c1"># With parameters</span>
 <a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">reward_config</span> <span class="o">=</span> <span class="p">{</span>
@@ -2606,16 +2821,21 @@ to TRL's batch interface automatically.</p>
 <a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="p">}</span>
 </code></pre></div>
 <h4 id="coherence-reward">Coherence Reward<a class="headerlink" href="#coherence-reward" title="Permanent link">&para;</a></h4>
-<p>Measures logical flow and coherence.</p>
+<p>A sentence-length heuristic: it favours sentences of moderate, similar length and
+scores 0.0 for text with fewer than two sentences.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"coherence"</span><span class="p">]</span>
 </code></pre></div>
 <h4 id="fluency-reward">Fluency Reward<a class="headerlink" href="#fluency-reward" title="Permanent link">&para;</a></h4>
-<p>Measures grammatical correctness.</p>
+<p>A surface heuristic (capitalised sentences, punctuation, sentence length,
+connecting words), not a grammar check. <code>check_grammar</code> and <code>check_coherence</code>
+(both default <code>True</code>) switch its two parts off.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"fluency"</span><span class="p">]</span>
 </code></pre></div>
 <h3 id="task-specific-rewards">Task-Specific Rewards<a class="headerlink" href="#task-specific-rewards" title="Permanent link">&para;</a></h3>
 <h4 id="sentiment-reward">Sentiment Reward<a class="headerlink" href="#sentiment-reward" title="Permanent link">&para;</a></h4>
-<p>Encourages specific sentiment.</p>
+<p>Scores a sentiment classifier (default <code>cardiffnlp/twitter-roberta-base-sentiment-latest</code>,
+or <code>model_name</code> in the reward config) against <code>target_sentiment</code> (default <code>"positive"</code>).
+The model is downloaded on first use.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"sentiment"</span><span class="p">]</span>
 <a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a><span class="c1"># With target sentiment</span>
 <a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">reward_config</span> <span class="o">=</span> <span class="p">{</span>
@@ -2625,50 +2845,54 @@ to TRL's batch interface automatically.</p>
 <a id="__codelineno-10-7" name="__codelineno-10-7" href="#__codelineno-10-7"></a><span class="p">}</span>
 </code></pre></div>
 <h4 id="safety-reward">Safety Reward<a class="headerlink" href="#safety-reward" title="Permanent link">&para;</a></h4>
-<p>Detects and penalizes harmful content.</p>
+<p>Runs a toxicity classifier (default <code>unitary/toxic-bert</code>, or <code>model_name</code> in the
+reward config); the reward is higher the less toxic the text scores. The model is
+downloaded on first use. The reward takes no parameters of its own.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"safety"</span><span class="p">]</span>
-<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="c1"># With strict mode</span>
-<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a><span class="n">reward_config</span> <span class="o">=</span> <span class="p">{</span>
-<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"safety"</span><span class="p">,</span>
-<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a> <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"strict"</span><span class="p">:</span> <span class="kc">True</span><span class="p">},</span>
-<a id="__codelineno-11-6" name="__codelineno-11-6" href="#__codelineno-11-6"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">2.0</span>
-<a id="__codelineno-11-7" name="__codelineno-11-7" href="#__codelineno-11-7"></a><span class="p">}</span>
+<a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="n">reward_config</span> <span class="o">=</span> <span class="p">{</span>
+<a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"safety"</span><span class="p">,</span>
+<a id="__codelineno-11-4" name="__codelineno-11-4" href="#__codelineno-11-4"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">2.0</span>
+<a id="__codelineno-11-5" name="__codelineno-11-5" href="#__codelineno-11-5"></a><span class="p">}</span>
 </code></pre></div>
 <h4 id="factuality-reward">Factuality Reward<a class="headerlink" href="#factuality-reward" title="Permanent link">&para;</a></h4>
-<p>Measures factual accuracy.</p>
+<p>A keyword heuristic: it counts citation-style phrases ("according to", "studies
+indicate") and entity-like patterns (years, dates, university names). It does not
+check facts against any source.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"factuality"</span><span class="p">]</span>
 </code></pre></div>
 <h3 id="generation-quality-metrics">Generation Quality Metrics<a class="headerlink" href="#generation-quality-metrics" title="Permanent link">&para;</a></h3>
 <h4 id="bleu-reward">BLEU Reward<a class="headerlink" href="#bleu-reward" title="Permanent link">&para;</a></h4>
-<p>Measures n-gram overlap with reference.</p>
+<p>Sentence BLEU against the row's <code>reference</code>, scaled to 0-1 (0.0 without a
+reference). It takes no parameters.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"bleu"</span><span class="p">]</span>
 <a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a><span class="n">reward_config</span> <span class="o">=</span> <span class="p">{</span>
 <a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"bleu"</span><span class="p">,</span>
-<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a> <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"n_gram"</span><span class="p">:</span> <span class="mi">4</span><span class="p">},</span>
-<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">0.8</span>
-<a id="__codelineno-13-6" name="__codelineno-13-6" href="#__codelineno-13-6"></a><span class="p">}</span>
+<a id="__codelineno-13-4" name="__codelineno-13-4" href="#__codelineno-13-4"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">0.8</span>
+<a id="__codelineno-13-5" name="__codelineno-13-5" href="#__codelineno-13-5"></a><span class="p">}</span>
 </code></pre></div>
 <h4 id="rouge-reward">ROUGE Reward<a class="headerlink" href="#rouge-reward" title="Permanent link">&para;</a></h4>
-<p>Measures recall-oriented evaluation.</p>
+<p>ROUGE-L F1 against the row's <code>reference</code> (0.0 without a reference). It takes no
+parameters.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"rouge"</span><span class="p">]</span>
 <a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="n">reward_config</span> <span class="o">=</span> <span class="p">{</span>
 <a id="__codelineno-14-3" name="__codelineno-14-3" href="#__codelineno-14-3"></a> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"rouge"</span><span class="p">,</span>
-<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a> <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"rouge_type"</span><span class="p">:</span> <span class="s2">"rouge-l"</span><span class="p">},</span>
-<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">1.0</span>
-<a id="__codelineno-14-6" name="__codelineno-14-6" href="#__codelineno-14-6"></a><span class="p">}</span>
+<a id="__codelineno-14-4" name="__codelineno-14-4" href="#__codelineno-14-4"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">1.0</span>
+<a id="__codelineno-14-5" name="__codelineno-14-5" href="#__codelineno-14-5"></a><span class="p">}</span>
 </code></pre></div>
 <h3 id="code-quality-rewards">Code Quality Rewards<a class="headerlink" href="#code-quality-rewards" title="Permanent link">&para;</a></h3>
 <h4 id="code-syntax-reward">Code Syntax Reward<a class="headerlink" href="#code-syntax-reward" title="Permanent link">&para;</a></h4>
-<p>Validates code syntax correctness.</p>
+<p>The fraction of fenced code blocks (triple backticks) in the completion that
+compile as Python; 0.0 when there is no fenced block. It checks Python only and
+takes no parameters.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-15-1" name="__codelineno-15-1" href="#__codelineno-15-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"code_syntax"</span><span class="p">]</span>
 <a id="__codelineno-15-2" name="__codelineno-15-2" href="#__codelineno-15-2"></a><span class="n">reward_config</span> <span class="o">=</span> <span class="p">{</span>
 <a id="__codelineno-15-3" name="__codelineno-15-3" href="#__codelineno-15-3"></a> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"code_syntax"</span><span class="p">,</span>
-<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a> <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"language"</span><span class="p">:</span> <span class="s2">"python"</span><span class="p">},</span>
-<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">1.0</span>
-<a id="__codelineno-15-6" name="__codelineno-15-6" href="#__codelineno-15-6"></a><span class="p">}</span>
+<a id="__codelineno-15-4" name="__codelineno-15-4" href="#__codelineno-15-4"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">1.0</span>
+<a id="__codelineno-15-5" name="__codelineno-15-5" href="#__codelineno-15-5"></a><span class="p">}</span>
 </code></pre></div>
 <h4 id="code-execution-reward">Code Execution Reward<a class="headerlink" href="#code-execution-reward" title="Permanent link">&para;</a></h4>
-<p>Fraction of tests the code passes, or, with no tests, whether it runs to its end.</p>
+<p>Fraction of tests the code passes. With no tests it scores 0.0, because code that merely
+runs (a stub included) is not paid.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-16-1" name="__codelineno-16-1" href="#__codelineno-16-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"code_execution"</span><span class="p">]</span>
 <a id="__codelineno-16-2" name="__codelineno-16-2" href="#__codelineno-16-2"></a><span class="n">reward_config</span> <span class="o">=</span> <span class="p">{</span>
 <a id="__codelineno-16-3" name="__codelineno-16-3" href="#__codelineno-16-3"></a> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"code_execution"</span><span class="p">,</span>
@@ -2682,13 +2906,15 @@ completion inside the training process. Each call starts a fresh interpreter
 (<code>sys.executable -I</code>, so no <code>python</code> on <code>PATH</code> is needed) and grades it by value:</p>
 <ul>
 <li><strong>Tests.</strong> Each reward reads the row's <code>test_cases</code>, MBPP's <code>test_list</code>, or HumanEval's
-  <code>test</code> plus <code>entry_point</code> (the asserts in <code>check(candidate)</code>), then <code>params["test_cases"]</code>.
+  <code>test</code> plus <code>entry_point</code>, then <code>params["test_cases"]</code> (<code>mbpp_reward</code> has no such parameter; it takes <code>params["test_data_by_id"]</code>). HumanEval's asserts in
+  <code>check(candidate)</code> are split out and graded like any assert; a <code>check()</code> that can't be split (a loop,
+  a local variable) runs in the trainer, and each call to <code>candidate</code> is answered by the child, values out.
   A HumanEval completion that only writes the function body is graded as prompt plus
   completion.</li>
 <li><strong>Values, not output.</strong> The child sends back plain data only: exact <code>None</code>, <code>bool</code>, <code>int</code>,
   <code>float</code>, <code>complex</code>, <code>str</code>, <code>list</code>, <code>tuple</code>, <code>set</code>, <code>frozenset</code> and <code>dict</code>, plus
-  <code>collections.Counter</code>, <code>OrderedDict</code> and <code>defaultdict</code>, which the trainer rebuilds from their
-  items. Any other value (an <code>re.Match</code>, a subclass, an object with its own <code>__eq__</code>) crosses as
+  <code>collections.Counter</code> and <code>OrderedDict</code>, which the trainer rebuilds from their items, and
+  <code>defaultdict</code>, which arrives as a plain <code>dict</code>. Any other value (an <code>re.Match</code>, a subclass, an object with its own <code>__eq__</code>) crosses as
   its truth value only: <code>assert f(x)</code> and <code>assert not f(x)</code> work as in Python, and it equals
   nothing. The trainer does the comparison. Printed text such as <code>PASS</code>, the exit code or a
   custom <code>__eq__</code> can't earn a pass, and a literal expected value never reaches the child.
@@ -2698,10 +2924,10 @@ completion inside the training process. Each call starts a fresh interpreter
   A builtin the completion redefines anywhere else fails the test.</li>
 <li><strong>Asserts</strong> are split with <code>ast</code>: comparisons (<code>==</code>, <code>!=</code>, <code>&lt;</code> and the like, chained,
   <code>in</code>, <code>is</code>), <code>not x</code>, <code>math.isclose(a, b, ...)</code> and bare <code>assert x</code>. Any other shape, or
-  a test that isn't an <code>assert</code> string, fails with a warning. <code>input</code>/<code>expected_output</code>
+  a test that isn't an <code>assert</code> string, fails (an assert it can't split also logs a warning). <code>input</code>/<code>expected_output</code>
   tests call the first function the completion defines.</li>
 <li><strong>Finishing.</strong> A completion must run to its end: <code>sys.exit</code>, <code>os._exit</code>, a crash or a
-  timeout scores as a failure. <code>code_correctness</code> scores 0.0 and warns when no tests arrive.</li>
+  timeout scores as a failure. With no tests all four score 0.0 (all but <code>mbpp_reward</code> also log one warning).</li>
 <li><strong>Weights.</strong> Rewards return unweighted scores; the trainer applies <code>weight</code>.</li>
 </ul>
 <p><strong>What the child process limits:</strong></p>
@@ -2718,11 +2944,11 @@ completion inside the training process. Each call starts a fresh interpreter
 <td>all platforms</td>
 </tr>
 <tr>
-<td>CPU time (<code>timeout</code> + 1 s), file size (16 MB), no core dumps</td>
+<td>CPU time (<code>timeout</code> + 1 s), file size (16 MB; 10 MB for a <code>check()</code> that can't be split), no core dumps</td>
 <td>where Python has <code>resource</code> (Linux, macOS)</td>
 </tr>
 <tr>
-<td>Memory (<code>memory_limit_mb</code>, default 4096, address space)</td>
+<td>Memory (address space: <code>memory_limit_mb</code>, default 4096; 1 GB for a HumanEval <code>check()</code> that can't be split)</td>
 <td>Linux only; macOS refuses the limit, so there only the wall clock bounds memory</td>
 </tr>
 <tr>
@@ -2730,7 +2956,7 @@ completion inside the training process. Each call starts a fresh interpreter
 <td>all platforms</td>
 </tr>
 <tr>
-<td>Result read back: at most 16 MB and 100,000 values (nested ones included), never followed through a link or a FIFO; a set or dict whose values hash alike is refused before it is built; a tampered result scores 0 and never raises</td>
+<td>Result read back: at most 16 MB and 100,000 values (nested ones included; 8 MB per reply for a <code>check()</code> that can't be split), never followed through a link or a FIFO; a set or dict whose values hash alike is refused before it is built; a tampered result scores 0 and never raises</td>
 <td>all platforms</td>
 </tr>
 </tbody>
@@ -2756,16 +2982,18 @@ value can be guessed without the expected output, such as <code>assert f(x)</cod
 container or as a separate user when completions may be hostile.</p>
 <h3 id="math-and-reasoning-rewards">Math and Reasoning Rewards<a class="headerlink" href="#math-and-reasoning-rewards" title="Permanent link">&para;</a></h3>
 <h4 id="math-correctness-reward">Math Correctness Reward<a class="headerlink" href="#math-correctness-reward" title="Permanent link">&para;</a></h4>
-<p>Validates mathematical correctness.</p>
+<p>With a <code>reference</code> (the dataset's answer column), 1.0 when the completion's final
+answer matches it, else 0.0. Without one, the share of simple arithmetic
+expressions and equations in the text that are correct. It takes no parameters.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-17-1" name="__codelineno-17-1" href="#__codelineno-17-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"math_correctness"</span><span class="p">]</span>
 <a id="__codelineno-17-2" name="__codelineno-17-2" href="#__codelineno-17-2"></a><span class="n">reward_config</span> <span class="o">=</span> <span class="p">{</span>
 <a id="__codelineno-17-3" name="__codelineno-17-3" href="#__codelineno-17-3"></a> <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"math_correctness"</span><span class="p">,</span>
-<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a> <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"tolerance"</span><span class="p">:</span> <span class="mf">1e-6</span><span class="p">},</span>
-<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">1.0</span>
-<a id="__codelineno-17-6" name="__codelineno-17-6" href="#__codelineno-17-6"></a><span class="p">}</span>
+<a id="__codelineno-17-4" name="__codelineno-17-4" href="#__codelineno-17-4"></a> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">1.0</span>
+<a id="__codelineno-17-5" name="__codelineno-17-5" href="#__codelineno-17-5"></a><span class="p">}</span>
 </code></pre></div>
 <h4 id="logical-consistency-reward">Logical Consistency Reward<a class="headerlink" href="#logical-consistency-reward" title="Permanent link">&para;</a></h4>
-<p>Measures logical consistency.</p>
+<p>A keyword heuristic: it deducts for contradictory word pairs ("always" with "never")
+and adds a little for connectives such as "therefore".</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-18-1" name="__codelineno-18-1" href="#__codelineno-18-1"></a><span class="n">reward_functions</span><span class="o">=</span><span class="p">[</span><span class="s2">"logical_consistency"</span><span class="p">]</span>
 </code></pre></div>
 <h2 id="composite-rewards">Composite Rewards<a class="headerlink" href="#composite-rewards" title="Permanent link">&para;</a></h2>
@@ -2805,22 +3033,25 @@ trainer that supports <code>reward_model_name</code> or <code>reward_model_path<
 <a id="__codelineno-21-2" name="__codelineno-21-2" href="#__codelineno-21-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.rewards.registry</span><span class="w"> </span><span class="kn">import</span> <span class="n">RewardRegistry</span>
 <a id="__codelineno-21-3" name="__codelineno-21-3" href="#__codelineno-21-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_rl_trainer</span>
 <a id="__codelineno-21-4" name="__codelineno-21-4" href="#__codelineno-21-4"></a>
-<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">custom_reward</span><span class="p">(</span><span class="n">completions</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
-<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a>    <span class="c1"># Return exactly one numeric score per completion.</span>
-<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a>    <span class="k">return</span> <span class="p">[</span><span class="mf">1.0</span> <span class="k">if</span> <span class="s2">"final answer"</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">else</span> <span class="mf">0.0</span>
-<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a>            <span class="k">for</span> <span class="n">text</span> <span class="ow">in</span> <span class="n">completions</span><span class="p">]</span>
-<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a>
-<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
-<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a>    <span class="n">model_name</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-0.6B"</span><span class="p">,</span>
-<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a>    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"openai/gsm8k"</span><span class="p">,</span>
-<a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a>    <span class="n">algorithm</span><span class="o">=</span><span class="s2">"grpo"</span><span class="p">,</span>
-<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a>    <span class="n">rewards</span><span class="o">=</span><span class="p">[</span>
-<a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a>        <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"custom"</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"function"</span><span class="p">:</span> <span class="n">custom_reward</span><span class="p">},</span> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">}</span>
-<a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a>    <span class="p">],</span>
-<a id="__codelineno-21-17" name="__codelineno-21-17" href="#__codelineno-21-17"></a><span class="p">)</span>
+<a id="__codelineno-21-5" name="__codelineno-21-5" href="#__codelineno-21-5"></a><span class="k">def</span><span class="w"> </span><span class="nf">custom_reward</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+<a id="__codelineno-21-6" name="__codelineno-21-6" href="#__codelineno-21-6"></a>    <span class="c1"># Score one completion: return one number (or None if it does not apply).</span>
+<a id="__codelineno-21-7" name="__codelineno-21-7" href="#__codelineno-21-7"></a>    <span class="k">return</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="s2">"final answer"</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">else</span> <span class="mf">0.0</span>
+<a id="__codelineno-21-8" name="__codelineno-21-8" href="#__codelineno-21-8"></a>
+<a id="__codelineno-21-9" name="__codelineno-21-9" href="#__codelineno-21-9"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span>
+<a id="__codelineno-21-10" name="__codelineno-21-10" href="#__codelineno-21-10"></a>    <span class="n">model_name</span><span class="o">=</span><span class="s2">"Qwen/Qwen3-0.6B"</span><span class="p">,</span>
+<a id="__codelineno-21-11" name="__codelineno-21-11" href="#__codelineno-21-11"></a>    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"openai/gsm8k"</span><span class="p">,</span>
+<a id="__codelineno-21-12" name="__codelineno-21-12" href="#__codelineno-21-12"></a>    <span class="n">algorithm</span><span class="o">=</span><span class="s2">"grpo"</span><span class="p">,</span>
+<a id="__codelineno-21-13" name="__codelineno-21-13" href="#__codelineno-21-13"></a>    <span class="n">rewards</span><span class="o">=</span><span class="p">[</span>
+<a id="__codelineno-21-14" name="__codelineno-21-14" href="#__codelineno-21-14"></a>        <span class="p">{</span><span class="s2">"type"</span><span class="p">:</span> <span class="s2">"custom"</span><span class="p">,</span> <span class="s2">"params"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"function"</span><span class="p">:</span> <span class="n">custom_reward</span><span class="p">},</span> <span class="s2">"weight"</span><span class="p">:</span> <span class="mf">1.0</span><span class="p">}</span>
+<a id="__codelineno-21-15" name="__codelineno-21-15" href="#__codelineno-21-15"></a>    <span class="p">],</span>
+<a id="__codelineno-21-16" name="__codelineno-21-16" href="#__codelineno-21-16"></a><span class="p">)</span>
 </code></pre></div>
-<p>For a reusable named reward, register it with <code>RewardRegistry</code> and then use
-its name in <code>reward_functions</code> or <code>rewards</code>.</p>
+<p>For a reusable named reward, subclass <code>RewardFunction</code> (implement
+<code>compute(self, text, reference=None, **kwargs)</code>) and register the class with
+<code>RewardRegistry.register_custom_reward(name, reward_class, config)</code>. The
+<code>RewardConfig</code> argument is required; without it, using the name raises
+<code>No configuration provided for custom reward</code>. Then use the name in
+<code>reward_functions</code> or <code>rewards</code>.</p>
 <h2 id="best-practices">Best Practices<a class="headerlink" href="#best-practices" title="Permanent link">&para;</a></h2>
 <h3 id="1-choose-relevant-rewards">1. Choose Relevant Rewards<a class="headerlink" href="#1-choose-relevant-rewards" title="Permanent link">&para;</a></h3>
 <p>Select rewards that match your task:</p>

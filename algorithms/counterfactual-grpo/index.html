@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1582,6 +1645,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1614,7 +1824,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1772,12 +1982,12 @@
 
 
 <h1 id="counterfactual-grpo-c-grpo">Counterfactual GRPO (C-GRPO)<a class="headerlink" href="#counterfactual-grpo-c-grpo" title="Permanent link">&para;</a></h1>
-<p>Counterfactual GRPO extends standard Group Relative Policy Optimization by incorporating explicit counterfactual analysis across the generative group.</p>
+<p>Counterfactual GRPO keeps GRPO's group-relative advantages and changes how the policy-gradient loss is spread over the tokens of each completion, using counterfactual span masking.</p>
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>In traditional GRPO, rewards are normalized within an independently generated group of responses. Counterfactual GRPO introduces a baseline swapping penalty to determine what the reward <em>would have been</em> under different stylistic counterfactuals, effectively neutralizing superficial hacking (like length hacking) without needing an explicit length-penalty.</p>
+<p>For each sampled completion, the trainer finds spans in the reasoning (arithmetic steps and sentences, before the final answer), masks each span in turn, and measures how much the model's probability of the remaining reasoning tokens drops. A span whose removal costs more is more important. Importances are mapped to per-token loss weights between <code>min_weight</code> and <code>boost_factor</code>, the final-answer region gets <code>answer_weight</code>, and the weights are multiplied into the per-token loss. With <code>enable_gradient_conservation</code> (the default through the factory) the weights are normalized to mean 1, so the gradient is redistributed over tokens rather than scaled up. The reward and the advantages are the ones GRPO computes; only the per-token weighting changes.</p>
 <h3 id="when-to-use-c-grpo">When to use C-GRPO?<a class="headerlink" href="#when-to-use-c-grpo" title="Permanent link">&para;</a></h3>
 <ul>
-<li>When your standard GRPO training results in models that exploit the reward (e.g., generating incredibly long responses to gain higher scores).</li>
+<li>When you train on math (GSM8K-style) or code (MBPP-style) tasks and want the policy-gradient weight concentrated on the reasoning spans that the answer depends on.</li>
 </ul>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
 <p>To use Counterfactual GRPO, pass <code>algorithm="counterfact_grpo"</code> to the factory method:</p>
@@ -1815,12 +2025,18 @@ domain-specific scorer.</p>
 <p>Use a supported math or code dataset with the answer/test fields needed by the
 selected task. A generic conversational preference dataset is not an
 equivalent input for this trainer.</p>
+<p>The task is chosen from the dataset name (case does not matter): a name containing <code>mbpp</code> selects the code task, and one containing <code>gsm8k</code> or <code>math</code> selects the math task. The code task exists on the TRL backend only: the Unsloth trainer scores numeric answers and treats names containing <code>gsm8k</code>, <code>math</code> or <code>metamath</code> as math datasets.</p>
 <p>The counterfactual weighting controls (<code>boost_factor</code>, <code>min_weight</code>,
 <code>max_spans</code>, <code>answer_weight</code>, and <code>weighting_mode</code>) modify the policy-gradient
-weights after the built-in reward is computed.</p>
+weights after the built-in reward is computed. <code>weighting_mode</code> is one of
+<code>"counterfactual"</code> (the default), <code>"random"</code> (random importances, a control),
+<code>"inverted"</code> (importances inverted, an ablation) and <code>"vanilla"</code> (all tokens
+weighted equally, plain GRPO). When it is not given, the older <code>random_importance</code>,
+<code>invert_importance</code> and <code>method_name="baseline"</code> options select the mode.</p>
 <h3 id="configuration-options">Configuration Options<a class="headerlink" href="#configuration-options" title="Permanent link">&para;</a></h3>
-<p>Subclasses the full GRPO trainer, so it inherits every parameter on the
-<a href="../grpo/#configuration-parameters">GRPO page</a>, plus:</p>
+<p>This is its own trainer class (a custom subclass of TRL's <code>GRPOTrainer</code>), not a subclass of AlignTune's GRPO trainer. It uses
+the parameters on the <a href="../grpo/#configuration-parameters">GRPO page</a> that map to TRL's <code>GRPOConfig</code>, with
+one different default: <code>loss_type</code> is <code>'dapo'</code> unless set. Reward-function parameters do not apply (see above). It adds:</p>
 <h3 id="counterfactual-grpo">Counterfactual GRPO<a class="headerlink" href="#counterfactual-grpo" title="Permanent link">&para;</a></h3>
 <p>Config: <code>GRPOConfig</code>. This has the largest TRL/Unsloth backend divergence of any algorithm in this doc, <strong>learning rate, gradient accumulation, precision-auto-mapping, and max_completion_length/max_prompt_length defaults all differ between backends</strong>; check the table below carefully before assuming parity.</p>
 <table>

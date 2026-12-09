@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1615,6 +1678,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1647,7 +1857,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1915,13 +2125,13 @@ backends.</p>
 <tr>
 <td><code>max_seq_length</code></td>
 <td>int</td>
-<td><code>1024</code></td>
+<td><code>512</code></td>
 <td>Total sequence limit; mapped to TRL's <code>max_length</code></td>
 </tr>
 <tr>
 <td><code>batch_size</code></td>
 <td>int</td>
-<td><code>8</code></td>
+<td><code>4</code></td>
 <td>Per-device train batch size</td>
 </tr>
 <tr>
@@ -1933,13 +2143,13 @@ backends.</p>
 <tr>
 <td><code>learning_rate</code></td>
 <td>float</td>
-<td><code>5e-6</code></td>
+<td><code>2e-4</code></td>
 <td>Optimizer learning rate</td>
 </tr>
 <tr>
 <td><code>num_epochs</code></td>
 <td>int</td>
-<td><code>1</code></td>
+<td><code>3</code></td>
 <td>Number of training epochs</td>
 </tr>
 <tr>
@@ -1950,6 +2160,7 @@ backends.</p>
 </tr>
 </tbody>
 </table>
+<p>The defaults are those of <code>create_rl_trainer</code>, which always passes them on to the trainer.</p>
 <p>The installed TRL <code>ORPOConfig</code> (<code>trl==1.15.0</code>) does <strong>not</strong> accept
 <code>max_prompt_length</code> or <code>truncation_mode</code>; set the overall limit with
 <code>max_seq_length</code> only. Passing either directly (bypassing the wrapper) raises

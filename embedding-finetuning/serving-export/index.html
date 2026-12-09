@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1500,6 +1563,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1532,7 +1742,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1922,8 +2132,9 @@ without its prompts gives different vectors, with no error. So
 <code>config_sentence_transformers.json</code>, where vLLM reads them.</p>
 <h3 id="long-inputs">Long inputs<a class="headerlink" href="#long-inputs" title="Permanent link">&para;</a></h3>
 <p>Training cut inputs at <code>max_seq_length</code> (256 for the FiQA EmbeddingGemma run).
-Servers must do the same, or long passages give different vectors (
-saw cosine 0.72):</p>
+Servers must do the same, or long passages give different vectors (the 16-bit FiQA run
+reloaded documents above 256 tokens at cosine 0.72, see
+<a href="../trainer/">Dense trainer</a>):</p>
 <ul>
 <li>llama-server refuses inputs longer than its context rather than cutting
   them. Send token ids cut to <code>max_seq_length</code> with the tokenizer saved
@@ -1956,7 +2167,7 @@ skipped check.</p>
    longer than about 128 tokens fell to min cosine 0.930 (444 of 1,000
    below 0.999), while queries were unaffected. This was fixed upstream in
    transformers 5.16 (huggingface/transformers#47940), which saves 512 and
-   reloads 257 again, so the package floor is now <code>transformers&gt;=5.16</code> and
+   reloads 257 again, so AlignTune now pins <code>transformers==5.24.1</code> and
    the export no longer rewrites the config. Checked from configs alone:
    5.15.0 saves 257 and reloads 129; 5.16.0 and 5.17.0 save 512 and reload</li>
 <li>A merged export written under an older transformers still carries
@@ -2163,8 +2374,7 @@ for Gemma, 24 for bge).</p>
 <p>In the CPU tests, all 12 model type x target pairs (fixtures for dense,
 sparse, reranker and ColBERT) match the matrix, and so do the specific
 refusals: a Dense head on BERT for GGUF, max pooling, quantisation without
-<code>llama-quantize</code>, and vLLM with quantisation. On real folders,
-A refusal check gave 15 of 15 pairs matching: the FiQA Gemma adapter
+<code>llama-quantize</code>, and vLLM with quantisation. On real folders, a refusal check gave 15 of 15 pairs matching: the FiQA Gemma adapter
 export and bge (dense, all three exported), two sparse SPLADE exports
 (DistilBERT and OpenSearch v2-distill, refused everywhere), and
 <code>BAAI/bge-reranker-v2-m3</code> (reranker, refused everywhere).</p>
@@ -2183,7 +2393,7 @@ export and bge (dense, all three exported), two sparse SPLADE exports
   from, so the window and tokenizer fixes apply to it.</li>
 <li><strong>Test 6 (reranker and sparse to vLLM).</strong> Not run; those pairs are refused
   and point to the upstream path.</li>
-<li><strong>TEI</strong> (MAY): not run.</li>
+<li><strong>TEI</strong>: not run.</li>
 <li>Test 4 used the same 1,000 passages plus 400 queries as the others.</li>
 </ul>
 

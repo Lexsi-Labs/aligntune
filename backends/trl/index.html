@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1919,6 +1982,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1951,7 +2161,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -2317,7 +2527,7 @@
 <p>Complete guide to using the TRL (Transformers Reinforcement Learning) backend in AlignTune.</p>
 <hr />
 <h2 id="overview">Overview<a class="headerlink" href="#overview" title="Permanent link">&para;</a></h2>
-<p>The <strong>TRL Backend</strong> is AlignTune's default implementation, built on HuggingFace's TRL library. It supports every algorithm in AlignTune, including the ones Unsloth doesn't (see Key Features below).</p>
+<p>The <strong>TRL Backend</strong> is built on HuggingFace's TRL library. It supports every SFT and RL algorithm in AlignTune, and it is what <code>backend="auto"</code> falls back to when Unsloth cannot be used.</p>
 <hr />
 <h2 id="key-features">Key Features<a class="headerlink" href="#key-features" title="Permanent link">&para;</a></h2>
 <ul>
@@ -2341,7 +2551,7 @@
 <p><strong>Algorithm Requirements</strong></p>
 </li>
 <li>
-<p>Need all algorithm support (GSPO is supported on both TRL and Unsloth)</p>
+<p>Need any algorithm without a CUDA GPU (every SFT and RL algorithm is registered on both TRL and Unsloth, but Unsloth needs CUDA)</p>
 </li>
 <li>
 <p><strong>Hardware Constraints</strong></p>
@@ -2416,37 +2626,72 @@
 <tbody>
 <tr>
 <td>SFT</td>
-<td></td>
+<td>Yes</td>
 <td>Full support</td>
 </tr>
 <tr>
 <td>DPO</td>
-<td></td>
+<td>Yes</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td>Online-DPO</td>
+<td>Yes</td>
 <td>Full support</td>
 </tr>
 <tr>
 <td>PPO</td>
-<td></td>
+<td>Yes</td>
 <td>Full support</td>
 </tr>
 <tr>
 <td>GRPO</td>
-<td></td>
+<td>Yes</td>
 <td>Full support</td>
 </tr>
 <tr>
 <td>GSPO</td>
-<td></td>
+<td>Yes</td>
 <td>Full support (also supported on Unsloth)</td>
 </tr>
 <tr>
 <td>DAPO</td>
-<td></td>
+<td>Yes</td>
 <td>Full support</td>
 </tr>
 <tr>
 <td>Dr. GRPO</td>
-<td></td>
+<td>Yes</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td>GBMPO</td>
+<td>Yes</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td>Counterfactual GRPO</td>
+<td>Yes</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td>PACE</td>
+<td>Yes</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td>ORPO</td>
+<td>Yes</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td>SPIN</td>
+<td>Yes</td>
+<td>Full support</td>
+</tr>
+<tr>
+<td>Distillation, SDFT</td>
+<td>Yes</td>
 <td>Full support</td>
 </tr>
 </tbody>
@@ -2547,8 +2792,8 @@
 </tr>
 <tr>
 <td>Algorithm Support</td>
-<td>All</td>
-<td>Most</td>
+<td>Every SFT and RL algorithm</td>
+<td>Every SFT and RL algorithm</td>
 </tr>
 <tr>
 <td>CPU Support</td>
@@ -2557,7 +2802,7 @@
 </tr>
 <tr>
 <td>Reliability</td>
-<td>Default, most-used backend</td>
+<td>Fallback of <code>backend="auto"</code>, most-used backend</td>
 <td>Production-ready</td>
 </tr>
 </tbody>

@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../cli-reference/" class="md-tabs__link">
+        <a href="../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -2082,6 +2145,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -2114,7 +2324,7 @@
   
   
   
-    <a href="../cli-reference/" class="md-nav__link">
+    <a href="../contributing/guide/" class="md-nav__link">
       
   
   
@@ -2943,7 +3153,7 @@ Unsloth SFT backend does not provide equivalent wiring for these options.</p>
 <td><code>split</code></td>
 <td>str</td>
 <td><code>None</code></td>
-<td>Source split to select. Use a plain split name such as <code>"train"</code>; HF slice syntax such as <code>"train[:16]"</code> is unsupported. Use <code>max_samples</code> for row limits. When omitted, all available splits are processed.</td>
+<td>Source split to select. A split name such as <code>"train"</code>; HF slice syntax such as <code>"train[:16]"</code> is accepted and the data manager keeps the base split name (<code>train</code>). <code>max_samples</code> also limits rows. When omitted, all available splits are processed.</td>
 </tr>
 <tr>
 <td><code>config_name</code> / <code>subset</code> / <code>config</code></td>
@@ -3010,12 +3220,6 @@ Unsloth SFT backend does not provide equivalent wiring for these options.</p>
 <td>int</td>
 <td><code>42</code></td>
 <td>Seed used for deterministic ratio-based splitting.</td>
-</tr>
-<tr>
-<td><code>privileged_context_column</code></td>
-<td>str</td>
-<td><code>None</code></td>
-<td>Distillation-only source column for hints/feedback. Aliases such as <code>hint</code>, <code>feedback</code>, <code>context</code>, and <code>reference</code> are also recognized.</td>
 </tr>
 <tr>
 <td><code>curator_schema_gate</code></td>
@@ -3603,7 +3807,7 @@ processed <code>DatasetDict</code> to the trainer.</p>
 <tr>
 <td><code>reward_value_model</code></td>
 <td>str</td>
-<td><code>"meta-llama/Llama-3.2-1B-Instruct"</code></td>
+<td><code>None</code></td>
 <td>Reward/value model name</td>
 </tr>
 <tr>
@@ -3749,7 +3953,7 @@ processed <code>DatasetDict</code> to the trainer.</p>
 <td><code>split</code></td>
 <td>str</td>
 <td><code>None</code></td>
-<td>Source split to select. Use a plain split name such as <code>"train"</code>; HF slice syntax such as <code>"train[:16]"</code> is unsupported. When omitted, all available splits are processed.</td>
+<td>Source split to select. A split name such as <code>"train"</code>; HF slice syntax such as <code>"train[:16]"</code> is accepted and the data manager keeps the base split name (<code>train</code>). When omitted, all available splits are processed.</td>
 </tr>
 <tr>
 <td><code>config_name</code></td>
@@ -4350,7 +4554,7 @@ processed <code>DatasetDict</code> to the trainer.</p>
 <td><code>gradient_checkpointing_kwargs</code></td>
 <td>Dict</td>
 <td><code>{"use_reentrant": False}</code></td>
-<td>Gradient checkpointing args</td>
+<td>Gradient checkpointing args. Not a <code>TrainingConfig</code> field; only the Unsloth PPO trainer reads it, with this default</td>
 </tr>
 <tr>
 <td><code>group_by_length</code></td>
@@ -4883,13 +5087,13 @@ backends.</p>
 <tr>
 <td><code>max_seq_length</code></td>
 <td>int</td>
-<td><code>1024</code></td>
+<td><code>512</code></td>
 <td>Total sequence limit; mapped to TRL's <code>max_length</code></td>
 </tr>
 <tr>
 <td><code>batch_size</code></td>
 <td>int</td>
-<td><code>8</code></td>
+<td><code>4</code></td>
 <td>Per-device train batch size</td>
 </tr>
 <tr>
@@ -4901,13 +5105,13 @@ backends.</p>
 <tr>
 <td><code>learning_rate</code></td>
 <td>float</td>
-<td><code>5e-6</code></td>
+<td><code>2e-4</code></td>
 <td>Optimizer learning rate</td>
 </tr>
 <tr>
 <td><code>num_epochs</code></td>
 <td>int</td>
-<td><code>1</code></td>
+<td><code>3</code></td>
 <td>Number of training epochs</td>
 </tr>
 <tr>
@@ -4918,6 +5122,7 @@ backends.</p>
 </tr>
 </tbody>
 </table>
+<p>The defaults are those of <code>create_rl_trainer</code>, which always passes them on to the trainer.</p>
 <p>The installed TRL <code>ORPOConfig</code> (<code>trl==1.15.0</code>) does <strong>not</strong> accept
 <code>max_prompt_length</code> or <code>truncation_mode</code>; set the overall limit with
 <code>max_seq_length</code> only. Passing either directly (bypassing the wrapper) raises
@@ -5712,10 +5917,11 @@ and/or <code>use_baseline_advantages</code> instead.</p>
 <p>Related nested configs via <code>create_es_trainer(...)</code>: <code>ESPeftConfig</code> (<code>rank=8, alpha=16, dropout=0.05, peft_type="lora"</code>), <code>ESModelConfig</code> (<code>dtype="auto", max_seq_length=2048, use_peft=True</code>), <code>ESDatasetConfig</code> (standard dataset/curator params, same shape as the RL common Dataset Configuration above).</p>
 <hr />
 <h2 id="distillation-parameters">Distillation Parameters<a class="headerlink" href="#distillation-parameters" title="Permanent link">&para;</a></h2>
-<p>Both distillation methods share a base config resolution: Standard Distillation always routes through the <code>"distillation_offline"</code> task type regardless of <code>on_policy</code>; SDFT uses its own fixed task type. Every method's underlying TRL config class is in <code>trl.experimental.*</code>.</p>
+<p>Both distillation methods share a base config resolution: Standard Distillation always routes through the <code>"distillation_offline"</code> task type regardless of <code>on_policy</code>; SDFT uses its own fixed task type. The SDFT and GKD config classes are in <code>trl.experimental.*</code>; the on-policy Standard run uses <code>trl.DistillationConfig</code> (see below).</p>
 <p>Distillation data always uses the <code>distillation_offline</code> task schema so TRL's collator receives the required <code>messages</code> structure. When no validation dataset is available, the distillation backends automatically set <code>eval_strategy="no"</code> and disable evaluation.</p>
 <h3 id="standard-offline-distillation">Standard / Offline Distillation<a class="headerlink" href="#standard-offline-distillation" title="Permanent link">&para;</a></h3>
-<p>Config: <code>trl.experimental.distillation.DistillationConfig</code>.</p>
+<p>Config: <code>trl.DistillationConfig</code> for fully on-policy runs (<code>on_policy=True</code> or <code>lmbda=1.0</code>), and <code>trl.experimental.gkd.GKDConfig</code> (trainer <code>GKDTrainer</code>) for offline and mixed runs, which includes the default (<code>on_policy=False</code>). trl 1.15.0, the pinned version, has no <code>lmbda</code> in <code>DistillationConfig</code>: its <code>DistillationTrainer</code> always generates the completions itself. The on-policy run also falls back to <code>GKDTrainer</code> when trl's Triton divergence kernel is unavailable (no CUDA or no Triton, for example on macOS).</p>
+<p>The table lists the settings AlignTune passes or backfills for these configs. <code>DistillationConfig</code> in trl 1.15.0 has no <code>loss_top_k</code>, <code>loss_add_tail</code>, <code>reverse_kl_top_1_mode</code>, <code>max_length</code>, <code>max_prompt_length</code>, <code>num_generations</code>, <code>generation_batch_size</code>, <code>vllm_sync_frequency</code> or <code>log_completions_steps</code>; those belong to trl 1.7.1 and have no effect with the pinned version. On the <code>GKDConfig</code> path AlignTune sets <code>temperature=1.0</code>, <code>max_new_tokens=512</code>, <code>lmbda</code>, <code>beta</code> and <code>disable_dropout=True</code>, and the loss is computed on the full vocabulary.</p>
 <p><strong>Backend status:</strong> use <code>backend="trl"</code> as the recommended Standard Distillation path. <code>backend="unsloth"</code> is experimental and intended for acceleration; review the Unsloth-specific teacher-loading and on-policy generation caveats below before using it in production.</p>
 <table>
 <thead>
@@ -5730,7 +5936,7 @@ and/or <code>use_baseline_advantages</code> instead.</p>
 <tr>
 <td><code>learning_rate</code></td>
 <td>float</td>
-<td><code>5e-5</code> (overrides TRL's own default of <code>1e-6</code>)</td>
+<td><code>5e-5</code></td>
 <td>LR</td>
 </tr>
 <tr>
@@ -5754,56 +5960,14 @@ and/or <code>use_baseline_advantages</code> instead.</p>
 <tr>
 <td><code>temperature</code></td>
 <td>float</td>
-<td><code>3.0</code> (via config-backfill; overrides TRL's own default of <code>1.0</code>)</td>
+<td><code>3.0</code> (via config-backfill; <code>DistillationConfig</code> only, TRL's own default is <code>1.0</code>; the <code>GKDConfig</code> path uses <code>1.0</code>)</td>
 <td>KD softmax temperature</td>
-</tr>
-<tr>
-<td><code>reverse_kl_top_1_mode</code></td>
-<td>str</td>
-<td><code>'sampled'</code></td>
-<td>Reverse-KL top-1 selection: <code>'sampled'</code> or <code>'argmax'</code>; applies when <code>beta &gt; 0</code> and <code>loss_top_k == 1</code></td>
-</tr>
-<tr>
-<td><code>loss_top_k</code></td>
-<td>int</td>
-<td><code>1</code></td>
-<td>Number of top tokens used for the KL/JSD support; <code>0</code> uses the full vocabulary</td>
-</tr>
-<tr>
-<td><code>loss_add_tail</code></td>
-<td>bool</td>
-<td><code>True</code></td>
-<td>Include the remaining probability mass outside the selected top-k support</td>
-</tr>
-<tr>
-<td><code>max_length</code></td>
-<td>int</td>
-<td><code>1024</code> (TRL)</td>
-<td>Total prompt plus completion length; AlignTune's model default is commonly <code>512</code></td>
-</tr>
-<tr>
-<td><code>max_prompt_length</code></td>
-<td>int or <code>None</code></td>
-<td><code>None</code></td>
-<td>Prompt truncation limit; auto-derived from <code>max_length - max_completion_length</code> when unset</td>
 </tr>
 <tr>
 <td><code>max_completion_length</code></td>
 <td>int</td>
-<td><code>512</code></td>
-<td>Maximum generated completion length for on-policy training</td>
-</tr>
-<tr>
-<td><code>num_generations</code></td>
-<td>int</td>
-<td><code>1</code></td>
-<td>Completions generated per prompt in on-policy mode</td>
-</tr>
-<tr>
-<td><code>generation_batch_size</code></td>
-<td>int or <code>None</code></td>
-<td><code>None</code></td>
-<td>Unique prompts generated per optimizer step; auto-derived when unset</td>
+<td><code>256</code> (via config-backfill; TRL's own default is <code>512</code>)</td>
+<td>Maximum generated completion length for on-policy training; <code>DistillationConfig</code> only</td>
 </tr>
 <tr>
 <td><code>top_p</code></td>
@@ -5860,12 +6024,6 @@ and/or <code>use_baseline_advantages</code> instead.</p>
 <td>Maximum sequence length for the vLLM engine</td>
 </tr>
 <tr>
-<td><code>vllm_sync_frequency</code></td>
-<td>int</td>
-<td><code>1</code></td>
-<td>Student-weight synchronization frequency</td>
-</tr>
-<tr>
 <td><code>vllm_enable_sleep_mode</code></td>
 <td>bool</td>
 <td><code>False</code></td>
@@ -5876,12 +6034,6 @@ and/or <code>use_baseline_advantages</code> instead.</p>
 <td>bool</td>
 <td><code>False</code></td>
 <td>Log generated prompt/completion samples</td>
-</tr>
-<tr>
-<td><code>log_completions_steps</code></td>
-<td>int</td>
-<td><code>100</code></td>
-<td>Logging interval for generated samples</td>
 </tr>
 <tr>
 <td><code>num_completions_to_print</code></td>
@@ -5939,7 +6091,7 @@ and/or <code>use_baseline_advantages</code> instead.</p>
 <tr>
 <td><code>distillation_topk</code></td>
 <td>int</td>
-<td><code>100</code></td>
+<td><code>5</code> (via config-backfill from <code>train.distillation_topk</code>)</td>
 <td>Number of teacher logits retained for <code>topk_logits</code> mode</td>
 </tr>
 <tr>
@@ -5981,13 +6133,13 @@ and/or <code>use_baseline_advantages</code> instead.</p>
 <tr>
 <td><code>temperature</code></td>
 <td>float</td>
-<td><code>1.0</code></td>
+<td><code>3.0</code> (via config-backfill from <code>train.temperature</code>)</td>
 <td>Rollout sampling temperature</td>
 </tr>
 <tr>
 <td><code>top_p</code> / <code>top_k</code></td>
 <td>float / int</td>
-<td><code>1.0</code> / <code>0</code></td>
+<td><code>0.95</code> / <code>0</code> (via config-backfill)</td>
 <td>Rollout sampling controls</td>
 </tr>
 <tr>
@@ -6086,7 +6238,7 @@ an Alpaca-shaped dataset).</p>
 <p><strong>Unsloth-only quirks</strong>: forces <code>packing=True, packing_strategy="bfd"</code> (Unsloth's compiled <code>SFTTrainer</code> otherwise raises "max_length is not enforced" whenever <code>packing=False</code>); builds an <code>SFTConfig</code> rather than plain <code>TrainingArguments</code> (a plain one carries fields that don't exist on this trl version's <code>SFTConfig</code>).</p>
 <hr />
 <h2 id="backend-selection">Backend Selection<a class="headerlink" href="#backend-selection" title="Permanent link">&para;</a></h2>
-<p>AlignTune supports two backends with automatic fallback:</p>
+<p>AlignTune has TRL, Unsloth and ES backends. <code>create_sft_trainer</code> and <code>create_rl_trainer</code> default to <code>backend="auto"</code>, which picks TRL or Unsloth; a backend you name is the one that runs, and raises an error if it cannot.</p>
 <table>
 <thead>
 <tr>
@@ -6119,7 +6271,7 @@ an Alpaca-shaped dataset).</p>
 <a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"trl"</span><span class="p">)</span>
 <a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_rl_trainer</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">backend</span><span class="o">=</span><span class="s2">"unsloth"</span><span class="p">,</span> <span class="n">algorithm</span><span class="o">=</span><span class="s2">"grpo"</span><span class="p">)</span>
 </code></pre></div></p>
-<p><strong>Note</strong>: When TRL is selected, Unsloth is disabled to prevent interference. GSPO algorithm is TRL-only. See <a href="../unsloth_compatibility/">Unsloth Compatibility</a> for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against <code>trl==1.7.1</code> + <code>unsloth==2026.7.2</code> (the pin is now <code>trl==1.15.0</code>).</p>
+<p><strong>Note</strong>: When TRL is selected, Unsloth is disabled to prevent interference. See <a href="../unsloth_compatibility/">Unsloth Compatibility</a> for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against <code>trl==1.7.1</code> + <code>unsloth==2026.7.2</code> (the pin is now <code>trl==1.15.0</code>).</p>
 <hr />
 <h2 id="task-types-sft">Task Types (SFT)<a class="headerlink" href="#task-types-sft" title="Permanent link">&para;</a></h2>
 <table>
@@ -6198,7 +6350,7 @@ an Alpaca-shaped dataset).</p>
 <li>Reward model configuration supports three modes: pretrained HF, pretrained local, or custom trained</li>
 <li>DPO evaluation is optional and controlled by <code>dpo_eval_enabled</code></li>
 <li>Sample logging is optional for monitoring generation quality during training</li>
-<li><strong>Split strings must be plain split names</strong> (<code>"train"</code>), not HF slice notation (<code>"train[:N]"</code>): use <code>max_samples</code> for row limits instead</li>
+<li>A split string may carry HF slice notation (<code>"train[:N]"</code>); the data manager keeps the base split name. <code>max_samples</code> is the other way to limit rows</li>
 <li>Many algorithm-specific "advanced" knobs are only reachable via <code>config.train.extra_params={...}</code> rather than a first-class <code>TrainingConfig</code> field, this doc flags every case found so far, but if a parameter you expect to work silently has no effect, check whether it needs <code>extra_params</code> instead</li>
 </ul>
 <hr />

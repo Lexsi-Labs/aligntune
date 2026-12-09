@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1609,6 +1672,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1641,7 +1851,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -1840,7 +2050,7 @@
 <li>
 <p><strong><a href="../online-dpo/">Online-DPO</a></strong></p>
 <hr />
-<p>DPO run iteratively inside an active-learning loop against a reward model.</p>
+<p>DPO on completion pairs generated during training and ranked by a reward model or reward functions.</p>
 <p><span class="chip-row"><span class="chip chip-trl">TRL</span><span class="chip chip-unsloth">Unsloth</span></span></p>
 </li>
 <li>
@@ -1869,7 +2079,7 @@
 <li>
 <p><strong><a href="../dapo/">DAPO</a></strong></p>
 <hr />
-<p>Thin GRPO subclass: decoupled clip / dynamic sampling loss variant.</p>
+<p>Thin GRPO subclass: sets <code>loss_type='dapo'</code> (loss normalized by the number of active tokens).</p>
 <p><span class="chip-row"><span class="chip chip-trl">TRL</span><span class="chip chip-unsloth">Unsloth</span></span></p>
 </li>
 <li>
@@ -1881,13 +2091,13 @@
 <li>
 <p><strong><a href="../gbmpo/">GBMPO</a></strong></p>
 <hr />
-<p>Mirror-descent trust-region updates on top of GRPO-style grouped sampling.</p>
+<p>GRPO loss plus an L2 penalty between policy and reference log-probabilities (or probabilities).</p>
 <p><span class="chip-row"><span class="chip chip-trl">TRL</span><span class="chip chip-unsloth">Unsloth</span></span></p>
 </li>
 <li>
 <p><strong><a href="../counterfactual-grpo/">Counterfactual GRPO</a></strong></p>
 <hr />
-<p>Baseline-swapping penalty that neutralizes reward hacking (e.g. length hacking).</p>
+<p>GRPO with per-token loss weights from counterfactual span masking (built-in math/code reward).</p>
 <p><span class="chip-row"><span class="chip chip-trl">TRL</span><span class="chip chip-unsloth">Unsloth</span></span></p>
 </li>
 <li>
@@ -2050,7 +2260,7 @@
 - You want multi-criteria optimization without a separate critic model
 - You're working with group-based preferences/relative scoring
 - You need memory-efficient RL (no value model required)
-- <em>Note:</em> Use <strong>GSPO</strong> for sequential tasks, <strong>DAPO</strong> for dynamic sampling, <strong>Dr. GRPO</strong> to avoid biases, <strong>GBMPO</strong> for mirror-descent updates, or <strong>PACE</strong> for baseline optimization.</p>
+- <em>Note:</em> Use <strong>GSPO</strong> for sequence-level importance weights, <strong>DAPO</strong> or <strong>Dr. GRPO</strong> for their length-bias-free loss normalizations, <strong>GBMPO</strong> for an extra L2 pull toward the reference policy, <strong>C-GRPO</strong> for token weights from counterfactual span masking, or <strong>PACE</strong> for a per-prompt reward baseline.</p>
 <h3 id="when-to-use-orpo">When to Use ORPO<a class="headerlink" href="#when-to-use-orpo" title="Permanent link">&para;</a></h3>
 <p><strong>Use ORPO when:</strong>
 - You want to combine SFT and preference alignment in a single training pass

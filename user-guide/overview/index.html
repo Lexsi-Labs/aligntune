@@ -424,6 +424,69 @@
   
     
     
+      <li class="md-tabs__item">
+        <a href="../../cli-reference/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  CLI
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../unsloth_compatibility/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Compatibility
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../../CHANGELOG/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
       
   
   
@@ -432,7 +495,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../cli-reference/" class="md-tabs__link">
+        <a href="../../contributing/guide/" class="md-tabs__link">
           
   
   
@@ -1719,6 +1782,153 @@
       
         
       
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../cli-reference/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+      
+        
+        
+      
+    
+    <li class="md-nav__item md-nav__item--pruned md-nav__item--nested">
+      
+        
+  
+  
+  
+    <a href="../../unsloth_compatibility/" class="md-nav__link">
+      
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Compatibility
+  
+
+    
+  </span>
+  
+  
+
+      
+        <span class="md-nav__icon md-icon"></span>
+      
+    </a>
+  
+
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../CHANGELOG/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
         
       
         
@@ -1751,7 +1961,7 @@
   
   
   
-    <a href="../../cli-reference/" class="md-nav__link">
+    <a href="../../contributing/guide/" class="md-nav__link">
       
   
   
@@ -2164,15 +2374,15 @@
 <p>AlignTune is a production-ready fine-tuning library for Large Language Models (LLMs) that supports:</p>
 <ul>
 <li><strong>Supervised Fine-Tuning (SFT)</strong>: Including classification tasks</li>
-<li><strong>Reinforcement Learning (RL)</strong>: Align models using 13+ RLHF algorithms — DPO, PPO, GRPO, GSPO, PACE, ORPO, SPIN, RAFT, and more; see the <a href="../../algorithms/overview/">Algorithms Overview</a> for the full list</li>
-<li><strong>Multi-Backend Support</strong>: Choose between TRL, Unsloth, and ES backends</li>
+<li><strong>Reinforcement Learning (RL)</strong>: Align models using 12 RL algorithms — DPO, PPO, GRPO, GSPO, PACE, ORPO, SPIN, RAFT, and more; see the <a href="../../algorithms/overview/">Algorithms Overview</a> for the full list</li>
+<li><strong>Multi-Backend Support</strong>: Choose between TRL, Unsloth, and ES backends (plus an optional veRL backend for PPO and GRPO); see <a href="../../backends/overview/">Backends</a></li>
 <li><strong>Distillation</strong>: Train student models natively</li>
 <li><strong>Advanced Adapters</strong>: MoA, Text2LoRA/Doc2LoRA</li>
 <li><strong>Long Context</strong>: Built-in support for RoPE scaling and attention variants</li>
 <li><strong>Compositions</strong>: Multi-stage training pipelines that chain SFT/RL/distillation stages together (see <a href="../../advanced/composition/">Production Compositions</a>)</li>
 <li><strong>Model Merging</strong>: Combine multiple fine-tuned models or LoRA adapters via mergekit (linear, task arithmetic, etc.): see <a href="../../advanced/merging/">Model Merging</a></li>
 <li><strong>Advisor CLI</strong>: Deterministic VRAM/time/cost/carbon estimation and algorithm recommendations without needing GPU access (see <a href="../../cli/commands/#advisor-commands">CLI Commands</a>)</li>
-<li><strong>Alignment Auditing</strong>: Automated alignment-drift detection and audit reporting via the <code>AlignmentAuditor</code> callback (see <a href="https://github.com/Lexsi-Labs/aligntune/blob/main/examples/alignment_audit_example.py">examples/alignment_audit_example.py</a>)</li>
+<li><strong>Alignment Auditing</strong>: Automated alignment-drift detection and audit reporting via the <code>AlignmentAuditCallback</code> callback (see <a href="https://github.com/Lexsi-Labs/aligntune/blob/main/examples/alignment_audit_example.py">examples/alignment_audit_example.py</a>)</li>
 </ul>
 <hr />
 <h2 id="core-components">Core Components<a class="headerlink" href="#core-components" title="Permanent link">&para;</a></h2>
