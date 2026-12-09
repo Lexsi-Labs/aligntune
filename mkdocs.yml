@@ -174,24 +174,24 @@ nav:
     - Lexsi SDK Notebooks: notebooks/lexsi-sdk.md
     - Standalone Tokenizer: notebooks/tokenizer_embedding_adaptation_experiment.ipynb
     - Local Notebooks: notebooks/local.md
+  - CLI:
+    - CLI Reference: cli-reference.md
+    - CLI Overview: cli/overview.md
+    - CLI Commands: cli/commands.md
+    - CLI Configuration Files: cli/configuration.md
+    - Raw Factory CLI Configs: cli/raw-factory-configs.md
+  - Compatibility:
+    - Unsloth Compatibility: unsloth_compatibility.md
+    - Backend Support Matrix: compatibility/backend-matrix.md
+    - Looped Models: compatibility/looped-models.md
+  - Changelog: CHANGELOG.md
   - Community:
-    - CLI:
-      - CLI Reference: cli-reference.md
-      - CLI Overview: cli/overview.md
-      - CLI Commands: cli/commands.md
-      - CLI Configuration Files: cli/configuration.md
-      - Raw Factory CLI Configs: cli/raw-factory-configs.md
-    - Compatibility:
-      - Unsloth Compatibility: unsloth_compatibility.md
-      - Backend Support Matrix: compatibility/backend-matrix.md
-      - Looped Models: compatibility/looped-models.md
     - Contributing:
       - Contributing Guide: contributing/guide.md
       - Code Style: contributing/code-style.md
       - Testing: contributing/testing.md
     - FAQ: community/faq.md
     - Roadmap: novelty_frontiers.md
-    - Changelog: CHANGELOG.md
     - Known Issues: ISSUES.md
     - Code of Conduct: CODE_OF_CONDUCT.md
     - Security Policy: SECURITY.md

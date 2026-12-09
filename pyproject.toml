@@ -210,7 +210,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # CuratorKIT (dataset curation) is licensed under the Lexsi Labs Source Available
-# License (noncommercial); it is opt-in so the MIT core has no restrictive hard dep.
+# License (noncommercial). curatorkit[connectors] is a core dependency above; this extra adds the rest.
 curation = ["curatorkit[all]"]
 # Heavy or platform-specific packages the core install leaves out. Each is imported only
 # where it is used, so a plain install still runs SFT, DPO, GRPO and merging.

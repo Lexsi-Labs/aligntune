@@ -873,7 +873,7 @@ LoRA: `backend="trl"` fine-tunes every weight and puts no adapter on the model, 
 
 ## Backend Selection
 
-AlignTune supports two backends with automatic fallback:
+AlignTune has TRL, Unsloth and ES backends. `backend="auto"` (the default) picks one; a backend you name is the one that runs, and raises an error if it cannot.
 
 | Backend | Description | Availability |
 |---------|-------------|--------------|

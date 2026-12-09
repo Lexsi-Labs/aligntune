@@ -6,7 +6,7 @@ This guide will help you install AlignTune and set up your environment.
 
 - Python 3.11 or higher
 - PyTorch 2.11 to 2.13 (`torch>=2.11,<2.14`; installed with AlignTune)
-- Optional: dataset curation via CuratorKIT — `pip install "aligntune[curation]"` (CuratorKIT is under the Lexsi Labs Source Available License, noncommercial)
+- CuratorKIT (dataset curation) is installed with AlignTune; it is under the Lexsi Labs Source Available License (noncommercial use without a separate licence)
 - CUDA-capable GPU (recommended for training, optional for inference)
 
 ## Installation Methods
@@ -60,8 +60,8 @@ uv pip install -e .
 ```
 
 `mergekit` (model merging, notebooks 35-42) is included and installs with the
-single `pip install -e .` / `uv pip install -e .` above. CuratorKIT (data
-curation) is the optional `aligntune[curation]` extra.
+single `pip install -e .` / `uv pip install -e .` above, as does CuratorKIT (data
+curation). `aligntune[curation]` adds CuratorKIT's remaining connectors.
 
 ### Model Merging (mergekit)
 

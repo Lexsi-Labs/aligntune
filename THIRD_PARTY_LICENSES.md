@@ -12,7 +12,7 @@ licenses, so its PEP 639 license expression is
 | `third_party/mergekit/` | LGPL-3.0 | vendored with two compatibility patches (see its PATCH_NOTES) |
 | `third_party/tokenizer-extension/` | Apache-2.0 | vendored |
 | Unsloth (`aligntune[unsloth]`, not bundled) | see section 4 | optional; installed separately by the user |
-| CuratorKIT (`aligntune[curation]`, not bundled) | Lexsi Labs Source Available License v1.1 | optional; noncommercial |
+| CuratorKIT (installed as a dependency, not bundled) | Lexsi Labs Source Available License v1.1 | required; noncommercial |
 
 AlignTune does not ship any GPL or AGPL code: none is in this repository, the
 sdist or the wheel, and `scripts/check_licences.py` fails CI if any appears. It
@@ -131,11 +131,12 @@ terms worth knowing about specifically:
 
 - **CuratorKIT** — [Lexsi Labs Source Available License (LSAL) v1.1](https://github.com/Lexsi-Labs/CuratorKIT/blob/main/LICENSE.md)
   — https://github.com/Lexsi-Labs/CuratorKIT
-  Optional dependency (`aligntune[curation]`, see `pyproject.toml`) for
-  AlignTune's data-loading/curation pipeline. Same
+  Required dependency (`curatorkit[connectors]`, see `pyproject.toml`) for
+  AlignTune's data-loading/curation pipeline; `aligntune[curation]` adds its
+  remaining connectors. Same
   noncommercial-without-a-separate-license terms (Section 2 of CuratorKIT's own
-  `LICENSE.md`). It is **not** bundled in the wheel and is **not** a required
-  dependency: install it via the `aligntune[curation]` extra. AlignTune's own
+  `LICENSE.md`). It is **not** bundled in the wheel, but `pip install aligntune`
+  installs it. AlignTune's own
   code is MIT; installing CuratorKIT means accepting its noncommercial terms
   for that component. It is listed here because it materially changes what
   the curation pipeline may be used for.
