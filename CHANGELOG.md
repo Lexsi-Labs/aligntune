@@ -14,6 +14,7 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 - `aligntune train --max-samples` (and any config key that is also a trainer argument) no longer fails with "multiple values for keyword argument".
 - Dense text embeddings: a model Unsloth cannot load now trains as a plain Sentence Transformers model, with a warning, unless you named `backend="unsloth"` or asked for 4-bit.
 - The Dory case study sends its DPO pairs as messages.
+- Citation: the README, the docs home page and `CITATION.cff` give the paper (arXiv:2602.09621) and the library as two citations with their own author lists and ask users to cite both; `AUTHORS.md` is new.
 - `backend="auto"`: a model whose architecture has no gradient checkpointing (OpenAI-GPT, CTRL, XLNet and a few other legacy ones), which Unsloth refuses, now trains on TRL instead of stopping PPO, PACE and counterfactual GRPO. The Unsloth PPO trainer loads its reward, value and reference models without Unsloth where it refuses a model, and its plain-transformers reward and value loaders no longer pass `load_in_4bit`, which transformers 5 rejects.
 
 ## [0.2.1] — 2026-12-07

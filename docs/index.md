@@ -188,17 +188,34 @@ with saved results and runtimes are in [Case Studies](notebooks/case-studies.md)
 
 ## Cite
 
-If you use AlignTune in your research, please cite the library:
+AlignTune has two citations: the paper presents the toolkit's design, and the library is the versioned software, with a different author list. If you use AlignTune in research, please cite both.
+
+Paper ([arXiv:2602.09621](https://arxiv.org/abs/2602.09621)):
+
+```bibtex
+@misc{lyngkhoi2026aligntune,
+  title         = {{AlignTune}: Modular Toolkit for Post-Training Alignment of Large Language Models},
+  author        = {Lyngkhoi, R E Zera Marveen and Chawla, Chirag and Seth, Pratinav and Avaiya, Utsav and Bhattacharjee, Soham and Khandoga, Mykola and Yuan, Rui and Sankarapu, Vinay Kumar},
+  year          = {2026},
+  eprint        = {2602.09621},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2602.09621}
+}
+```
+
+Library:
 
 ```bibtex
 @software{aligntune2026,
-  author    = {Lyngkhoi, Zera and Goyal, Bhavya and Chawla, Chirag and Bhattacharjee, Soham and Avaiya, Utsav and Kadiyala, Ram Mohan Rao and Khandoga, Mykola and Yuan, Rui and Sankarapu, Vinay Kumar and Seth, Pratinav},
+  author    = {Lyngkhoi, R E Zera Marveen and Goyal, Bhavya and Chawla, Chirag and Bhattacharjee, Soham and Avaiya, Utsav and Kadiyala, Ram Mohan Rao and Khandoga, Mykola and Yuan, Rui and Sankarapu, Vinay Kumar and Seth, Pratinav},
   title     = {AlignTune: Multi-Backend Alignment and Fine-Tuning Library for LLM Post-Training},
   year      = {2026},
   publisher = {Lexsi Labs},
   url       = {https://github.com/Lexsi-Labs/aligntune}
 }
 ```
+
+AlignTune is maintained by Pratinav Seth (Lexsi Labs, AI Safety).
 
 ---
 

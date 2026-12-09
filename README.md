@@ -168,28 +168,37 @@ AlignTune's own code is released under the [MIT License](https://github.com/Lexs
 
 ## Citation
 
-If you use AlignTune in your research, please cite:
+AlignTune has two citations, because the paper and the library have different author lists and describe different things: the paper presents the toolkit's design, and the library is the versioned software. If you use AlignTune in research, please cite both.
 
-**BibTeX:**
+**Paper** ([arXiv:2602.09621](https://arxiv.org/abs/2602.09621)):
 ```bibtex
-@software{alignTune2025,
-  title        = {{AlignTune}: Modular Toolkit for Post-Training Alignment of Large Language Models},
+@misc{lyngkhoi2026aligntune,
+  title         = {{AlignTune}: Modular Toolkit for Post-Training Alignment of Large Language Models},
+  author        = {Lyngkhoi, R E Zera Marveen and Chawla, Chirag and Seth, Pratinav and Avaiya, Utsav and Bhattacharjee, Soham and Khandoga, Mykola and Yuan, Rui and Sankarapu, Vinay Kumar},
+  year          = {2026},
+  eprint        = {2602.09621},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/abs/2602.09621}
+}
+```
+
+**Library** (this repository):
+```bibtex
+@software{aligntune2026,
+  title        = {{AlignTune}: Multi-Backend Alignment and Fine-Tuning Library for LLM Post-Training},
   author       = {Lyngkhoi, R E Zera Marveen and Goyal, Bhavya and Chawla, Chirag and Bhattacharjee, Soham and Avaiya, Utsav and Kadiyala, Ram Mohan Rao and Khandoga, Mykola and Yuan, Rui and Sankarapu, Vinay Kumar and Seth, Pratinav},
-  year         = {2025},
+  year         = {2026},
   note         = {Equal contribution: Bhavya Goyal, R E Zera Marveen Lyngkhoi, Chirag Chawla, Pratinav Seth},
   organization = {Lexsi Labs},
   url          = {https://github.com/Lexsi-Labs/aligntune}
 }
 ```
 
-**Plain Text:**
-```
-Lyngkhoi, R. E. Z. M., Goyal, B., Chawla, C., Bhattacharjee, S., Avaiya, U., Kadiyala, R. M. R.,
-Khandoga, M., Yuan, R., Sankarapu, V. K., & Seth, P. (2025). AlignTune: Modular Toolkit for
-Post-Training Alignment of Large Language Models. Lexsi Labs. https://github.com/Lexsi-Labs/aligntune
+GitHub's "Cite this repository" button shows the library entry from [CITATION.cff](https://github.com/Lexsi-Labs/aligntune/blob/main/CITATION.cff), which lists the paper as a reference.
 
-*Equal contribution: Bhavya Goyal, R E Zera Marveen Lyngkhoi, Chirag Chawla, Pratinav Seth
-```
+## Authors
+
+AlignTune is developed at [Lexsi Labs](https://lexsi.ai) by R E Zera Marveen Lyngkhoi, Bhavya Goyal, Chirag Chawla, Soham Bhattacharjee, Utsav Avaiya, Ram Mohan Rao Kadiyala, Mykola Khandoga, Rui Yuan, Vinay Kumar Sankarapu and Pratinav Seth. It is maintained by Pratinav Seth (Lexsi Labs, AI Safety). See [AUTHORS.md](https://github.com/Lexsi-Labs/aligntune/blob/main/AUTHORS.md).
 
 ## Acknowledgments
 
