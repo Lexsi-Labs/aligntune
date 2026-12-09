@@ -6,14 +6,17 @@ the `loss_type` used for the policy-gradient loss.
 ## Overview
 
 Decouple Clip and Dynamic sAmpling Policy Optimization (DAPO) addresses limitations in vanilla GRPO's
-loss formulation. Both backends (TRL and Unsloth) implement DAPO as a subclass of their GRPO trainer
+loss formulation. In AlignTune, DAPO is the DAPO loss normalization only: the per-token losses are summed
+over the accumulated batch and divided by the number of active (non-padding) tokens in it, which removes
+GRPO's per-sequence length normalization. The decoupled clip is not applied by default: it needs
+`epsilon_high` to be set by the caller (passed as a keyword, as for GRPO), and no dynamic sampling (filtering
+out groups whose rewards are all equal) is done. Both backends (TRL and Unsloth) implement DAPO as a subclass of their GRPO trainer
 that only overrides one config default (if not already set by the caller) before calling the GRPO
 parent unchanged.
 
 ## Key Features
 
 - **DAPO loss**: Uses the `'dapo'` loss variant instead of the default `'grpo'` loss
-- **Improved stability**: Better gradient behavior than standard PPO
 - **Multi-backend support**: Available in both TRL and Unsloth backends
 
 ## Usage
@@ -73,14 +76,7 @@ only overrides this default (and only if the caller hasn't already set it):
 |---|---|
 | `loss_type` | `'grpo'` → `'dapo'` |
 
-## Advantages
-
-- More stable training than standard PPO
-- Better performance on complex tasks
-- Reduced hyperparameter sensitivity
-
 ## See Also
 
-- [PPO Algorithm](ppo.md) - Base policy optimization
 - [GRPO Algorithm](grpo.md) - Group-based optimization
 - [Algorithms Overview](overview.md) - All supported algorithms

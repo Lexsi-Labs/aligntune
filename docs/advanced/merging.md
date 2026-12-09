@@ -4,7 +4,8 @@ AlignTune's `core/merge/` module merges multiple trained models or LoRA adapters
 checkpoint, without any additional training. It provides two thin wrappers:
 
 - **`MergekitMerger`**, routes to [mergekit](https://github.com/arcee-ai/mergekit) for
-  `linear`, `task_arithmetic`, and `ram`.
+  `linear`, `slerp`, `task_arithmetic`, `ties`, `dare_ties` and `della`
+  (`ram` and `ramplus_tl` are accepted names but are not implemented, see below).
 - **`PEFTMerger`**, a direct `peft.PeftModel.merge_and_unload()` wrapper for folding a single
   LoRA adapter into its base model, with no mergekit YAML pipeline involved.
 
@@ -32,12 +33,13 @@ small compatibility patches applied on top of vendored mergekit `v0.1.4`.
 |---|---|---|
 | `linear` | Simple weighted average | Quick merge of near-identical checkpoints (e.g. different SFT seeds) |
 | `task_arithmetic` | Subtract base weights → task vectors → add/scale | Simplest multi-task merge |
+| `slerp`, `ties`, `dare_ties`, `della` | Spherical interpolation (two models only); task vectors with sparsification and sign consensus; random-prune variants | Pass `method=` to `merge_models()`; `density` is forwarded to the methods that use it |
 | `ram` | Reinforced Agent Merging, separates shared vs. task-unique updates from **RL-trained** task vectors | Merging multiple RL-fine-tuned agents (GRPO/PPO adapters) without diluting specialization |
 
-**`ram` is not actually implemented**, not in mergekit (checked every released
-version) nor anywhere in aligntune. `merge_models(..., method="ram")` raises
-`RuntimeError: Unimplemented merge method`. This is a pre-existing gap in mergekit itself, not
-an aligntune bug.
+**`ram` is not implemented**: the vendored mergekit (`v0.1.4`) does not register `ram` or
+`ramplus_tl`, and aligntune has no implementation of its own.
+`merge_models(..., method="ram")` raises `ValueError: Merge method 'ram' is not implemented by the
+installed mergekit`. Use `della`, `ties` or `dare_ties` instead.
 
 ## `merge_models()`
 
@@ -58,7 +60,8 @@ Key parameters:
 
 - `models`: model paths/HF IDs to merge. If `lora_adapters` is given, these are the **base**
   models the adapters get applied to before merging.
-- `base_model`: required for every method except `linear`.
+- `base_model`: the pretrained base for every method except `linear`. If you leave it out, the
+  first model is used as the base and a warning is logged.
 - `weights`: per-model weights (defaults to equal weights).
 
 For merges that need per-layer weight gradients, filters, or layer ranges beyond what

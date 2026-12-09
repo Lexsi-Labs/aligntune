@@ -41,7 +41,7 @@ flowchart TD
     TRL & Unsloth & ES --> Core[AlignTune Core]
 
     Core --> Adapters[MoA / Text2LoRA]
-    Core --> Subsystems[Reasoning Forge / Long-Context]
+    Core --> Subsystems[Looped Models / Long-Context]
     Core --> Pipelines[Multi-stage Compositions]
 ```
 
@@ -180,8 +180,8 @@ flowchart TD
 
 ## Notebook recipes
 
-50+ interactive Colab notebooks covering models, backends, and dataset
-combinations live in the [notebooks index](notebooks.md). End-to-end studies
+More than 50 notebooks, Colab demos and local ones, cover models, backends,
+and dataset combinations; they are listed in the [notebooks index](notebooks.md). End-to-end studies
 with saved results and runtimes are in [Case Studies](notebooks/case-studies.md).
 
 ---

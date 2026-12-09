@@ -83,7 +83,7 @@ Unsloth SFT backend does not provide equivalent wiring for these options.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `name` | str | **Required** | HuggingFace dataset name or local path |
-| `split` | str | `None` | Source split to select. Use a plain split name such as `"train"`; HF slice syntax such as `"train[:16]"` is unsupported. Use `max_samples` for row limits. When omitted, all available splits are processed. |
+| `split` | str | `None` | Source split to select. A split name such as `"train"`; HF slice syntax such as `"train[:16]"` is accepted and the data manager keeps the base split name (`train`). `max_samples` also limits rows. When omitted, all available splits are processed. |
 | `config_name` / `subset` / `config` | str | `None` | Hugging Face dataset configuration/subset. `subset` is normalized to `config_name` by the loader. |
 | `max_samples` | int | `None` | Maximum rows per split, applied before CuratorKIT processing. This is not a global limit across all splits. |
 | `column_mapping` | Dict[str, str] | `{}` | Map source columns to the canonical columns required by the selected task. |
@@ -95,7 +95,6 @@ Unsloth SFT backend does not provide equivalent wiring for these options.
 | `val_split_ratio` | float | `None` | Create a `validation` split from the source data. Must be between 0 and 1. |
 | `test_split_ratio` | float | `None` | Create a `test` split from the source data. Must be between 0 and 1; the two ratios must sum to less than 1. |
 | `split_seed` | int | `42` | Seed used for deterministic ratio-based splitting. |
-| `privileged_context_column` | str | `None` | Distillation-only source column for hints/feedback. Aliases such as `hint`, `feedback`, `context`, and `reference` are also recognized. |
 | `curator_schema_gate` | bool | `True` | Enable CuratorKIT row-level schema validation. |
 | `curator_clean` | bool | `False` | Enable CuratorKIT text cleaning. |
 | `curator_dedup` | str | `"none"` | CuratorKIT deduplication mode: `none`, `exact`, or `minhash`. |
@@ -233,7 +232,7 @@ processed `DatasetDict` to the trainer.
 | `device_map` | str/Dict | `None` | Device mapping |
 | `use_unsloth` | bool | `False` | Enable Unsloth acceleration |
 | `max_seq_length` | int | `2048` | Maximum sequence length |
-| `reward_value_model` | str | `"meta-llama/Llama-3.2-1B-Instruct"` | Reward/value model name |
+| `reward_value_model` | str | `None` | Reward/value model name |
 | `reward_value_loading_type` | str | `None` | Loading type (`unsloth`, `standard`) |
 | `reward_model_quantization` | Dict | `{}` | Reward model quantization |
 | `value_model_quantization` | Dict | `{}` | Value model quantization |
@@ -260,7 +259,7 @@ processed `DatasetDict` to the trainer.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `name` | str | **Required** | Dataset name or path |
-| `split` | str | `None` | Source split to select. Use a plain split name such as `"train"`; HF slice syntax such as `"train[:16]"` is unsupported. When omitted, all available splits are processed. |
+| `split` | str | `None` | Source split to select. A split name such as `"train"`; HF slice syntax such as `"train[:16]"` is accepted and the data manager keeps the base split name (`train`). When omitted, all available splits are processed. |
 | `config_name` | str | `None` | Hugging Face dataset configuration/subset name |
 | `max_samples` | int | `None` | Maximum rows per split, applied before CuratorKIT processing |
 | `column_mapping` | Dict[str, str] | `{}` | Map source columns to canonical columns. Prompt-only/GRPO-style tasks map a source question to `prompt`; preference tasks map fields to `prompt`, `chosen`, and `rejected`. |
@@ -363,7 +362,7 @@ processed `DatasetDict` to the trainer.
 | `data_seed` | int | `47` | Data seed |
 | `use_liger_kernel` | bool | `False` | Use Liger kernel |
 | `use_liger_loss` | bool | `None` | Use Liger loss |
-| `gradient_checkpointing_kwargs` | Dict | `{"use_reentrant": False}` | Gradient checkpointing args |
+| `gradient_checkpointing_kwargs` | Dict | `{"use_reentrant": False}` | Gradient checkpointing args. Not a `TrainingConfig` field; only the Unsloth PPO trainer reads it, with this default |
 | `group_by_length` | bool | `False` | Group sequences by length |
 | `merge_base_model` | str | `None` | The unquantized base (path or Hub id) a 4-bit or 8-bit LoRA run is merged into for `push_merged_to_hub`, `push_quantized_to_hub` and `push_gguf_to_hub`. `None` reloads the adapter's own base on the CPU, or merges in place with a warning when that base is itself quantized (a `*-bnb-4bit` repo). Ignored for full-precision runs and by `export_format` auto-export. See [merged pushes of a 4-bit or 8-bit run](user-guide/model-management.md#merged-pushes-of-a-4-bit-or-8-bit-run) |
 
@@ -511,12 +510,14 @@ backends.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `beta` | float | `0.1` | Weight of the odds-ratio preference term added to the SFT loss |
-| `max_seq_length` | int | `1024` | Total sequence limit; mapped to TRL's `max_length` |
-| `batch_size` | int | `8` | Per-device train batch size |
+| `max_seq_length` | int | `512` | Total sequence limit; mapped to TRL's `max_length` |
+| `batch_size` | int | `4` | Per-device train batch size |
 | `gradient_accumulation_steps` | int | `1` | Gradient accumulation steps |
-| `learning_rate` | float | `5e-6` | Optimizer learning rate |
-| `num_epochs` | int | `1` | Number of training epochs |
+| `learning_rate` | float | `2e-4` | Optimizer learning rate |
+| `num_epochs` | int | `3` | Number of training epochs |
 | `max_steps` | int | `-1` | Hard cap on optimizer steps; takes precedence over `num_epochs` when positive |
+
+The defaults are those of `create_rl_trainer`, which always passes them on to the trainer.
 
 The installed TRL `ORPOConfig` (`trl==1.15.0`) does **not** accept
 `max_prompt_length` or `truncation_mode`; set the overall limit with
@@ -752,32 +753,27 @@ Related nested configs via `create_es_trainer(...)`: `ESPeftConfig` (`rank=8, al
 
 ## Distillation Parameters
 
-Both distillation methods share a base config resolution: Standard Distillation always routes through the `"distillation_offline"` task type regardless of `on_policy`; SDFT uses its own fixed task type. Every method's underlying TRL config class is in `trl.experimental.*`.
+Both distillation methods share a base config resolution: Standard Distillation always routes through the `"distillation_offline"` task type regardless of `on_policy`; SDFT uses its own fixed task type. The SDFT and GKD config classes are in `trl.experimental.*`; the on-policy Standard run uses `trl.DistillationConfig` (see below).
 
 Distillation data always uses the `distillation_offline` task schema so TRL's collator receives the required `messages` structure. When no validation dataset is available, the distillation backends automatically set `eval_strategy="no"` and disable evaluation.
 
 <!-- --8<-- [start:distill-standard] -->
 ### Standard / Offline Distillation
 
-Config: `trl.experimental.distillation.DistillationConfig`.
+Config: `trl.DistillationConfig` for fully on-policy runs (`on_policy=True` or `lmbda=1.0`), and `trl.experimental.gkd.GKDConfig` (trainer `GKDTrainer`) for offline and mixed runs, which includes the default (`on_policy=False`). trl 1.15.0, the pinned version, has no `lmbda` in `DistillationConfig`: its `DistillationTrainer` always generates the completions itself. The on-policy run also falls back to `GKDTrainer` when trl's Triton divergence kernel is unavailable (no CUDA or no Triton, for example on macOS).
+
+The table lists the settings AlignTune passes or backfills for these configs. `DistillationConfig` in trl 1.15.0 has no `loss_top_k`, `loss_add_tail`, `reverse_kl_top_1_mode`, `max_length`, `max_prompt_length`, `num_generations`, `generation_batch_size`, `vllm_sync_frequency` or `log_completions_steps`; those belong to trl 1.7.1 and have no effect with the pinned version. On the `GKDConfig` path AlignTune sets `temperature=1.0`, `max_new_tokens=512`, `lmbda`, `beta` and `disable_dropout=True`, and the loss is computed on the full vocabulary.
 
 **Backend status:** use `backend="trl"` as the recommended Standard Distillation path. `backend="unsloth"` is experimental and intended for acceleration; review the Unsloth-specific teacher-loading and on-policy generation caveats below before using it in production.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `learning_rate` | float | `5e-5` (overrides TRL's own default of `1e-6`) | LR |
+| `learning_rate` | float | `5e-5` | LR |
 | `on_policy` | bool | `False` | `False` = offline teacher/data completions; `True` = online student samples. This is the recommended binary API. |
 | `lmbda` | float | derived from `on_policy` (`0.0` offline, `1.0` online) | Explicit `lmbda` takes precedence; values between 0 and 1 mix offline and on-policy batches |
 | `beta` | float | `1.0` (overrides TRL's own default, also `1.0` coincidentally) | Divergence type: 0=forward KL, 0.5=JSD, 1=reverse KL |
-| `temperature` | float | `3.0` (via config-backfill; overrides TRL's own default of `1.0`) | KD softmax temperature |
-| `reverse_kl_top_1_mode` | str | `'sampled'` | Reverse-KL top-1 selection: `'sampled'` or `'argmax'`; applies when `beta > 0` and `loss_top_k == 1` |
-| `loss_top_k` | int | `1` | Number of top tokens used for the KL/JSD support; `0` uses the full vocabulary |
-| `loss_add_tail` | bool | `True` | Include the remaining probability mass outside the selected top-k support |
-| `max_length` | int | `1024` (TRL) | Total prompt plus completion length; AlignTune's model default is commonly `512` |
-| `max_prompt_length` | int or `None` | `None` | Prompt truncation limit; auto-derived from `max_length - max_completion_length` when unset |
-| `max_completion_length` | int | `512` | Maximum generated completion length for on-policy training |
-| `num_generations` | int | `1` | Completions generated per prompt in on-policy mode |
-| `generation_batch_size` | int or `None` | `None` | Unique prompts generated per optimizer step; auto-derived when unset |
+| `temperature` | float | `3.0` (via config-backfill; `DistillationConfig` only, TRL's own default is `1.0`; the `GKDConfig` path uses `1.0`) | KD softmax temperature |
+| `max_completion_length` | int | `256` (via config-backfill; TRL's own default is `512`) | Maximum generated completion length for on-policy training; `DistillationConfig` only |
 | `top_p` | float | `0.95` | Nucleus sampling for on-policy generation |
 | `top_k` | int | `0` | Top-k sampling for on-policy generation; `0` disables it |
 | `disable_dropout` | bool | `True` | Disable dropout in student and teacher models |
@@ -787,10 +783,8 @@ Config: `trl.experimental.distillation.DistillationConfig`.
 | `vllm_tensor_parallel_size` | int | `1` | vLLM tensor-parallel degree |
 | `vllm_server_base_url` | str or `None` | `None` | External vLLM server URL when `vllm_mode='server'` |
 | `vllm_max_model_length` | int or `None` | `None` | Maximum sequence length for the vLLM engine |
-| `vllm_sync_frequency` | int | `1` | Student-weight synchronization frequency |
 | `vllm_enable_sleep_mode` | bool | `False` | Offload vLLM weights during optimizer steps |
 | `log_completions` | bool | `False` | Log generated prompt/completion samples |
-| `log_completions_steps` | int | `100` | Logging interval for generated samples |
 | `num_completions_to_print` | int or `None` | `None` | Number of generated samples to print |
 | `alpha` | n/a | **not forwarded**. `DistillationConfig` has no `alpha` field, so this is validated by aligntune's own dataclass but always dropped as an invalid param |
 
@@ -818,15 +812,15 @@ Config: `trl.experimental.sdft.SDFTConfig`: its own experimental trainer, not `S
 | `teacher_model_kind` | str | `"base"` | `"base"` = frozen base checkpoint as teacher; `"live"`/`"ema"` = EMA of current student |
 | `distillation_mode` | str | `"topk_logits"` | One of `"sampled_token"`, `"topk_logits"`, `"full_logits"` |
 | `distillation_alpha` | float | `0.5` | Weight blending CE loss vs. distillation loss |
-| `distillation_topk` | int | `100` | Number of teacher logits retained for `topk_logits` mode |
+| `distillation_topk` | int | `5` (via config-backfill from `train.distillation_topk`) | Number of teacher logits retained for `topk_logits` mode |
 | `teacher_update_rate` | float | `0.05` | EMA teacher update rate for live/EMA teacher modes |
 | `teacher_sync_steps` | int | `1` | Optimizer-step interval for synchronizing the live/EMA teacher |
 | `generate_from_teacher` | bool | `False` | Use the privileged-context teacher prompt for rollout generation instead of the plain student prompt |
 | `num_generations` | int | `8` | Sampled generations per example |
 | `max_prompt_length` | int | `512` | Maximum prompt length used for SDFT rollouts |
 | `max_completion_length` | int | `256` | Max generated completion length |
-| `temperature` | float | `1.0` | Rollout sampling temperature |
-| `top_p` / `top_k` | float / int | `1.0` / `0` | Rollout sampling controls |
+| `temperature` | float | `3.0` (via config-backfill from `train.temperature`) | Rollout sampling temperature |
+| `top_p` / `top_k` | float / int | `0.95` / `0` (via config-backfill) | Rollout sampling controls |
 | `repetition_penalty` | float | `1.0` | Rollout repetition penalty |
 | `generation_batch_size` | int/None | `None` | Batch size used for rollout generation |
 | `steps_per_generation` | int/None | `None` | Reuse a rollout batch for this many optimizer steps |
@@ -873,7 +867,7 @@ LoRA: `backend="trl"` fine-tunes every weight and puts no adapter on the model, 
 
 ## Backend Selection
 
-AlignTune has TRL, Unsloth and ES backends. `backend="auto"` (the default) picks one; a backend you name is the one that runs, and raises an error if it cannot.
+AlignTune has TRL, Unsloth and ES backends. `create_sft_trainer` and `create_rl_trainer` default to `backend="auto"`, which picks TRL or Unsloth; a backend you name is the one that runs, and raises an error if it cannot.
 
 | Backend | Description | Availability |
 |---------|-------------|--------------|
@@ -894,7 +888,7 @@ trainer = create_sft_trainer(..., backend="trl")
 trainer = create_rl_trainer(..., backend="unsloth", algorithm="grpo")
 ```
 
-**Note**: When TRL is selected, Unsloth is disabled to prevent interference. GSPO algorithm is TRL-only. See [Unsloth Compatibility](unsloth_compatibility.md) for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against `trl==1.7.1` + `unsloth==2026.7.2` (the pin is now `trl==1.15.0`).
+**Note**: When TRL is selected, Unsloth is disabled to prevent interference. See [Unsloth Compatibility](unsloth_compatibility.md) for a full per-algorithm breakdown of TRL-vs-Unsloth issues found and fixed against `trl==1.7.1` + `unsloth==2026.7.2` (the pin is now `trl==1.15.0`).
 
 ---
 
@@ -958,7 +952,7 @@ trainer = create_rl_trainer(
 - Reward model configuration supports three modes: pretrained HF, pretrained local, or custom trained
 - DPO evaluation is optional and controlled by `dpo_eval_enabled`
 - Sample logging is optional for monitoring generation quality during training
-- **Split strings must be plain split names** (`"train"`), not HF slice notation (`"train[:N]"`): use `max_samples` for row limits instead
+- A split string may carry HF slice notation (`"train[:N]"`); the data manager keeps the base split name. `max_samples` is the other way to limit rows
 - Many algorithm-specific "advanced" knobs are only reachable via `config.train.extra_params={...}` rather than a first-class `TrainingConfig` field, this doc flags every case found so far, but if a parameter you expect to work silently has no effect, check whether it needs `extra_params` instead
 
 ---

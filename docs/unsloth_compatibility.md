@@ -143,9 +143,8 @@ aligntune train --model microsoft/DialoGPT-medium --dataset tatsu-lab/alpaca --b
 
 | Backend | Speed | Memory | Compatibility |
 |---------|-------|--------|---------------|
-| Unsloth | faster | 80% less | Requires specific setup |
+| Unsloth | faster | lower | Requires specific setup |
 | TRL | Standard | Standard | Universal |
-| Legacy | Standard | Standard | Universal |
 
 ## Diagnostic Commands
 

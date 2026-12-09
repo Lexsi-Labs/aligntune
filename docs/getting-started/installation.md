@@ -44,7 +44,7 @@ models. Heavier or platform-specific packages are extras you add when you need t
 | `aligntune[wandb]` | `wandb` | Weights & Biases logging |
 | `aligntune[tokenizer]` | `PyICU` | Unicode script checks when extending SentencePiece tokenizers (needs the system ICU headers) |
 | `aligntune[unsloth]` | `xformers`, `diffusers` | The Unsloth backend's optional packages (Linux/Windows x86_64); Unsloth itself is a second step, see [Unsloth](#unsloth) |
-| `aligntune[all]` | all of the above | The previous full install |
+| `aligntune[all]` | the `vllm`, `eval`, `wandb`, `tokenizer` and `unsloth` extras | The previous full install |
 
 Combine them with a comma, for example `pip install "aligntune[eval,wandb]"`. `torch` is capped
 below 2.14 in the base install so that Unsloth can import.
@@ -59,7 +59,7 @@ pip install uv
 uv pip install -e .
 ```
 
-`mergekit` (model merging, notebooks 35-42) is included and installs with the
+`mergekit` (model merging, notebooks `35_merge_models` and `42_merge_peft_direct_lora`) is included and installs with the
 single `pip install -e .` / `uv pip install -e .` above, as does CuratorKIT (data
 curation). `aligntune[curation]` adds CuratorKIT's remaining connectors.
 
@@ -149,16 +149,17 @@ aligntune info
 - `datasets` - HuggingFace Datasets
 - `torch` - PyTorch
 - `numpy`, `pandas` - Data processing
+- `scikit-learn` - Evaluation metrics
+- `tensorboard` - TensorBoard logging
 - `pyyaml` - Configuration management
 - `tqdm` - Progress bars
 
 ### Optional Dependencies
 
 - `wandb` - Weights & Biases logging (`aligntune[wandb]`)
-- `tensorboard` - TensorBoard logging
 - `lm-eval` - Language model evaluation (`aligntune[eval]`)
-- `scikit-learn` - Evaluation metrics
-- `seqeval` - Sequence evaluation
+- `vllm` - vLLM generation (`aligntune[vllm]`)
+- `PyICU` - Unicode script checks for tokenizer extension (`aligntune[tokenizer]`)
 
 ## GPU Setup
 
@@ -181,9 +182,10 @@ print(f"CUDA device: {torch.cuda.get_device_name(0) if torch.cuda.is_available()
 
 ## Unsloth Setup
 
-Install Unsloth as shown in [Unsloth](#unsloth) above. Once installed, it is used
-automatically when a CUDA-capable GPU is available; otherwise AlignTune falls
-back to the TRL backend.
+Install Unsloth as shown in [Unsloth](#unsloth) above. With `backend="auto"` (the
+default of `create_sft_trainer` and `create_rl_trainer`), Unsloth is used when it
+is installed and a CUDA-capable GPU is available, and the run uses TRL otherwise.
+`backend="unsloth"` raises an error when Unsloth cannot be used.
 
 ### Verify Unsloth
 

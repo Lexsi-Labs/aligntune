@@ -24,7 +24,7 @@ AlignTune supports multiple backends for training. Choose the one that best fits
 | **DPO** | Yes | Yes |
 | **PPO** | Yes | Yes |
 | **GRPO** | Yes | Yes |
-| **GSPO** | Yes | No |
+| **GSPO** | Yes | Yes |
 | **DAPO** | Yes | Yes |
 | **Dr. GRPO** | Yes | Yes |
 
@@ -50,7 +50,7 @@ When `backend="auto"`, AlignTune:
 3. Uses TRL if Unsloth is unavailable or incompatible, with a warning
 4. Logs the selected backend and the reason, and records `backend_requested`, `backend_used` and `auto_reason` in `lexsi_provenance.json`
 
-`auto` is the default in the Python factories, YAML configs and the CLI. It uses TRL for a Dory model, a tokenizer Unsloth cannot pad, and, in SFT, for `model.loop.sampling` or `adapter_dropout`, `resume_from_checkpoint` and the task types the Unsloth trainer does not take (anything but `sft`, `pretraining` and `instruction_following`).
+`auto` is the default of `create_sft_trainer` and `create_rl_trainer`, of YAML configs and of the CLI (the distillation and RAFT factories default to `trl`, the ES factory to `es`). It uses TRL for a Dory model, a tokenizer Unsloth cannot pad, and, in SFT, for `model.loop.sampling` or `adapter_dropout`, `resume_from_checkpoint` and the task types the Unsloth trainer does not take (anything but `sft`, `pretraining` and `instruction_following`).
 
 Some models only show at load time that Unsloth cannot load them. `auto` then warns, records `fallback_reason` and loads the model with plain transformers; the trainer class stays the Unsloth one, which trains it through TRL.
 
@@ -62,13 +62,13 @@ from aligntune.core.backend_factory import create_sft_trainer
 trainer = create_sft_trainer(
  model_name="microsoft/DialoGPT-small",
  dataset_name="tatsu-lab/alpaca",
- backend="trl", # or "unsloth" (use unsloth/... model checkpoints with the Unsloth backend)
+ backend="trl", # or "unsloth"
  num_epochs=3,
  batch_size=4,
 )
 ```
 
-Unsloth requires an Unsloth-format checkpoint (e.g. `unsloth/Llama-3.2-1B-Instruct-bnb-4bit`); TRL works with any standard HF checkpoint. No other config changes are needed to switch backends.
+The tests and examples in this repository run standard Hub checkpoints such as `Qwen/Qwen2.5-0.5B-Instruct` on both backends; pre-quantized `unsloth/...` checkpoints (for example `unsloth/Llama-3.2-1B-Instruct-bnb-4bit`) are optional. No other config changes are needed to switch backends.
 
 ## Checking Backend Status
 
@@ -86,7 +86,6 @@ print(f"Unsloth available: {status['unsloth_available']}")
 
 - You're in production and need the most reliable path
 - You don't have a GPU, or don't have Unsloth set up
-- You need the GSPO algorithm (Unsloth doesn't support it)
 
 ### Use Unsloth Backend When:
 

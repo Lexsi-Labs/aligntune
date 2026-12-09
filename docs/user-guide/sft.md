@@ -60,31 +60,17 @@ dataset:
 train:
  epochs: 3
  per_device_batch_size: 4
- learning_rate: 2e-4
+ learning_rate: 0.0002
 
 logging:
  output_dir: "./output"
 ```
 
 ```python
-from aligntune.core.sft.config_loader import SFTConfigLoader
 from aligntune.core.backend_factory import create_sft_trainer
 
-# Load configuration
-config = SFTConfigLoader.load_from_yaml("config.yaml")
-
-# Create trainer from config
-trainer = create_sft_trainer(
- model_name=config.model.name_or_path,
- dataset_name=config.dataset.name,
- backend="trl",
- num_epochs=config.train.epochs,
- batch_size=config.train.per_device_batch_size,
- learning_rate=config.train.learning_rate,
- max_seq_length=config.model.max_seq_length,
- max_samples=config.dataset.max_samples,
- task_type=config.dataset.task_type.value
-)
+# Create trainer from the config file
+trainer = create_sft_trainer(config="config.yaml", backend="trl")
 
 trainer.train()
 ```
@@ -108,11 +94,9 @@ trainer = create_sft_trainer(
     batch_size=4,
     learning_rate=2e-4,
     max_seq_length=1024, # Longer sequences for instructions
-    max_samples=1000,
-    # Column mappings for instruction datasets
-    instruction_column="instruction",
-    response_column="output",
-    input_column="input"
+    max_samples=1000
+    # Alpaca-style columns (instruction, output) are found by name;
+    # for other column names pass column_mapping={"<prompt column>": "prompt", "<answer column>": "completion"}
 )
 
 
@@ -141,8 +125,7 @@ trainer = create_sft_trainer(
  num_epochs=3,
  batch_size=4,
  learning_rate=2e-4,
- max_seq_length=512,
- auto_detect_fields=True # Automatically detect dataset fields
+ max_seq_length=512
 )
 
 trainer.train()
@@ -195,8 +178,8 @@ trainer = create_sft_trainer(
  learning_rate=5e-5,
  max_seq_length=512,
  split="train", # Dataset split
- tokens_column="tokens",
- tags_column="ner_tags",
+ # Columns named "tokens" and "ner_tags" are used by default;
+ # for other names pass column_mapping={"<token column>": "tokens", "<tag column>": "ner_tags"}
  num_labels=9 # Number of NER tag classes
 )
 
@@ -248,8 +231,7 @@ trainer = create_sft_trainer(
  learning_rate=2e-4,
  max_seq_length=2048, # Longer for conversations
  gradient_accumulation_steps=4,
- messages_column="messages",
- chat_template="auto" # Auto-detect chat template
+ chat_template="auto" # Use the tokenizer's own chat template
 )
 
 trainer.train()
@@ -330,8 +312,8 @@ trainer = create_sft_trainer(
  lora_alpha=32, # LoRA alpha
  lora_dropout=0.1,
  # For GPT2 models, use: lora_target_modules=["c_attn", "c_proj"]
- use_gradient_checkpointing=True, # Memory optimization
- use_flash_attention_2=True # Flash Attention (if available)
+ gradient_checkpointing=True, # Memory optimization
+ attn_implementation="flash_attention_2" # Flash Attention, TRL backend (needs the flash_attn package)
 )
 ```
 
@@ -370,16 +352,13 @@ trainer = create_sft_trainer(
  dataset_name="tatsu-lab/alpaca",
  # Dataset settings
  max_samples=1000, # Limit dataset size
- percent=10.0, # Use 10% of dataset
  split="train", # Dataset split
  # Note: For GPT2 models, use backend="trl" as GPT2 is not supported by Unsloth
- # Column mappings
+ # Column mappings: {source column: name the trainer uses}
  column_mapping={
  "instruction": "instruction",
  "output": "response"
  },
- # Field detection
- auto_detect_fields=True, # Auto-detect dataset fields
  dataset_num_proc=4 # Parallel processing
 )
 ```
@@ -434,9 +413,9 @@ Use FP16 or BF16 for faster training:
 trainer = create_sft_trainer(
  model_name="microsoft/DialoGPT-medium",
  dataset_name="tatsu-lab/alpaca",
- # Precision settings (handled automatically by backend)
- # Unsloth uses optimal precision automatically
- # TRL: set fp16=True or bf16=True in training config
+ # Precision is chosen automatically: bf16 if the GPU supports it, else fp16.
+ # To set it yourself: precision="bf16", "fp16" or "fp32"
+ precision="bf16"
 )
 ```
 
@@ -448,7 +427,7 @@ Reduce memory usage during training:
 trainer = create_sft_trainer(
  model_name="meta-llama/Llama-2-7b-hf",
  dataset_name="tatsu-lab/alpaca",
- use_gradient_checkpointing=True, # Enable checkpointing
+ gradient_checkpointing=True, # Enable checkpointing
  activation_offloading=True # Offload activations to CPU
 )
 ```
@@ -458,7 +437,8 @@ trainer = create_sft_trainer(
 ### Basic Evaluation
 
 ```python
-# Evaluate on default validation set
+# Evaluate on the validation split. Pass val_split_ratio=0.1 to create_sft_trainer
+# if the dataset has no validation split: without one there is no eval_loss.
 metrics = trainer.evaluate()
 print(metrics)
 ```
@@ -469,9 +449,10 @@ print(metrics)
 from datasets import load_dataset
 
 # Load evaluation dataset
-eval_dataset = load_dataset("tatsu-lab/alpaca", split="test")
+eval_dataset = load_dataset("tatsu-lab/alpaca", split="train[:100]")
 
-# Evaluate
+# Evaluate. The dataset you pass is used for the quality metrics (eval_rouge1, eval_bleu and so on,
+# for the sft task type); eval_loss and eval_perplexity still come from the trainer's own validation split.
 metrics = trainer.evaluate(eval_dataset=eval_dataset)
 print(f"Loss: {metrics['eval_loss']}")
 print(f"Perplexity: {metrics.get('eval_perplexity', 'N/A')}")
@@ -480,18 +461,19 @@ print(f"Perplexity: {metrics.get('eval_perplexity', 'N/A')}")
 ### Zero-Shot Evaluation
 
 ```python
-# Generate predictions for test prompts
-# Note: Make sure to call trainer.train() or trainer.setup_model() before using predict()
+# Generate responses for test prompts
+# Note: Make sure to call trainer.train() or trainer.setup_model() before generate_samples()
 test_prompts = [
  "What is machine learning?",
  "Explain deep learning",
  "What is NLP?"
 ]
 
-results = trainer.predict(test_prompts)
-for prompt, result in zip(test_prompts, results):
- print(f"Q: {prompt}")
- print(f"A: {result}\n")
+# num_samples defaults to 3: it caps how many of the prompts are used
+results = trainer.generate_samples(custom_prompts=test_prompts)
+for result in results:
+ print(f"Q: {result['prompt']}")
+ print(f"A: {result['response']}\n")
 ```
 
 ## Model Management
@@ -535,8 +517,9 @@ trainer = create_sft_trainer(
  dataset_name="tatsu-lab/alpaca"
 )
 
-# Use for inference
-result = trainer.predict("What is AI?")
+# Load the model, then use it for inference
+trainer.setup_model()
+result = trainer.generate_samples(custom_prompts=["What is AI?"])[0]["response"]
 ```
 
 ## Best Practices
@@ -564,7 +547,7 @@ trainer = create_sft_trainer(
  backend="unsloth",
  peft_enabled=True, # LoRA
  quantization={"load_in_4bit": True}, # 4-bit quantization
- use_gradient_checkpointing=True, # Gradient checkpointing
+ gradient_checkpointing=True, # Gradient checkpointing
  batch_size=1, # Smaller batch size
  gradient_accumulation_steps=8 # Compensate with accumulation
 )
@@ -586,7 +569,6 @@ trainer = create_sft_trainer(
 
 - Start with a subset (`max_samples=1000`) for testing
 - Gradually increase dataset size
-- Use `percent` parameter for quick experiments
 
 ### 6. Sequence Length
 
@@ -617,7 +599,7 @@ trainer = create_sft_trainer(
  dataset_name="tatsu-lab/alpaca",
  batch_size=1, # Reduce batch size
  gradient_accumulation_steps=8, # Increase accumulation
- use_gradient_checkpointing=True, # Enable checkpointing
+ gradient_checkpointing=True, # Enable checkpointing
  quantization={"load_in_4bit": True} # Use quantization
 )
 ```
@@ -659,8 +641,7 @@ trainer = create_sft_trainer(
  column_mapping={
  "instruction": "prompt", # Map custom column names
  "output": "completion"
- },
- auto_detect_fields=False # Disable auto-detection
+ }
 )
 ```
 
@@ -683,6 +664,7 @@ trainer = create_sft_trainer(
  learning_rate=2e-4,
  max_seq_length=1024,
  max_samples=1000,
+ val_split_ratio=0.1, # Hold out 10% so that evaluate() has a validation split
  peft_enabled=True,
  lora_target_modules=["c_attn", "c_proj"], # For GPT2 models
  quantization={"load_in_4bit": True}
@@ -702,7 +684,7 @@ model_path = trainer.save_model()
 print(f"Model saved to: {model_path}")
 
 # Test
-result = trainer.predict("What is machine learning?")
+result = trainer.generate_samples(custom_prompts=["What is machine learning?"])[0]["response"]
 print(f"Prediction: {result}")
 ```
 

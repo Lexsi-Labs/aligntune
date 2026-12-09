@@ -13,11 +13,11 @@ aligntune info
 ```
 
 **Output includes:**
-- AlignTune version
-- Python version
-- Available backends (TRL, Unsloth)
-- GPU information
-- Memory status
+- AlignTune version and author
+- Available trainers
+- Dependency check
+- Backend status
+- Unsloth diagnostics (when Unsloth is unavailable, or with `--verbose`)
 
 ### `aligntune list-backends-cmd`
 
@@ -27,13 +27,25 @@ List all available backends and their current status.
 aligntune list-backends-cmd
 ```
 
-**Shows:**
-- Backend availability
-- Version information
-- GPU compatibility
-- Installation status
+**Shows** each backend with the training types and algorithms it provides.
 
 
+
+### `aligntune evaluate`
+
+Run `lm-eval` benchmark tasks on a Hugging Face model, independently of training. It needs the `lm-eval` package (`pip install "aligntune[eval]"`).
+
+```bash
+aligntune evaluate --model microsoft/DialoGPT-small --task hellaswag --max-samples 100
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--model`, `-m` | required | Model name or path |
+| `--task`, `-t` | `hellaswag` | Task to run; repeat the option for several tasks |
+| `--batch-size` | `1` | Evaluation batch size |
+| `--max-samples` | `0` | Samples per task; `0` means all |
+| `--log-level` | `INFO` | Logging level |
 
 ## Training Commands
 
@@ -50,24 +62,28 @@ aligntune train --help # To get all parameters
 
 #### Required Options
 
+Without `--config`, the model and the dataset are required.
+
 | Option | Description | Example |
 |--------|-------------|---------|
-| `--model` | Model name or path | `--model "microsoft/DialoGPT-small"` |
-| `--dataset` | Dataset name | `--dataset "tatsu-lab/alpaca"` |
-| `--type` | Training type | `--type sft` |
+| `--model`, `-m` | Model name or path | `--model "microsoft/DialoGPT-small"` |
+| `--dataset`, `-d` | Dataset name | `--dataset "tatsu-lab/alpaca"` |
 
 #### Optional Options
 
+Options you leave out take the defaults of `aligntune train`, listed here for SFT runs; RL types differ where noted (see also [Parameters](../PARAMETERS.md)). `aligntune train --help` lists all options.
+
 | Option | Default | Description |
 |--------|---------|-------------|
-| `--backend` | `auto` | Backend to use (trl, unsloth, auto) |
-| `--epochs` | `1` | Number of training epochs |
+| `--type`, `-t` | `sft` | Training type: `sft`, `dpo`, `ppo`, `grpo`, ... |
+| `--backend`, `-b` | `auto` | Backend to use (trl, unsloth, auto) |
+| `--epochs`, `-e` | `3` (`100` for RL types) | Number of training epochs |
 | `--batch-size` | `4` | Batch size per device |
-| `--learning-rate` | `5e-5` | Learning rate |
+| `--lr` | `2e-4` | Learning rate |
 | `--max-length` | `512` | Maximum sequence length |
-| `--output-dir` | `./output` | Output directory |
+| `--output`, `-o` | `./output` | Output directory |
 | `--seed` | `42` | Random seed |
-| `--config` | - | YAML configuration file |
+| `--config`, `-c` | - | YAML configuration file. With `--config` only `--backend`, `--resume` and `--accelerate-config` are read from the command line; other options are ignored |
 | `--resume` | - | Resume an interrupted SFT run (TRL backend) from a checkpoint folder, or `latest` for the newest checkpoint in the output directory. Other training types stop with an error |
 
 #### Examples
@@ -76,7 +92,7 @@ aligntune train --help # To get all parameters
 # Basic SFT training
 aligntune train \
  --model microsoft/DialoGPT-small \
- --dataset tatsu-lab/alpaca \
+ --dataset tatsu-lab/alpaca
 
 # DPO training with specific backend
 aligntune train \
@@ -86,7 +102,7 @@ aligntune train \
  --backend trl \
  --epochs 1 \
  --batch-size 2 \
- --learning-rate 1e-6
+ --lr 1e-6
 
 # Training with configuration file
 aligntune train --config src/aligntune/recipes/configs/dpo/mistral_hhrlhf.yaml
@@ -206,20 +222,21 @@ aligntune advise list-gpus
 
 ### `aligntune merge`
 
-Merge multiple models via mergekit-backed methods (linear, task arithmetic) or a dependency-free LoRA adapter merge.
+Merge multiple models via mergekit-backed methods or a dependency-free LoRA adapter merge. The command is `aligntune merge run`. Repeat `--models` and `--weights` once per model.
 
 ```bash
 # Linear merge
-aligntune merge --method linear \
-    --models org/model-a org/model-b \
-    --output ./merged_linear --weights 0.5 0.5
+aligntune merge run --method linear \
+    --models org/model-a --models org/model-b \
+    --weights 0.5 --weights 0.5 \
+    --output ./merged_linear
 
 # LoRA adapter merge (no mergekit dependency needed)
-aligntune merge --method lora-merge \
+aligntune merge run --method lora-merge \
     --models org/base-model --adapter ./my_lora_adapter --output ./merged_full
 ```
 
-**Methods:** `linear`, `task_arithmetic` (via mergekit) and `lora-merge` (via PEFT).
+**Methods:** `slerp`, `ties`, `dare_ties`, `linear`, `task_arithmetic` (via mergekit) and `lora-merge` (via PEFT). `--density` applies to `ties` and `dare_ties`, `--t` to `slerp`, `--dtype` to all methods.
 
 ## Interactive Training. Aligner
 
@@ -228,9 +245,9 @@ aligntune merge --method lora-merge \
 Start an interactive training session with live metric inspection and hyperparameter adjustment while training runs.
 
 ```bash
-aligntune aligner --config config.yaml
-aligntune aligner --config config.yaml --model gpt2
-aligntune aligner --config config.yaml --no-dashboard
+aligntune aligner aligner --config config.yaml
+aligntune aligner aligner --config config.yaml --model gpt2
+aligntune aligner aligner --config config.yaml --no-dashboard
 ```
 
 ## Export & Verification Commands
@@ -248,17 +265,17 @@ aligntune export ollama ./checkpoint --create
 aligntune export ollama ./model.gguf --name my-model:latest --create
 
 # Upload to the HuggingFace Hub (full weights or adapter-only)
-aligntune export hf_hub ./checkpoint --repo username/my-model
-aligntune export hf_hub ./checkpoint --repo username/my-lora --adapter-only
+aligntune export hf-hub ./checkpoint --repo username/my-model
+aligntune export hf-hub ./checkpoint --repo username/my-lora --adapter-only
 
 # Merge a LoRA adapter into the base model weights
-aligntune export merge_adapter ./checkpoint --output ./merged_model
+aligntune export merge-adapter ./checkpoint --output ./merged_model
+
+# Export an embedding model as a merged folder for vLLM
+aligntune export vllm ./embedding-export --task embedding -o ./served
 ```
 
-**Subcommands:** `gguf`, `ollama`, `hf_hub`, `merge_adapter`
-
-!!! warning "Known issue"
-    In some environments `aligntune export` fails to load with `ImportError: cannot import name 'HfFolder' from 'huggingface_hub'` due to a `huggingface_hub` version mismatch (the command was written against an older API). Pin `huggingface_hub<0.26` or patch the import if you hit this, it is a dependency issue, not a missing feature.
+**Subcommands:** `gguf`, `ollama`, `vllm`, `hf-hub`, `merge-adapter`
 
 ### `aligntune verify-export`
 
@@ -286,14 +303,17 @@ Inspect and generate LoRA adapters.
 
 ```bash
 # Show rank, target modules, and parameter count
-aligntune adapters info ./my_lora_adapter
+aligntune adapters info --adapter ./my_lora_adapter
 
-# Generate a LoRA adapter from a task description (Text2LoRA) or a document (Doc2LoRA)
-aligntune adapters generate --adapter-type text2lora --description "Summarize legal contracts concisely"
-aligntune adapters generate --adapter-type doc2lora --document ./spec.pdf --output ./generated_adapter
+# Generate a LoRA adapter from a task description (Text2LoRA) or a document (Doc2LoRA).
+# Both need a trained hypernetwork checkpoint (.pt) and an output directory.
+aligntune adapters generate --type text2lora --description "Summarize legal contracts concisely" \
+    --hypernet-checkpoint ./hypernet.pt --output ./generated_adapter
+aligntune adapters generate --type doc2lora --document ./spec.pdf \
+    --hypernet-checkpoint ./hypernet.pt --output ./generated_adapter
 ```
 
-**Subcommands:** `info <adapter>`, `generate`
+**Subcommands:** `info`, `generate`
 
 ## Composition Commands
 
@@ -325,7 +345,7 @@ aligntune compose inspect recipes/configs/compositions/full_stack.yaml
 Evaluate models on Indic-language benchmarks (MILU, IndicXTREME, IndicGenBench, Sarvam tasks) across Hindi, Tamil, Bengali, and other scripts.
 
 ```bash
-# Evaluate on all languages and benchmarks
+# Evaluate on the default languages (hi, ta, bn) and all four benchmarks
 aligntune indic-eval run --model meta-llama/Llama-2-7b
 
 # Evaluate specific languages and a specific benchmark
@@ -349,29 +369,19 @@ The CLI supports YAML configuration files for complex training setups:
 # config.yaml
 algo: dpo
 model:
- name_or_path: "microsoft/DialoGPT-medium"
- max_seq_length: 512
+  name_or_path: "microsoft/DialoGPT-medium"
+  max_seq_length: 512
 datasets:
- - name: "Anthropic/hh-rlhf"
- max_samples: 1000
+  - name: "Anthropic/hh-rlhf"
+    max_samples: 1000
 train:
- max_steps: 1000
- learning_rate: 5e-5
- per_device_batch_size: 4
+  max_steps: 1000
+  learning_rate: 5.0e-5
+  per_device_batch_size: 4
 logging:
- output_dir: "./output"
- run_name: "my_experiment"
+  output_dir: "./output"
+  run_name: "my_experiment"
 ```
-
-
-## Error Handling
-
-The CLI provides helpful error messages and suggestions:
-
-- **Model not found**: Lists similar available models
-- **Backend unavailable**: Shows installation instructions
-- **Configuration errors**: Points to specific validation issues
-- **Memory issues**: Suggests batch size adjustments
 
 ## See Also
 

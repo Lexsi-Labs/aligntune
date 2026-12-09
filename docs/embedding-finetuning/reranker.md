@@ -66,7 +66,7 @@ with the same settings in `recipes/configs/embedding/rerank.yaml`.
 
 | field | default | notes |
 |---|---|---|
-| `model_id` | `cross-encoder/ms-marco-MiniLM-L6-v2` | Decision pending, see the end. The recipe uses `BAAI/bge-reranker-v2-m3`. |
+| `model_id` | `cross-encoder/ms-marco-MiniLM-L6-v2` | Small and English, for CI and fixtures. The recipe uses `BAAI/bge-reranker-v2-m3`. |
 | `backend` | `"st"` | `"unsloth"` is refused with the reason (test 4). |
 | `task` | `"rerank"` | The only task. |
 | `loss` | `"mnrl"` | Also `cached_mnrl`, `bce`, `margin_mse`, `lambda`. |

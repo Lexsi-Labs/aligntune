@@ -74,9 +74,14 @@ trainer = create_distill_trainer(
 )
 ```
 
-Core controls are `temperature`, `beta`, `max_prompt_length`,
-`max_completion_length`, `num_generations`, and `generation_batch_size`. Note:
-`alpha` is accepted but not forwarded to the trainer, it has no effect.
+`beta` and `on_policy` always apply. `alpha` is accepted but not forwarded to
+the trainer, it has no effect. `max_prompt_length`, `num_generations`, and
+`generation_batch_size` are not fields of the pinned TRL version's
+`DistillationConfig` and are dropped. `temperature` and `max_completion_length`
+reach the trainer only on the TRL `DistillationTrainer` path, which is used for
+online runs when the Triton kernel and CUDA are available. Offline runs, and
+online runs without that kernel, use TRL's `GKDTrainer`, which AlignTune
+configures with `temperature=1.0` and `max_new_tokens=512`.
 
 For online standard distillation, add:
 

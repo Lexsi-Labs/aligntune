@@ -1,6 +1,6 @@
 # Backends Overview
 
-AlignTune routes training through one of three backends behind a single config format, so switching between them (say, from TRL to Unsloth for speed) doesn't require rewriting your training code.
+AlignTune routes training through one of three main backends behind a single config format, so switching between them (say, from TRL to Unsloth for speed) doesn't require rewriting your training code.
 
 ## Supported Backends
 
@@ -18,13 +18,18 @@ Optimized for memory efficiency and raw speed. Unsloth rewrites backpropagation 
 A gradient-free optimization backend that aligns models without standard backward passes, relying on evolutionary sampling and variation perturbations.
 - **Best for:** Non-differentiable reward scenarios and experimental neuro-evolution experiments.
 - **Identifier:** `backend="es"`
-- As of PR #33, rollout/generation is abstracted behind a `BaseRolloutBackend`
+- Rollout/generation is abstracted behind a `BaseRolloutBackend`
   interface (`core/rollout/`), with two implementations: `HFRolloutBackend`
   (standard `transformers` generation) and `VLLMRolloutBackend` (vLLM-backed,
   ~5-10x faster generation via continuous batching, LoRA-adapter swapping, and
-  PagedAttention). **Note:** the `ESTrainer` itself
-  currently hardcodes `VLLMRolloutBackend`: `HFRolloutBackend` exists and is
-  unit-tested but isn't yet wired in as a selectable option for ES training.
+  PagedAttention). **Note:** `ESTrainer` tries `VLLMRolloutBackend` first and,
+  if vLLM cannot be imported or fails to start, logs a warning and falls back to
+  `HFRolloutBackend`. There is no setting to pick one.
+
+### 4. veRL Backend (optional)
+`backend="verl"` is registered for PPO and GRPO only. It needs the `verl`
+package, which AlignTune does not install (`pip install verl`); without it the
+trainer raises an `ImportError`.
 
 ```python
 from aligntune.core.backend_factory import create_es_trainer
@@ -36,7 +41,7 @@ trainer = create_es_trainer(
     sigma=0.5,
     reward_type="math_correctness",
 )
-trainer.train()  # internally uses VLLMRolloutBackend for generation
+trainer.train()  # generates with VLLMRolloutBackend, or HFRolloutBackend if vLLM is unavailable
 ```
 
 `HFRolloutBackend`/`VLLMRolloutBackend` can also be used standalone for plain

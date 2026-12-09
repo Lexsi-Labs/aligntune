@@ -11,6 +11,9 @@ Only the standard LoRA variant is selected automatically through
 `create_sft_trainer(..., lora_variant=...)`. The standalone tools require their
 own APIs or recipes and are not implicitly injected into every trainer.
 
+Any other `lora_variant` value (for example `"moa"`) is accepted without an error but is not
+read: `PEFTFactory.get_adapter` always builds the standard LoRA adapter.
+
 ## Support Map
 
 | Capability | Location | Factory `lora_variant` | Status / boundary |
@@ -44,8 +47,10 @@ trainer.train()
 
 The tools in this section are experimental. They have standalone smoke
 tests and reference recipes, but they are not automatically integrated into
-the SFT/RL trainer pipeline. Doc2LoRA currently uses a placeholder chunk
-embedding path unless a production embedding implementation is supplied.
+the SFT/RL trainer pipeline. Doc2LoRA does not embed the document yet:
+`DocToLoRA._embed_chunks` returns random vectors (it ignores the
+`embedding_model` argument), so the generated weights do not depend on the
+document text, only on the number of chunks and the pooling strategy.
 
 ### Mixture of Adapters (MoA)
 
@@ -73,9 +78,11 @@ A full SFT run wired with 4 experts / top-2 gating is available as a shipped rec
 
 ### Text2LoRA & Doc2LoRA
 
-Training-free adapter generation: a hypernetwork maps a task-description embedding (Text2LoRA)
-or a chunked-and-pooled long document (Doc2LoRA) directly to LoRA A/B matrices, no per-task
-LoRA training loop required. Useful for per-tenant or per-document adapters generated on demand.
+Adapter generation without a per-task training loop: a hypernetwork maps a task-description
+embedding (Text2LoRA) or a chunked-and-pooled long document (Doc2LoRA) to LoRA A/B matrices.
+`TextToLoRATrainer` is the meta-training loop (see the recipes below). Note that
+`TextToLoRAHypernet.forward` multiplies every generated B matrix by zero, so in the current
+code the generated B matrices are always zero and the generated adapter is a no-op.
 
 ```python
 import torch

@@ -70,7 +70,7 @@ with the same settings in `recipes/configs/embedding/sparse_retrieval.yaml`.
 
 | field | default | notes |
 |---|---|---|
-| `model_id` | `distilbert/distilbert-base-uncased` | Decision pending, see below. Any `*ForMaskedLM` base or published SPLADE checkpoint. |
+| `model_id` | `distilbert/distilbert-base-uncased` | Any `*ForMaskedLM` base or published SPLADE checkpoint. |
 | `backend` | `"st"` | Plain Sentence Transformers. `"unsloth"` is refused with the reason. |
 | `sparse_head` | `"splade"` | `"csr"` asks for mean pooling + `SparseAutoEncoder`, trained with `CSRLoss` (optional; unit-tested only). |
 | `query_regularizer_weight`, `document_regularizer_weight` | `5e-5`, `3e-5` | SpladeLoss FLOPS weights (lambda_q, lambda_d), the values of Sentence Transformers' documentation examples. Larger values give sparser vectors. |
@@ -133,8 +133,9 @@ provenance (`lexsi_provenance.json`, no absolute paths) and
 max_seq_length, prompts, `max_active_dims`, base revision).
 `SparseEmbeddingTrainer.load_export(path)` reloads it; the tests and every
 real run check that reloaded query and document vectors match within 1e-5 at
-float32. The export is a full model, so `merged` changes nothing, and
-`load_export` refuses an adapter directory.
+float32. The export is a full model, so `export(merged=True)` raises
+`ValueError` (there is no adapter to merge), and `load_export` refuses an
+adapter directory.
 
 ### CPU, MPS, LoRA, Unsloth
 

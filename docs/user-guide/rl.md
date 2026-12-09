@@ -155,12 +155,13 @@ trainer.train()
 
 ```python
 def load_training_texts():
-    """Load training texts for reward model training."""
-    return [
+    """Load training texts for reward model training (at least 10 are required)."""
+    texts = [
         "This is a helpful and informative response that addresses the question clearly.",
         "I'm not sure about this answer.",
         "This response is clear, concise, and well-structured.",
     ]
+    return texts * 4  # 12 texts; use your own domain texts in practice
 
 trainer = create_rl_trainer(
     model_name="unsloth/Llama-3.2-1B-Instruct-bnb-4bit",
@@ -228,8 +229,9 @@ trainer.train()
 
 GRPO-family trainers share this configuration surface:
 
-- `reward_functions` and `reward_function_weights` are required for GRPO
-  training.
+- At least one reward is required for GRPO training: pass `reward_functions`
+  (registry names) or `rewards`. `reward_function_weights` is optional and
+  defaults to 1.0 for each function.
 - `num_generations` controls the number of completions sampled per prompt and
   must be compatible with the effective training batch size.
 - `max_completion_length`, `temperature`, and `top_p` control rollout
@@ -367,17 +369,17 @@ GBMPO inherits the shared GRPO parameters. Its additional controls are:
 - `gbmpo_l2_coefficient`: strength of the added L2 regularization term.
 
 For `l2` and `prob_l2`, set `beta=0.0` to disable the separate KL term. The
-factory makes a tiny compatibility adjustment internally because the parent
-TRL GRPO trainer expects a nonzero beta value. If `gbmpo_divergence_type` is
+trainer then sets `beta` to `1e-10` because the parent TRL GRPO
+trainer expects a nonzero beta value. If `gbmpo_divergence_type` is
 omitted, the factory defaults to `"l2kl"`.
 
 See [GBMPO](../algorithms/gbmpo.md) for the full divergence variant table.
 
 ### 8. Counterfactual GRPO (C-GRPO)
 
-Extends GRPO with a baseline-swapping penalty that neutralizes reward hacking (e.g. length hacking) without an explicit length penalty. Available on both backends.
+Extends GRPO with counterfactual token weighting: spans of the reasoning (arithmetic expressions and sentences) are masked one at a time, the drop in the log-probability of the answer that follows is measured, and each token's loss is scaled by that importance. Weights run from `min_weight` to `boost_factor`, and the answer region gets `answer_weight`. Available on both backends.
 
-**Use Cases:** GRPO training converges to models that exploit the reward (e.g. abnormally long responses) for a higher score.
+**Use Cases:** completions that reason step by step before a final answer (the answer region is found by a marker such as `Final Answer` or `####`). If no reward is configured, the trainer falls back to a default set of registry rewards (length, sentiment, safety, diversity, fluency), so pass your own for real runs.
 
 ```python
 trainer = create_rl_trainer(
@@ -402,9 +404,13 @@ trainer = create_rl_trainer(
     dataset_name="openai/gsm8k",
     algorithm="pace",
     backend="trl",  # also available with backend="unsloth"
+    reward_functions=["math_correctness"],
+    reward_function_weights=[1.0],
 )
 trainer.train()
 ```
+PACE needs at least one reward. It does not stop when none is configured: every completion is scored 0 and nothing is learned.
+
 See [PACE](../algorithms/pace.md) for the curriculum/baseline parameter table.
 
 ### 10. Online-DPO
@@ -575,7 +581,7 @@ See [ORPO](../algorithms/orpo.md) for full configuration.
 
 **Use TRL when:**
 - Need maximum compatibility
-- Need vLLM-backed rollout (`rollout_backend='vllm'`), which is TRL-only. SGLang rollout (`'sglang'`) works with both backends for GRPO, GSPO, DAPO, Dr.GRPO, GBMPO and counterfactual GRPO (not PACE).
+- Need vLLM-backed rollout (`rollout_backend='vllm'`), which is TRL-only, applies to GRPO, GSPO, DAPO, Dr.GRPO and GBMPO, and needs `ALIGNTUNE_ENABLE_VLLM=1` in the environment before `aligntune` is imported. SGLang rollout (`'sglang'`) works with both backends for GRPO, GSPO, DAPO, Dr.GRPO, GBMPO and counterfactual GRPO (not PACE).
 - Working with standard models
 - Want the most-tested training path
 
@@ -594,7 +600,7 @@ trainer = create_rl_trainer(
 - Need faster training
 - Working with large models
 - Need memory efficiency
-- Training PPO, DPO, GRPO, GSPO, DAPO, or Dr. GRPO
+- Training any algorithm in this guide: each one is registered for both backends
 
 ```python
 trainer = create_rl_trainer(
@@ -723,7 +729,7 @@ trainer = create_rl_trainer(
  backend="unsloth",
  # Custom reward model training
  train_custom_reward_model=True,
- reward_training_texts=training_texts,
+ reward_training_texts=training_texts,  # a list of at least 10 texts
  reward_functions=["length", "sentiment", "safety"],
  reward_function_weights=[0.3, 0.4, 0.3],
  reward_training_base_model="microsoft/DialoGPT-medium",
@@ -731,11 +737,13 @@ trainer = create_rl_trainer(
 )
 ```
 
+Give exactly one reward source: `reward_model_name`, `reward_model_path` or `train_custom_reward_model=True`. More than one raises `ValueError`, and a `reward_model_path` that does not exist raises `FileNotFoundError`. If you give none of them and no `reward_functions` or `rewards` either, the factory uses `model_name` itself as the reward model (not for `online_dpo`).
+
 ## Advanced Features
 
 ### Model Family Consistency (PPO)
 
-AlignTune automatically checks that all models in PPO training belong to the same family:
+Keep the policy, reward and value models of a PPO run in one model family. AlignTune does not enforce this: for `algorithm="ppo"` the factory only prints a reminder, and a mixed set is accepted when the trainer is created. The TRL PPO trainer uses one tokenizer, the policy's, for every model; the Unsloth PPO trainer re-encodes the text for a reward model that has a different tokenizer.
 
 ```python
 # Correct: All Qwen models
@@ -745,7 +753,7 @@ trainer = create_rl_trainer(
  reward_model_name="Skywork/Skywork-Reward-V2-Qwen3-0.6B"
 )
 
-# Error: Mixed families
+# Not recommended: mixed families (accepted, not checked)
 trainer = create_rl_trainer(
  model_name="Qwen/Qwen3-0.6B",
  algorithm="ppo",
@@ -786,37 +794,41 @@ trainer = create_rl_trainer(
 
 ## Evaluation
 
-### Basic Evaluation
+### Evaluation During Training
+
+The TRL and Unsloth trainers evaluate while they train. When the run has an evaluation split (for example through `val_split_ratio`), set `eval_strategy` and `eval_steps` to control how often:
 
 ```python
-# Evaluate on validation set
-metrics = trainer.evaluate()
-print(metrics)
+trainer = create_rl_trainer(
+ model_name="Qwen/Qwen3-0.6B",
+ dataset_name="Anthropic/hh-rlhf",
+ algorithm="dpo",
+ val_split_ratio=0.1,
+ eval_strategy="steps",
+ eval_steps=100,
+)
+trainer.train()
 ```
 
-### Custom Evaluation
+### `trainer.evaluate()`
+
+`evaluate()` is not a general after-training evaluation call for RL trainers. Only the Unsloth GRPO and Unsloth PPO trainers define their own. Every other RL trainer uses the base-class `evaluate()`, which returns an empty dictionary unless an RL evaluator was attached. No trainer uses an `eval_dataset` argument: evaluation data is the split loaded for the run. RL trainers have no `predict()` method. For standalone evaluation of a saved model see the [Evaluation Guide](evaluation.md).
+
+### Generating From the Trained Model
 
 ```python
-from datasets import load_dataset
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
-eval_dataset = load_dataset("Anthropic/hh-rlhf", split="test")
-metrics = trainer.evaluate(eval_dataset=eval_dataset)
+model_path = trainer.save_model()
+tokenizer = AutoTokenizer.from_pretrained(model_path)
+model = AutoModelForCausalLM.from_pretrained(model_path)
+
+inputs = tokenizer("What is machine learning?", return_tensors="pt")
+output = model.generate(**inputs, max_new_tokens=64)
+print(tokenizer.decode(output[0], skip_special_tokens=True))
 ```
 
-### Zero-Shot Evaluation
-
-```python
-# Generate predictions
-prompts = [
- "What is machine learning?",
- "Explain deep learning"
-]
-
-results = trainer.predict(prompts)
-for prompt, result in zip(prompts, results):
- print(f"Q: {prompt}")
- print(f"A: {result}\n")
-```
+`save_model()` returns the output folder. With LoRA it holds the adapter, which `from_pretrained` loads when `peft` is installed.
 
 ## Best Practices
 
@@ -825,11 +837,11 @@ for prompt, result in zip(prompts, results):
 - **DPO**: Start here for preference alignment, simpler setup
 - **PPO**: Use for custom rewards, complex scenarios
 - **GRPO**: Multi-criteria optimization
-- **GSPO**: Sequential learning (TRL only)
+- **GSPO**: Sequence-level importance sampling for long completions
 
 ### 2. Backend Selection
 
-- **TRL**: Maximum compatibility, GSPO support
+- **TRL**: Maximum compatibility, vLLM rollout
 - **Unsloth**: Faster training (Faster), memory efficient
 
 ### 3. Reward Models
@@ -892,7 +904,7 @@ trainer = create_rl_trainer(
 model_name="Qwen/Qwen3-0.6B"
 reward_model_name="Skywork/Skywork-Reward-V2-Qwen3-0.6B"
 
-# Wrong
+# Avoid: not checked by AlignTune
 model_name="Qwen/Qwen3-0.6B"
 reward_model_name="meta-llama/Llama-2-7b-hf" # Different family!
 ```
@@ -942,7 +954,6 @@ trainer = create_rl_trainer(
 )
 
 trainer.train()
-metrics = trainer.evaluate()
 model_path = trainer.save_model()
 ```
 

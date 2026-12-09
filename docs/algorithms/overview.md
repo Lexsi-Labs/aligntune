@@ -19,7 +19,7 @@ AlignTune supports a comprehensive set of Reinforcement Learning algorithms for 
 
     ---
 
-    DPO run iteratively inside an active-learning loop against a reward model.
+    DPO on completion pairs generated during training and ranked by a reward model or reward functions.
 
     <span class="chip-row"><span class="chip chip-trl">TRL</span><span class="chip chip-unsloth">Unsloth</span></span>
 
@@ -56,7 +56,7 @@ AlignTune supports a comprehensive set of Reinforcement Learning algorithms for 
 
     ---
 
-    Thin GRPO subclass: decoupled clip / dynamic sampling loss variant.
+    Thin GRPO subclass: sets `loss_type='dapo'` (loss normalized by the number of active tokens).
 
     <span class="chip-row"><span class="chip chip-trl">TRL</span><span class="chip chip-unsloth">Unsloth</span></span>
 
@@ -72,7 +72,7 @@ AlignTune supports a comprehensive set of Reinforcement Learning algorithms for 
 
     ---
 
-    Mirror-descent trust-region updates on top of GRPO-style grouped sampling.
+    GRPO loss plus an L2 penalty between policy and reference log-probabilities (or probabilities).
 
     <span class="chip-row"><span class="chip chip-trl">TRL</span><span class="chip chip-unsloth">Unsloth</span></span>
 
@@ -80,7 +80,7 @@ AlignTune supports a comprehensive set of Reinforcement Learning algorithms for 
 
     ---
 
-    Baseline-swapping penalty that neutralizes reward hacking (e.g. length hacking).
+    GRPO with per-token loss weights from counterfactual span masking (built-in math/code reward).
 
     <span class="chip-row"><span class="chip chip-trl">TRL</span><span class="chip chip-unsloth">Unsloth</span></span>
 
@@ -170,7 +170,7 @@ AlignTune supports a comprehensive set of Reinforcement Learning algorithms for 
 - You want multi-criteria optimization without a separate critic model
 - You're working with group-based preferences/relative scoring
 - You need memory-efficient RL (no value model required)
-- *Note:* Use **GSPO** for sequential tasks, **DAPO** for dynamic sampling, **Dr. GRPO** to avoid biases, **GBMPO** for mirror-descent updates, or **PACE** for baseline optimization.
+- *Note:* Use **GSPO** for sequence-level importance weights, **DAPO** or **Dr. GRPO** for their length-bias-free loss normalizations, **GBMPO** for an extra L2 pull toward the reference policy, **C-GRPO** for token weights from counterfactual span masking, or **PACE** for a per-prompt reward baseline.
 
 ### When to Use ORPO
 **Use ORPO when:**

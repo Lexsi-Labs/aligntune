@@ -23,7 +23,7 @@
 
 ### Requirements
 
-- Python 3.12+
+- Python 3.11 or higher
 - PyTorch 2.11 to 2.13
 - CUDA-compatible GPU (recommended for faster training)
 

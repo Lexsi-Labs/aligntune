@@ -44,7 +44,7 @@ pip install -e .
 | `aligntune[wandb]` | Weights & Biases logging |
 | `aligntune[tokenizer]` | `PyICU`, for script checks when extending SentencePiece tokenizers (needs the ICU headers) |
 | `aligntune[curation]` | CuratorKIT's remaining connectors |
-| `aligntune[all]` | All of the above and the Unsloth extra |
+| `aligntune[all]` | The `vllm`, `eval`, `wandb`, `tokenizer` and `unsloth` extras (not `curation`) |
 
 Unsloth is optional and not shipped with AlignTune. On Linux with CUDA, install it in two steps:
 

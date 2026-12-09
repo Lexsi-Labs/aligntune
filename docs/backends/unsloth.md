@@ -17,7 +17,7 @@ The **Unsloth Backend** provides optimized training with significant speed impro
 - **GPU Optimized**: CUDA-specific optimizations
 - **LoRA/QLoRA**: Automatic PEFT configuration
 - **GPU Required**: Needs CUDA-capable GPU
-- **Limited**: Some algorithms not supported
+- **Same algorithms as TRL**: every SFT and RL algorithm is registered on both backends
 
 ---
 
@@ -102,7 +102,7 @@ trainer.train()
 
 ## Algorithm Support
 
-Unsloth backend supports most algorithms:
+Unsloth backend supports every SFT and RL algorithm TRL does:
 
 | Algorithm | Support | Notes |
 |-----------|---------|-------|
@@ -119,6 +119,7 @@ Unsloth backend supports most algorithms:
 | PACE | Yes | Full support |
 | ORPO | Yes | Full support |
 | SPIN | Yes | Full support |
+| Distillation, SDFT | Yes | Full support |
 
 See the [Backend Support Matrix](../compatibility/backend-matrix.md) for the
 full TRL/Unsloth comparison.
@@ -234,7 +235,7 @@ See [Troubleshooting Guide](../user-guide/troubleshooting.md) and [Unsloth Compa
 |---------|---------|-----|
 | Speed | faster | Baseline |
 | Memory | Less memory | Baseline |
-| Algorithm Support | Most | All |
+| Algorithm Support | Every SFT and RL algorithm | Every SFT and RL algorithm |
 | CPU Support | No | Yes |
 | GPU Required | Yes | No |
 

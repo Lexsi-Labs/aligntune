@@ -16,7 +16,7 @@ set**, it is not inferred from `teacher_model` alone:
 
 | Method | How it's selected | TRL config class |
 |---|---|---|
-| **Standard** | default (nothing below set) | `trl.experimental.distillation.DistillationConfig` |
+| **Standard** | default (nothing below set) | `DistillationConfig` from `trl` (`trl.experimental.distillation` on older trl); `trl.experimental.gkd.GKDConfig` when the resolved `lmbda` is not 1.0 on a trl whose `DistillationConfig` has no `lmbda` field |
 | **SDFT** | `teacher_model_kind` set | `trl.experimental.sdft.SDFTConfig`: its own experimental trainer, not `SFTConfig`-based despite the name |
 
 For datasets whose hint is not already named `privileged_context`, pass a
@@ -27,8 +27,10 @@ For datasets whose hint is not already named `privileged_context`, pass a
 
 - **Standard**: `alpha` is accepted but not forwarded to the trainer, see the
   `alpha` row in [Distillation Parameters](../PARAMETERS.md#distillation-parameters).
-- **Standard**: the underlying TRL `lmbda` field remains available for
-  compatibility but is not part of the recommended API; use `on_policy` instead.
+- **Standard**: `on_policy` is the public switch (`True` resolves to `lmbda=1.0`,
+  `False` to `0.0`); an explicit `lmbda` overrides it. The newer stable TRL
+  `DistillationConfig` has no `lmbda` field and trains purely on-policy, so
+  `lmbda` other than 1.0 is routed to `trl.experimental.gkd`.
 - **Standard (`backend="unsloth"`)**: experimental, can improve
   throughput, but has additional model-loading and on-policy generation
   caveats documented in the parameter reference.

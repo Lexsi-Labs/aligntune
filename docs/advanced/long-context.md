@@ -126,12 +126,15 @@ override needed): see `recipes/configs/sft/mistral_7b_32k_sliding_window.yaml`.
 
 ## Sequence packing & attention overrides
 
-- **Sequence Packing** (`DocumentPacker`): efficient batch compilation via
-  `pack_sequences_best_fit`, drastically reducing zero-padding when stacking many
-  variable-length conversations/documents.
-- **Attention Overrides**: `LongContextAttentionHelper` auto-detects the best available
-  attention implementation (`flash_attention_2` → `sdpa` → `eager`) and patches it to respect
-  sequence-packing boundaries correctly.
+- **Document packing** (`DocumentPacker` in `aligntune.core.long_context`):
+  `pack_documents` concatenates documents back-to-back (EOS-separated when
+  `eos_between_docs=True`) into fixed-length chunks, and `pack_with_stride`
+  builds overlapping chunks, so a long-context SFT run does not waste tokens on padding.
+- **Attention selection** (`LongContextAttentionHelper.get_attn_implementation`):
+  returns the best `attn_implementation` available in the current environment
+  (`flash_attention_2` if `flash_attn` imports, else `sdpa`, else `eager`) as
+  keyword arguments for `from_pretrained`. It only inspects the environment; it does not patch
+  the attention code.
 
 ## Notebooks
 

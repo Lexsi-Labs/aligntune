@@ -74,8 +74,9 @@ The exported `lexsi_provenance.json` is portable. `inputs` holds
 card records one) and for the train and eval datasets (name, local sources by
 basename, `split`, `rows`, `columns`, and a row-content `sha256`). `params`
 holds the embedding configuration (task, loss, LoRA and 4-bit settings),
-`merged` and `loss_class`; `dependencies` lists the installed versions of
-torch, transformers, sentence-transformers, peft, unsloth and datasets. Local
+`merged`, `loss_class` and `dependencies`, the installed versions of
+torch, transformers, sentence-transformers, peft and datasets (plus unsloth
+for `backend="unsloth"`). Local
 paths are written relative to the export directory, or as basenames when
 outside it, so the manifest has no absolute machine paths.
 

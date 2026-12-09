@@ -1,13 +1,13 @@
 # Counterfactual GRPO (C-GRPO)
 
-Counterfactual GRPO extends standard Group Relative Policy Optimization by incorporating explicit counterfactual analysis across the generative group.
+Counterfactual GRPO keeps GRPO's group-relative advantages and changes how the policy-gradient loss is spread over the tokens of each completion, using counterfactual span masking.
 
 ## Overview
 
-In traditional GRPO, rewards are normalized within an independently generated group of responses. Counterfactual GRPO introduces a baseline swapping penalty to determine what the reward *would have been* under different stylistic counterfactuals, effectively neutralizing superficial hacking (like length hacking) without needing an explicit length-penalty.
+For each sampled completion, the trainer finds spans in the reasoning (arithmetic steps and sentences, before the final answer), masks each span in turn, and measures how much the model's probability of the remaining reasoning tokens drops. A span whose removal costs more is more important. Importances are mapped to per-token loss weights between `min_weight` and `boost_factor`, the final-answer region gets `answer_weight`, and the weights are multiplied into the per-token loss. With `enable_gradient_conservation` (the default through the factory) the weights are normalized to mean 1, so the gradient is redistributed over tokens rather than scaled up. The reward and the advantages are the ones GRPO computes; only the per-token weighting changes.
 
 ### When to use C-GRPO?
-- When your standard GRPO training results in models that exploit the reward (e.g., generating incredibly long responses to gain higher scores).
+- When you train on math (GSM8K-style) or code (MBPP-style) tasks and want the policy-gradient weight concentrated on the reasoning spans that the answer depends on.
 
 ## Configuration
 
@@ -51,14 +51,21 @@ Use a supported math or code dataset with the answer/test fields needed by the
 selected task. A generic conversational preference dataset is not an
 equivalent input for this trainer.
 
+The task is chosen from the dataset name (case does not matter): a name containing `mbpp` selects the code task, and one containing `gsm8k` or `math` selects the math task. The code task exists on the TRL backend only: the Unsloth trainer scores numeric answers and treats names containing `gsm8k`, `math` or `metamath` as math datasets.
+
 The counterfactual weighting controls (`boost_factor`, `min_weight`,
 `max_spans`, `answer_weight`, and `weighting_mode`) modify the policy-gradient
-weights after the built-in reward is computed.
+weights after the built-in reward is computed. `weighting_mode` is one of
+`"counterfactual"` (the default), `"random"` (random importances, a control),
+`"inverted"` (importances inverted, an ablation) and `"vanilla"` (all tokens
+weighted equally, plain GRPO). When it is not given, the older `random_importance`,
+`invert_importance` and `method_name="baseline"` options select the mode.
 
 ### Configuration Options
 
-Subclasses the full GRPO trainer, so it inherits every parameter on the
-[GRPO page](grpo.md#configuration-parameters), plus:
+This is its own trainer class (a custom subclass of TRL's `GRPOTrainer`), not a subclass of AlignTune's GRPO trainer. It uses
+the parameters on the [GRPO page](grpo.md#configuration-parameters) that map to TRL's `GRPOConfig`, with
+one different default: `loss_type` is `'dapo'` unless set. Reward-function parameters do not apply (see above). It adds:
 
 --8<-- "docs/PARAMETERS.md:counterfactual-grpo"
 

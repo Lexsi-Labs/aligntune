@@ -40,33 +40,29 @@ This guide helps you resolve common issues when using AlignTune.
 
 3. **Run Diagnostics**:
  ```bash
- aligntune diagnose
+ aligntune diagnose system
  ```
 
 ### Backend Interference
 
 **Error**: Unsloth patches interfering with TRL backend
 
-**Cause**: Importing `BackendType` enum triggers Unsloth loading
+**Cause**: Once Unsloth is imported (by an earlier `backend="unsloth"` trainer, or by your own
+`import unsloth`), it patches TRL classes for the rest of the process. AlignTune itself imports
+Unsloth lazily, so importing `create_rl_trainer` or `BackendType` does not load it.
 
-**Solution**: Use string-based backend selection
+**Solution**: Select the backend explicitly. `backend="trl"` puts the factory in TRL-only mode, so
+Unsloth is not imported for that trainer. Run TRL and Unsloth jobs in separate processes.
 
 ```python
-# CORRECT - String-based selection
 from aligntune.core.backend_factory import create_rl_trainer
 
 trainer = create_rl_trainer(
  model_name="Qwen/Qwen3-0.6B",
  dataset_name="Anthropic/hh-rlhf",
  algorithm="dpo",
- backend="trl" # Use string, not BackendType enum
+ backend="trl"
 )
-```
-
-```python
-# AVOID - Importing BackendType causes Unsloth interference
-from aligntune.core.backend_factory import create_rl_trainer, BackendType
-# This import triggers Unsloth loading even when using TRL backend
 ```
 
 ---
@@ -75,7 +71,7 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 ### CUDA Out of Memory (OOM)
 
-**Error**: `RuntimeError: CUDA out of memory`
+**Error**: `torch.cuda.OutOfMemoryError: CUDA out of memory`
 
 **Solutions**:
 
@@ -146,7 +142,7 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 3. **Check Compatibility**:
  ```bash
- aligntune diagnose
+ aligntune validate system
  ```
 
 ---
@@ -161,13 +157,13 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 1. **Validate Configuration**:
  ```bash
- aligntune validate config.yaml
+ aligntune validate config config.yaml
  ```
 
 2. **Check Required Parameters**:
  - `model_name`: Must be a valid HuggingFace model ID
  - `dataset_name`: Must be a valid HuggingFace dataset ID
- - `algorithm`: Must be one of: `dpo`, `ppo`, `grpo`, `gspo`, `dapo`, `drgrpo`, `gbmpo`, `counterfact_grpo`, `pace`
+ - `algorithm`: Must be one of: `dpo`, `online_dpo`, `ppo`, `grpo`, `gspo`, `dapo`, `drgrpo`, `gbmpo`, `counterfact_grpo`, `pace`, `orpo`, `spin`
 
 3. **Check Parameter Types**:
  ```python
@@ -183,7 +179,7 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 ### Missing Required Parameters
 
-**Error**: `ValueError: Missing required parameter`
+**Error**: `ValueError: algorithm must be provided either as argument or in config` (the same for `model_name` and `dataset_name`)
 
 **Common Missing Parameters**:
 
@@ -203,14 +199,15 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
  )
  ```
 
-2. **PPO without Reward Model**:
+2. **PPO reward source**:
  ```python
- # PPO requires reward model
+ # With no reward model, reward path or reward functions, PPO uses model_name
+ # as its reward model. Name a real reward model instead.
  trainer = create_rl_trainer(
  model_name="microsoft/DialoGPT-medium",
  dataset_name="Anthropic/hh-rlhf",
  algorithm="ppo",
- reward_model_name="your-reward-model" # Required for PPO
+ reward_model_name="your-reward-model"
  )
  ```
 
@@ -255,7 +252,7 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
  dataset_name="tatsu-lab/alpaca",
  column_mapping={
  "instruction": "prompt",
- "output": "response"
+ "output": "completion"
  }
  )
  ```
@@ -283,11 +280,11 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
  learning_rate=1e-6 # Try lower learning rate
  ```
 
-2. **Increase Warmup Steps**:
+2. **Increase Warmup**:
  ```python
- warmup_steps=100
- warmup_ratio=0.1
+ warmup_ratio=0.2 # fraction of total steps
  ```
+ For SFT, `warmup_steps` is used only when `warmup_ratio=None`.
 
 3. **Check Data Quality**:
  - Verify dataset is correct
@@ -295,7 +292,7 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 4. **Use Different Optimizer**:
  ```python
- optimizer="adamw_torch" # or "lion", "adafactor"
+ optimizer="adamw_torch" # or "lion_8bit", "adafactor"
  ```
 
 ### Training Too Slow
@@ -320,7 +317,7 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 4. **Enable Flash Attention**:
  ```python
- use_flash_attention_2=True
+ attn_implementation="flash_attention_2"
  ```
 
 ### Training Crashes
@@ -329,11 +326,8 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 **Solutions**:
 
-1. **Check Logs**:
- ```bash
- # Check training logs
- tail -f output/training.log
- ```
+1. **Check the Console Output**: read the traceback and the warnings printed before it.
+ AlignTune does not write a `training.log` file.
 
 2. **Reduce Batch Size**:
  ```python
@@ -356,7 +350,7 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 ### Model Not Found
 
-**Error**: `ModelNotFoundError` or `OSError: Can't load model`
+**Error**: `OSError: Can't load model` or a Hub repository-not-found error
 
 **Solutions**:
 
@@ -402,7 +396,7 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 ### Evaluation Fails
 
-**Error**: `EvaluationError` or evaluation crashes
+**Error**: evaluation crashes or returns no metrics
 
 **Solutions**:
 
@@ -462,10 +456,10 @@ from aligntune.core.backend_factory import create_rl_trainer, BackendType
 
 ```bash
 # Run comprehensive diagnostics
-aligntune diagnose
+aligntune diagnose system
 
 # Validate configuration
-aligntune validate config.yaml
+aligntune validate config config.yaml
 
 # Check backend availability
 aligntune list-backends-cmd
@@ -485,7 +479,7 @@ When reporting issues, please include:
 1. **Error Message**: Full error traceback
 2. **Configuration**: Your configuration file or code
 3. **Environment**: Python version, PyTorch version, CUDA version
-4. **Diagnostics**: Output of `aligntune diagnose`
+4. **Diagnostics**: Output of `aligntune diagnose system`
 
 ---
 
@@ -515,11 +509,11 @@ When reporting issues, please include:
 
 ## Prevention Tips
 
-1. **Always Validate Configuration**: Use `aligntune validate` before training
+1. **Always Validate Configuration**: Use `aligntune validate config` before training
 2. **Start Small**: Test with small datasets and models first
 3. **Monitor Resources**: Watch GPU memory and CPU usage
 4. **Use Auto Backend**: Let AlignTune select the best backend
-5. **Check Compatibility**: Run `aligntune diagnose` regularly
+5. **Check Compatibility**: Run `aligntune diagnose system` regularly
 
 ---
 

@@ -1,14 +1,14 @@
 # PACE (Baseline-Optimized Learning Technique)
 
-PACE is a relative preference algorithmic strategy that incorporates learned baselines per-prompt directly into the scoring mechanism.
+PACE (Baseline-Optimized Learning Technique) is GRPO with an optional persistent per-prompt baseline and optional curriculum sampling.
 
 ## Overview
 
-PACE dynamically tracks the historical baseline reward for specific prompts and penalizes generations that fail to beat their historical average. This curriculum-style baseline tracking makes the gradient updates significantly less noisy than standard GRPO or PPO.
+With `use_baseline_advantages=True`, PACE keeps a running estimate v̂(x) of the success probability of each prompt and uses the advantage `A = r - v̂(x)` in place of GRPO's `A = r - mean(r_group)`. The advantages are then normalized across the batch and clamped to [-5, 5]. After each step the estimates are updated from the rewards of that step. The estimate is a Beta-Bernoulli tracker with exponential forgetting; a reward above 0.5 counts as a success, so the baseline is meant for rewards in [0, 1]. The forgetting rate adapts to how far the batch mean has moved from the estimate (a proxy for how much the policy changed).
 
 ### When to use PACE?
-- When your reward signals have high variance across different prompts.
-- When you want to continuously track and improve upon historical bests in specific reasoning tasks.
+- When you want an advantage baseline that persists across steps for each prompt, instead of one recomputed from the current group only.
+- When your rewards are in [0, 1] and can be read as success or failure.
 
 ## Configuration
 
@@ -50,10 +50,16 @@ PACE expects prompt-oriented data with a `prompt` column. A ground-truth
 column such as `reference`, `answer`, or `solution` is forwarded to rewards
 that require it.
 
-`use_baseline_advantages=True` uses the learned per-prompt baseline for the
-advantage calculation. `baseline_enabled` persists the baseline table.
-`curriculum_enabled` (uncertainty-based prompt sampling) is not available in
-this build and is always forced to `False`.
+`use_baseline_advantages=True` uses the per-prompt baseline for the
+advantage calculation, and it is the only setting that updates the baseline table
+during training. `baseline_enabled` (or `curriculum_enabled`) creates the table
+(warm-started from `baseline_warm_start` when given); the table is saved as
+`pace_baseline.pkl` in the output directory after training (the TRL backend also writes `bolt_baseline.pkl` into each checkpoint folder).
+`curriculum_enabled` samples prompts with weight proportional to
+sqrt(v̂(1 - v̂)) + `curriculum_epsilon`, refreshed every `curriculum_update_freq`
+steps. Both are independent optional features, but with
+`use_baseline_advantages=False` the table is never updated, so the curriculum
+weights stay at their starting values.
 
 ### Configuration Options
 

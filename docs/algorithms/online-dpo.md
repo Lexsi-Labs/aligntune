@@ -78,7 +78,7 @@ function.
 
 ### Dataset Format
 
-Online-DPO uses the GRPO data path internally. After processing, each training
+Online-DPO reads its prompts through the GRPO data path. After processing, each training
 row must contain a prompt suitable for live generation:
 
 ```python

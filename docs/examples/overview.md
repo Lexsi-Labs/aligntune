@@ -56,7 +56,7 @@ The `examples/` directory holds three kinds of scripts:
     | `reward_tracking_example.py` | Per-component reward tracking and visualization |
     | `load_raw_files_example.py` | Raw file loaders (loading local text/JSON/CSV data instead of a Hub dataset) |
 
-2. **Colab notebook sources**, scripts like `sft_trl_1.py`, `trl_dpo_1.py`, `trl_grpo_1.py`, `unsloth_grpo_1.py`, `retail_banking_sft.py`, `wealth_management_sft.py`, `wealth_dpo_training_evaluation_full.py`, `dapo_trl__code.py`, `drgrpo_unsloth.py`, `grpo_code_gen_trl_mbpp.py`, `gspo_generic_demo_unsloth.py`, `txgemma_trialbench_sft_trl_backend_eval.py`, and the `unsloth1*`/`(1).py`-suffixed files are the exported source of the notebooks already linked from the [Demo Notebooks](../notebooks/demo.md) table, open the Colab link there rather than running these directly, since they include Colab-only setup cells (`!git clone`, `!pip install`).
+2. **Colab notebook sources**, scripts like `sft_trl_1.py`, `trl_dpo_1.py`, `trl_grpo_1.py`, `unsloth_grpo_1.py`, `retail_banking_sft.py`, `wealth_management_sft.py`, `wealth_dpo_training_evaluation_full.py`, `dapo_trl__code.py`, `drgrpo_unsloth.py`, `grpo_code_gen_trl_mbpp.py`, `gspo_generic_demo_unsloth.py`, `txgemma_trialbench_sft_trl_backend_eval.py`, and the `unsloth1*` files are the exported source of the notebooks already linked from the [Demo Notebooks](../notebooks/demo.md) table, open the Colab link there rather than running these directly, since they include Colab-only setup cells (`!git clone`, `!pip install`).
 
 3. **`custom_tasks/`**, custom `lm-eval` task definitions (YAML + helper `utils.py`) for domain-specific evaluation, e.g. `bitext_2/`, `bitext_3/`, `bitext_insurance/`. See each subfolder's own `README.md`.
 

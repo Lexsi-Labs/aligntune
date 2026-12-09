@@ -5,15 +5,16 @@ the `loss_type` used for the policy-gradient loss.
 
 ## Overview
 
-GRPO Done Right (Dr. GRPO) addresses an optimization bias identified in the original GRPO loss by using
-the `'dr_grpo'` loss variant instead of GRPO's default `'grpo'` loss. Both backends (TRL and Unsloth)
+GRPO Done Right (Dr. GRPO) addresses a length bias identified in the original GRPO loss by using
+the `'dr_grpo'` loss variant instead of GRPO's default `'grpo'` loss. The `'grpo'` loss divides each
+completion's token losses by that completion's length; `'dr_grpo'` divides by a global constant
+(`max_completion_length`) instead. Both backends (TRL and Unsloth)
 implement Dr. GRPO as a subclass of their GRPO trainer that only overrides one config default (if not
 already set by the caller) before calling the GRPO parent unchanged.
 
 ## Key Features
 
 - **Dr. GRPO loss**: Uses the `'dr_grpo'` loss variant instead of the default `'grpo'` loss
-- **Improved stability**: More reliable convergence
 - **Multi-backend support**: Available in both TRL and Unsloth
 
 ## Usage
@@ -72,12 +73,6 @@ Dr. GRPO only overrides this default (and only if the caller hasn't already set 
 | Parameter | Override |
 |---|---|
 | `loss_type` | `'grpo'` → `'dr_grpo'` |
-
-## Benefits
-
-- More accurate optimization than original GRPO
-- Better convergence properties
-- Improved performance on complex tasks
 
 ## See Also
 

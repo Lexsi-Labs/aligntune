@@ -39,7 +39,7 @@ trainer = create_sft_trainer(
 )
 
 # Run with accelerate FSDP
-# accelerate launch --fsdp train.py
+# accelerate launch --use_fsdp train.py
 trainer.train()
 ```
 
@@ -48,28 +48,32 @@ trainer.train()
 ### Creating Custom Rewards
 
 ```python
-from aligntune.rewards.types import RewardFunction, RewardType
+from aligntune.core.backend_factory import create_rl_trainer
+from aligntune.rewards.core import RewardConfig, RewardFunction, RewardType
 from aligntune.rewards.registry import RewardRegistry
 
 class DomainSpecificReward(RewardFunction):
-    def __init__(self):
-        
-    
-    def compute(self, text: str, **kwargs) -> float:
+    def compute(self, text: str, reference=None, **kwargs) -> float:
         # Your custom logic
         score = 0.0
         if "domain_keyword" in text.lower():
-        score += 0.5
+            score += 0.5
         # ... more logic
         return score
 
-# Register
-RewardRegistry.register_reward("domain_specific", DomainSpecificReward)
+# Register (the RewardConfig is required; pick the RewardType closest to your reward)
+RewardRegistry.register_custom_reward(
+    "domain_specific",
+    DomainSpecificReward,
+    RewardConfig(reward_type=RewardType.HELPFULNESS, weight=1.0),
+)
 
 # Use in training
 trainer = create_rl_trainer(
  model_name="unsloth/Llama-3.2-1B-Instruct-bnb-4bit",
+ dataset_name="Anthropic/hh-rlhf",
  algorithm="ppo",
+ backend="unsloth",
  reward_functions=["domain_specific", "length", "safety"],
  reward_function_weights=[0.5, 0.3, 0.2]
 )

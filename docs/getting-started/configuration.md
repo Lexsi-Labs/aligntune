@@ -24,23 +24,26 @@ trainer = create_sft_trainer(
 ```yaml
 # config.yaml
 model:
- name_or_path: "microsoft/DialoGPT-small"
- precision: fp32
+  name_or_path: "microsoft/DialoGPT-small"
+  precision: fp32
 
 datasets:
- - name: "tatsu-lab/alpaca"
- split: "train"
- max_samples: 1000
+  - name: "tatsu-lab/alpaca"
+    split: "train"
+    max_samples: 1000
 
 train:
- per_device_batch_size: 4
- num_epochs: 3
- learning_rate: 5e-5
+  per_device_batch_size: 4
+  epochs: 3
+  learning_rate: 5.0e-5
 
 logging:
- output_dir: "./output"
- run_name: "my_experiment"
+  output_dir: "./output"
+  run_name: "my_experiment"
 ```
+
+Write floats such as the learning rate as `5.0e-5`: YAML reads `5e-5` as a string.
+Pass the file with `create_sft_trainer(config="config.yaml")` or `aligntune train --config config.yaml`.
 
 ### 3. CLI Arguments
 
@@ -73,8 +76,7 @@ model_config = {
 dataset_config = {
  "name": "tatsu-lab/alpaca", # Required
  "split": "train",
- "max_samples": 1000,
- "percent": 100
+ "max_samples": 1000
 }
 ```
 
@@ -82,13 +84,15 @@ dataset_config = {
 
 ```python
 training_config = {
- "per_device_batch_size": 4, # Required
- "num_epochs": 3,
+ "per_device_batch_size": 4,
+ "epochs": 3,
  "learning_rate": 5e-5,
  "gradient_accumulation_steps": 1,
  "max_steps": None,
  "warmup_steps": 100,
- "weight_decay": 0.01
+ "weight_decay": 0.01,
+ "save_steps": 500,
+ "eval_steps": 100
 }
 ```
 
@@ -96,11 +100,9 @@ training_config = {
 
 ```python
 logging_config = {
- "output_dir": "./output", # Required
+ "output_dir": "./output",
  "run_name": "my_experiment",
- "loggers": ["tensorboard"],
- "save_steps": 500,
- "eval_steps": 100
+ "loggers": ["tensorboard"]
 }
 ```
 
@@ -111,46 +113,42 @@ logging_config = {
 ```yaml
 # Complete SFT configuration
 model:
- name_or_path: "microsoft/DialoGPT-small"
- precision: fp32
- max_seq_length: 2048
- gradient_checkpointing: true
+  name_or_path: "microsoft/DialoGPT-small"
+  precision: fp32
+  max_seq_length: 2048
+  gradient_checkpointing: true
 
 datasets:
- - name: "tatsu-lab/alpaca"
- split: "train"
- max_samples: 1000
+  - name: "tatsu-lab/alpaca"
+    split: "train"
+    max_samples: 1000
 
 train:
- per_device_batch_size: 4
- gradient_accumulation_steps: 1
- num_epochs: 3
- learning_rate: 5e-5
- warmup_steps: 100
- weight_decay: 0.01
- max_steps: null
- eval_interval: 100
- save_interval: 500
+  per_device_batch_size: 4
+  gradient_accumulation_steps: 1
+  epochs: 3
+  learning_rate: 5.0e-5
+  warmup_steps: 100
+  weight_decay: 0.01
+  max_steps: null
+  eval_interval: 100
+  save_interval: 500
+  save_steps: 500
+  eval_steps: 100
 
 logging:
- output_dir: "./output"
- run_name: "sft_experiment"
- loggers: ["tensorboard"]
- save_steps: 500
- eval_steps: 100
+  output_dir: "./output"
+  run_name: "sft_experiment"
+  loggers: ["tensorboard"]
 ```
 
 ### Python Code
 
 ```python
-from aligntune.core.sft.config_loader import SFTConfigLoader
 from aligntune.core.backend_factory import create_sft_trainer
 
-# Load from YAML
-config = SFTConfigLoader.load_from_yaml("config.yaml")
-
-# Create trainer
-trainer = create_sft_trainer(config=config)
+# Create the trainer from the YAML file; keyword arguments override the file
+trainer = create_sft_trainer(config="config.yaml")
 
 # Train
 trainer.train()
@@ -158,22 +156,10 @@ trainer.train()
 
 ## Configuration Validation
 
-```python
-from aligntune.core.sft.config_loader import SFTConfigLoader
-
-# Load and validate
-config = SFTConfigLoader.load_from_yaml("config.yaml")
-SFTConfigLoader.validate_config(config)
-```
-
-## Environment Variables
-
-You can override configuration with environment variables:
+Check a YAML file before training:
 
 ```bash
-export ALIGNTUNE_OUTPUT_DIR="./custom_output"
-export ALIGNTUNE_LEARNING_RATE=1e-4
-export ALIGNTUNE_BATCH_SIZE=8
+aligntune validate config config.yaml
 ```
 
 ## Next Steps

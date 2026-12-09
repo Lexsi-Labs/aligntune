@@ -68,7 +68,7 @@ AlignTune provides two backend implementations:
 
 **Use TRL when:**
 - You need maximum reliability
-- You're using algorithms not supported by Unsloth (GSPO)
+- You don't have a CUDA GPU or Unsloth set up
 - You're on CPU or have compatibility issues with Unsloth
 
 ### Unsloth Backend
@@ -78,13 +78,12 @@ AlignTune provides two backend implementations:
 - **Fast**: faster training
 - **Memory Efficient**: Optimized memory usage with LoRA/QLoRA
 - **GPU Optimized**: CUDA-specific optimizations
-- **Limited**: Some algorithms not supported (GSPO)
 - **GPU Required**: Needs CUDA-capable GPU
 
 **Use Unsloth when:**
 - You have a CUDA-capable GPU
 - You want maximum training speed
-- You're using supported algorithms (DPO, PPO, GRPO, etc.)
+- You're using SFT or one of the algorithms Unsloth supports (DPO, PPO, GRPO, GSPO, etc.)
 
 ### Backend Selection
 
@@ -133,23 +132,20 @@ Declarative configuration files:
 ```yaml
 # config.yaml
 model:
- name_or_path: "microsoft/DialoGPT-small"
+  name_or_path: "microsoft/DialoGPT-small"
 
 datasets:
- - name: "tatsu-lab/alpaca"
- max_samples: 1000
+  - name: "tatsu-lab/alpaca"
+    max_samples: 1000
 
 train:
- num_epochs: 3
- per_device_batch_size: 4
- learning_rate: 5e-5
+  epochs: 3
+  per_device_batch_size: 4
+  learning_rate: 5.0e-5
 ```
 
 ```python
-from aligntune.core.rl.config_loader import ConfigLoader
-
-config = ConfigLoader.load_from_yaml("config.yaml")
-trainer = create_sft_trainer(**config)
+trainer = create_sft_trainer(config="config.yaml")
 ```
 
 ### 3. CLI
@@ -180,19 +176,19 @@ Reward functions are used in RL training to evaluate and guide model behavior. A
 ### Safety Metrics
 - `toxicity` - Detects toxic content
 - `bias` - Measures bias in responses
-- `privacy` - Detects privacy violations
-- `harmful_content` - Identifies harmful content
+- `safety` - Overall safety of the response
+- `harmlessness` - Absence of harmful content
 
 ### Style Metrics
-- `formality` - Measures formality level
-- `tone` - Evaluates tone appropriateness
+- `politeness` - Measures politeness
+- `readability` - Measures how easy the text is to read
 - `length` - Measures response length
-- `structure` - Evaluates text structure
+- `sentiment` - Evaluates sentiment
 
 ### Task-Specific Metrics
 - `code_quality` - Evaluates code quality
-- `math_accuracy` - Measures mathematical accuracy
-- `factual_correctness` - Evaluates factual accuracy
+- `math_correctness` - Checks mathematical answers
+- `factuality` - Evaluates factual accuracy
 
 ### Using Reward Functions
 

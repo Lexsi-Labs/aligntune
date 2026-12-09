@@ -4,7 +4,7 @@ Testing guidelines for contributing to AlignTune.
 
 ## Overview
 
-AlignTune uses [pytest](https://pytest.org/) for testing with comprehensive coverage requirements.
+AlignTune uses [pytest](https://pytest.org/). Settings live in `pytest.ini` (with `--strict-markers`, so a marker must be registered there before you use it); `pytest.ini` takes precedence over the `[tool.pytest.ini_options]` block in `pyproject.toml`.
 
 ## Test Structure
 
@@ -60,7 +60,7 @@ Use pytest fixtures for reusable test data:
 
 ```python
 import pytest
-from aligntune.core.sft.config import SFTConfig
+from aligntune.core.sft.config import SFTConfig, ModelConfig, DatasetConfig
 
 @pytest.fixture
 def sample_config():
@@ -70,10 +70,10 @@ def sample_config():
  dataset=DatasetConfig(name="test-dataset")
  )
 
-def test_trainer_with_config(sample_config):
- """Test trainer with sample config."""
- trainer = create_sft_trainer_from_config(sample_config)
- assert trainer.config == sample_config
+def test_config_fields(sample_config):
+ """The configuration keeps the values it was built with."""
+ assert sample_config.model.name_or_path == "test-model"
+ assert sample_config.dataset.name == "test-dataset"
 ```
 
 ### Parametrized Tests
@@ -81,15 +81,12 @@ def test_trainer_with_config(sample_config):
 Use `@pytest.mark.parametrize` for multiple test cases:
 
 ```python
-@pytest.mark.parametrize("backend", ["trl", "unsloth"])
-def test_backend_selection(backend):
- """Test different backend selections."""
- trainer = create_sft_trainer(
- model_name="model",
- dataset_name="dataset",
- backend=backend
- )
- assert trainer.backend == backend
+from aligntune.core.long_context.rope_config import RopeConfig
+
+@pytest.mark.parametrize("rope_type", ["linear", "dynamic", "yarn"])
+def test_rope_type_accepted(rope_type):
+ """Each supported RoPE type is accepted."""
+ assert RopeConfig(rope_type=rope_type).rope_type == rope_type
 ```
 
 ## Test Markers
@@ -101,7 +98,11 @@ def test_backend_selection(backend):
 @pytest.mark.integration # Integration tests
 @pytest.mark.gpu # Requires GPU
 @pytest.mark.unsloth # Requires Unsloth
+@pytest.mark.serving # Real export round trips through llama.cpp, Ollama or vLLM (set ALIGNTUNE_SERVING_TESTS=1)
 @pytest.mark.wandb # Requires WandB
+@pytest.mark.transformers # Requires transformers
+@pytest.mark.datasets # Requires datasets
+@pytest.mark.peft # Requires peft
 ```
 
 ### Usage
@@ -135,9 +136,8 @@ pytest -m integration
 
 ### Coverage Requirements
 
-- Target: >80% coverage
-- Critical paths: 100% coverage
-- New features: Must include tests
+- No coverage threshold is enforced by the configuration or by CI.
+- New features should come with tests.
 
 ### Running Coverage
 
@@ -158,12 +158,13 @@ Mock external dependencies:
 ```python
 from unittest.mock import Mock, patch
 
-@patch('aligntune.core.backend_factory.load_model')
-def test_model_loading(mock_load):
+@patch('aligntune.core.model_loader.build_model')
+def test_model_loading(mock_build):
  """Test model loading with mock."""
- mock_load.return_value = Mock()
+ mock_build.return_value = (Mock(), Mock())  # (model, tokenizer)
  trainer = create_sft_trainer(...)
- mock_load.assert_called_once()
+ trainer.setup_model()
+ mock_build.assert_called_once()
 ```
 
 ## Integration Tests
@@ -231,10 +232,10 @@ pytest --cov=src/aligntune --cov-report=term-missing
 
 ## Continuous Integration
 
-Tests run automatically on:
-- Pull requests
-- Pushes to main
-- Scheduled runs
+`.github/workflows/tests.yml` runs on pull requests to `main` and on pushes to `main`. It runs
+an explicit list of CPU-only test files (`python -m pytest ... tests/test_x.py ...`), not the whole
+suite: tests that need a GPU, Unsloth, network access to the Hub or W&B are left out. Add your test
+file to that list when it needs none of those.
 
 ## Next Steps
 
