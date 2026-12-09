@@ -203,14 +203,15 @@ Paper ([arXiv:2602.09621](https://arxiv.org/abs/2602.09621)):
 }
 ```
 
-Library:
+Library (AlignTune v2, version 0.2 and later):
 
 ```bibtex
 @software{aligntune2026,
-  author    = {Lyngkhoi, R E Zera Marveen and Goyal, Bhavya and Chawla, Chirag and Bhattacharjee, Soham and Avaiya, Utsav and Kadiyala, Ram Mohan Rao and Khandoga, Mykola and Yuan, Rui and Sankarapu, Vinay Kumar and Seth, Pratinav},
+  author    = {Lyngkhoi, R E Zera Marveen and Seth, Pratinav and Goyal, Bhavya and Bansal, Saksham and Kadiyala, Ram Mohan Rao and Sankarapu, Vinay Kumar},
   title     = {AlignTune: Multi-Backend Alignment and Fine-Tuning Library for LLM Post-Training},
   year      = {2026},
   publisher = {Lexsi Labs},
+  note      = {Version 0.2 and later. Equal contribution: R E Zera Marveen Lyngkhoi, Pratinav Seth, Bhavya Goyal, Saksham Bansal},
   url       = {https://github.com/Lexsi-Labs/aligntune}
 }
 ```

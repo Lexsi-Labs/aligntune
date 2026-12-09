@@ -2,11 +2,11 @@
 
 AlignTune is developed at [Lexsi Labs](https://lexsi.ai).
 
-## Library authors
+## Library authors (AlignTune v2, version 0.2 and later)
 
-R E Zera Marveen Lyngkhoi, Bhavya Goyal, Chirag Chawla, Soham Bhattacharjee, Utsav Avaiya, Ram Mohan Rao Kadiyala, Mykola Khandoga, Rui Yuan, Vinay Kumar Sankarapu and Pratinav Seth.
+R E Zera Marveen Lyngkhoi, Pratinav Seth, Bhavya Goyal, Saksham Bansal, Ram Mohan Rao Kadiyala and Vinay Kumar Sankarapu.
 
-Equal contribution: Bhavya Goyal, R E Zera Marveen Lyngkhoi, Chirag Chawla and Pratinav Seth.
+Equal contribution: R E Zera Marveen Lyngkhoi, Pratinav Seth, Bhavya Goyal and Saksham Bansal.
 
 ## Maintainer
 

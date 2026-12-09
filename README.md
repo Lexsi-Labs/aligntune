@@ -182,13 +182,13 @@ AlignTune has two citations, because the paper and the library have different au
 }
 ```
 
-**Library** (this repository):
+**Library**, AlignTune v2 (version 0.2 and later; this repository):
 ```bibtex
 @software{aligntune2026,
   title        = {{AlignTune}: Multi-Backend Alignment and Fine-Tuning Library for LLM Post-Training},
-  author       = {Lyngkhoi, R E Zera Marveen and Goyal, Bhavya and Chawla, Chirag and Bhattacharjee, Soham and Avaiya, Utsav and Kadiyala, Ram Mohan Rao and Khandoga, Mykola and Yuan, Rui and Sankarapu, Vinay Kumar and Seth, Pratinav},
+  author       = {Lyngkhoi, R E Zera Marveen and Seth, Pratinav and Goyal, Bhavya and Bansal, Saksham and Kadiyala, Ram Mohan Rao and Sankarapu, Vinay Kumar},
   year         = {2026},
-  note         = {Equal contribution: Bhavya Goyal, R E Zera Marveen Lyngkhoi, Chirag Chawla, Pratinav Seth},
+  note         = {Version 0.2 and later. Equal contribution: R E Zera Marveen Lyngkhoi, Pratinav Seth, Bhavya Goyal, Saksham Bansal},
   organization = {Lexsi Labs},
   url          = {https://github.com/Lexsi-Labs/aligntune}
 }
@@ -198,7 +198,7 @@ GitHub's "Cite this repository" button shows the library entry from [CITATION.cf
 
 ## Authors
 
-AlignTune is developed at [Lexsi Labs](https://lexsi.ai) by R E Zera Marveen Lyngkhoi, Bhavya Goyal, Chirag Chawla, Soham Bhattacharjee, Utsav Avaiya, Ram Mohan Rao Kadiyala, Mykola Khandoga, Rui Yuan, Vinay Kumar Sankarapu and Pratinav Seth. It is maintained by Pratinav Seth (Lexsi Labs, AI Safety). See [AUTHORS.md](https://github.com/Lexsi-Labs/aligntune/blob/main/AUTHORS.md).
+AlignTune v2 is developed at [Lexsi Labs](https://lexsi.ai) by R E Zera Marveen Lyngkhoi, Pratinav Seth, Bhavya Goyal, Saksham Bansal, Ram Mohan Rao Kadiyala and Vinay Kumar Sankarapu. It is maintained by Pratinav Seth (Lexsi Labs, AI Safety). See [AUTHORS.md](https://github.com/Lexsi-Labs/aligntune/blob/main/AUTHORS.md).
 
 ## Acknowledgments
 
