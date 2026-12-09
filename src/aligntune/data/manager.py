@@ -307,22 +307,28 @@ class DataManager:
 
     _CHAT_COLUMNS = ("prompt", "chosen", "rejected", "completion")
 
-    def _chat_columns(self, dataset: Dataset) -> list:
-        """Preference columns to hand on as message lists. Only when every row has all of them as message
-        lists; otherwise the dataset stays flattened text, as before."""
+    def _chat_columns(self, *datasets: Dataset) -> list:
+        """Preference columns to hand on as message lists. Only when every row of every split has all of them
+        as message lists; otherwise the dataset stays flattened text, as before."""
         if self.task_type not in (TaskType.DPO,):
             return []
         wanted = ("prompt", "chosen", "rejected")
-        if len(dataset) == 0 or not set(wanted) <= set(dataset.column_names):
+        # Text cleaning rewrites the flattened text, and a column mapping renames or recomputes the
+        # columns: both are done on the flattened copy, so those runs keep it.
+        mapped = set(self.mapper.user_mapping) | set(self.mapper.user_mapping.values())
+        if self.curator_clean or mapped & set(wanted):
+            return []
+        if not any(len(d) for d in datasets) or any(not set(wanted) <= set(d.column_names) for d in datasets):
             return []
         clean = other = 0
-        for row in dataset.select_columns(list(wanted)):
-            values = self._replies_only(row, wanted)
-            if all(isinstance(v, list) and v and all(isinstance(t, dict) and "content" in t for t in v)
-                   for v in values.values()):
-                clean += 1
-            else:
-                other += 1
+        for dataset in datasets:
+            for row in dataset.select_columns(list(wanted)):
+                values = self._replies_only(row, wanted)
+                if all(isinstance(v, list) and v and all(isinstance(t, dict) and t.get("content") is not None
+                                                         for t in v) for v in values.values()):
+                    clean += 1
+                else:
+                    other += 1
         if clean and other:
             logger.warning("%d of %d rows are not message lists, so this dataset is trained as plain text, "
                            "without the chat template.", other, clean + other)
@@ -354,7 +360,19 @@ class DataManager:
         # CuratorKIT sees flattened text; message lists go back into its output below, because the
         # trainers apply the chat template only to message lists. A user processing function runs
         # inside CuratorKIT, so with one its output is kept as it is.
-        chat_columns = [] if self.user_processing_fn is not None else self._chat_columns(source_dataset)
+        if self.user_processing_fn is not None:
+            chat_columns = []
+        elif getattr(self, "_chat_decision", None) is not None:
+            chat_columns = self._chat_decision  # decided once for all splits, see load_dataset
+        else:
+            chat_columns = self._chat_columns(source_dataset)
+        # CuratorKIT replaces a falsy id (0, "") with a random one, so ids that are unique but include one are
+        # curated under row numbers; the original ids go back into the result (``id_back`` below).
+        id_back = None
+        if "id" in source_dataset.column_names:
+            ids = source_dataset["id"]
+            if not all(ids) and len({str(v) for v in ids}) == len(ids):
+                id_back = [str(v) for v in ids]
         curator_dataset = self._flatten_chat_format_columns(dataset)
         curator_format = self.expected_format or (
             "alpaca"
@@ -387,6 +405,9 @@ class DataManager:
         )
         if not self.keep_columns and not preserve_sft_conversations:
             canonical_dataset = self._canonical_dataset(result.passed)
+            if id_back and "id" in canonical_dataset.column_names:
+                canonical_dataset = canonical_dataset.remove_columns("id").add_column(
+                    "id", [id_back[int(i)] for i in [s.id for s in result.passed]])
             if not chat_columns or len(canonical_dataset) == 0:
                 return canonical_dataset
             originals = restore_accepted_rows(source_dataset, result.accepted_ids)
@@ -435,6 +456,8 @@ class DataManager:
                     and len(row.get(key)) > 0
                 )
             }
+            if id_back and "id" in canonical:
+                canonical = {**canonical, "id": id_back[int(canonical["id"])]}
             if chat_columns:
                 canonical = {**canonical, **self._replies_only(row, chat_columns)}
             row.update(canonical)
@@ -647,6 +670,8 @@ class DataManager:
 
         # Establish the final train/validation/test splits before any
         # CuratorKIT filtering. Each final split must be curated independently.
+        # The chat-format decision covers every split, so training and validation data have the same format.
+        self._chat_decision = self._chat_columns(*raw_data.values())
         raw_data = self._apply_split_policy(raw_data)
 
         # CuratorKIT owns format detection and row preprocessing.  AlignTune
@@ -672,5 +697,6 @@ class DataManager:
             logger.info("%s split columns: %s", split_name, dataset.column_names)
             processed_splits[split_name] = dataset
         
+        self._chat_decision = None
         dataset_dict = DatasetDict(processed_splits)
         return dataset_dict

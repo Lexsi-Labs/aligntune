@@ -454,8 +454,9 @@ def _unsloth_incompatibility(training_type, config, name_or_path, trust_remote_c
             return f"the Unsloth backend has no trainer of its own for task_type '{task.value}'"
     if _unsloth_refuses_tokenizer(name_or_path, trust_remote_code):
         return f"Unsloth has no usable pad token for {name_or_path}"
-    if _cannot_checkpoint(name_or_path or model_name, trust_remote_code):
-        return f"{name_or_path or model_name} does not support gradient checkpointing, which Unsloth turns on"
+    checked = model_name or name_or_path  # the model, not a separate tokenizer repository
+    if _cannot_checkpoint(checked, trust_remote_code):
+        return f"{checked} does not support gradient checkpointing, which Unsloth turns on"
     return None
 
 

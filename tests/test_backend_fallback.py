@@ -558,3 +558,12 @@ def test_a_model_with_gradient_checkpointing_is_not_held_back(tmp_path):
     assert not f._cannot_checkpoint(str(folder))
     assert not f._cannot_checkpoint(None) and not f._cannot_checkpoint(str(tmp_path / "missing"))  # can't tell
 
+
+
+def test_the_checkpointing_check_looks_at_the_model_not_the_tokenizer_repository(unsloth_installed, no_checkpointing, tmp_path):
+    transformers = pytest.importorskip("transformers")
+    gpt2 = tmp_path / "gpt2"
+    transformers.GPT2Config(n_layer=1, n_head=1, n_embd=8).save_pretrained(gpt2)
+    config = _Config(model=SimpleNamespace(name_or_path=no_checkpointing, model_init_kwargs={}), train=SimpleNamespace())
+    reason = unsloth_installed._unsloth_incompatibility(unsloth_installed.TrainingType.RL, config, str(gpt2), False)
+    assert reason and "does not support gradient checkpointing" in reason and no_checkpointing in reason
