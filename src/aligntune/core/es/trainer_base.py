@@ -73,6 +73,9 @@ class ESTrainerBase(UnifiedTrainerBase):
 
             if available_gb >= adapters_size_gb * 1.5:
                 # Plenty of space in RAM
+                # One folder per run: two ES runs on one machine must not share
+                # (and delete) each other's population adapters.
+                shm_path = Path(tempfile.mkdtemp(prefix="run_", dir=str(shm_path)))
                 logger.info(f"Using /dev/shm for adapter cache (RAM disk)")
                 logger.info(f"  Available: {available_gb:.1f}GB, Needed: ~{adapters_size_gb:.1f}GB")
                 logger.info(f"  Adapters will be cached in CPU RAM for maximum speed")
@@ -88,8 +91,9 @@ class ESTrainerBase(UnifiedTrainerBase):
             logger.info("Falling back to disk storage. vLLM will cache adapters in VRAM automatically")
 
         # Fallback to system temp directory
-        temp_path = Path(tempfile.gettempdir()) / "es_adapters"
-        temp_path.mkdir(parents=True, exist_ok=True)
+        base_temp = Path(tempfile.gettempdir()) / "es_adapters"
+        base_temp.mkdir(parents=True, exist_ok=True)
+        temp_path = Path(tempfile.mkdtemp(prefix="run_", dir=str(base_temp)))
         logger.info(f"Using temp directory for adapter cache: {temp_path}")
         logger.info(f"  vLLM will manage LoRA caching in VRAM (typical 4-8 adapters at a time)")
 

@@ -633,6 +633,25 @@ INDIC_TASKS = {
     ),
 }
 
+# Benchmarks whose task names exist in lm-eval (checked against lm-eval 0.4.13).
+# The keys keep the "<benchmark>_<language>" form so the language filter works.
+def _mc(name, desc, task):
+    return LMEvalTask(name=name, category="question_answering", description=desc,
+                      lm_eval_task_name=task, metrics=["acc"])
+
+INDIC_TASKS.update({
+    "belebele_hi": _mc("Belebele-Hindi", "Belebele reading comprehension - Hindi", "belebele_hin_Deva"),
+    "belebele_ta": _mc("Belebele-Tamil", "Belebele reading comprehension - Tamil", "belebele_tam_Taml"),
+    "belebele_bn": _mc("Belebele-Bengali", "Belebele reading comprehension - Bengali", "belebele_ben_Beng"),
+    "include_hi": _mc("INCLUDE-Hindi", "INCLUDE regional exam questions - Hindi", "include_base_44_hindi"),
+    "include_ta": _mc("INCLUDE-Tamil", "INCLUDE regional exam questions - Tamil", "include_base_44_tamil"),
+    "include_bn": _mc("INCLUDE-Bengali", "INCLUDE regional exam questions - Bengali", "include_base_44_bengali"),
+    "arc_hi": _mc("ARC-Hindi", "ARC science questions - Hindi", "arc_hi"),
+    "arc_ta": _mc("ARC-Tamil", "ARC science questions - Tamil", "arc_ta"),
+    "arc_bn": _mc("ARC-Bengali", "ARC science questions - Bengali", "arc_bn"),
+    "xnli_hi": _mc("XNLI-Hindi", "XNLI natural language inference - Hindi", "xnli_hi"),
+})
+
 # Extended task registry with Indic tasks
 LMEVAL_TASKS.update(INDIC_TASKS)
 
@@ -681,6 +700,16 @@ def run_standard_benchmark(model_name: str, tasks: Optional[List[str]] = None, *
     return results
 
 
+def _missing_in_lm_eval(task_names: List[str]) -> List[str]:
+    """Task names the installed lm-eval does not know. Empty if lm-eval cannot be inspected."""
+    try:
+        from lm_eval.tasks import TaskManager
+        known = set(TaskManager().all_tasks)
+    except Exception:  # lm-eval missing or too old to list its tasks
+        return []
+    return [t for t in task_names if t not in known]
+
+
 def run_indic_benchmark(
     model_name: str,
     languages: Optional[List[str]] = None,
@@ -693,7 +722,8 @@ def run_indic_benchmark(
     Args:
         model_name: HuggingFace model identifier
         languages: List of language codes ("hi", "ta", "bn"). If None, evaluates all.
-        benchmarks: List of benchmark types ("milu", "indicxtreme", "genbench", "sarvam").
+        benchmarks: List of benchmark types ("belebele", "include", "arc", "xnli", "milu",
+                   "indicxtreme", "genbench", "sarvam"). Only tasks the installed lm-eval has are run.
                    If None, evaluates all available.
         **kwargs: Additional arguments for LMEvalConfig
 
@@ -712,12 +742,16 @@ def run_indic_benchmark(
         languages = ["hi", "ta", "bn"]
 
     if benchmarks is None:
-        benchmarks = ["milu", "indicxtreme", "genbench", "sarvam"]
+        benchmarks = ["belebele", "include", "arc", "xnli", "milu", "indicxtreme", "genbench", "sarvam"]
 
     config = LMEvalConfig(model_name=model_name, **kwargs)
     runner = LMEvalRunner(config)
 
     benchmark_map = {
+        "belebele": [t for t in INDIC_TASKS if t.startswith("belebele_")],
+        "include": [t for t in INDIC_TASKS if t.startswith("include_")],
+        "arc": [t for t in INDIC_TASKS if t.startswith("arc_")],
+        "xnli": [t for t in INDIC_TASKS if t.startswith("xnli_")],
         "milu": [t for t in INDIC_TASKS.keys() if t.startswith("milu_")],
         "indicxtreme": [t for t in INDIC_TASKS.keys()
                         if any(x in t for x in ["indicopa", "indicsentiment", "indicxnli", "indicqa"])],
@@ -740,6 +774,18 @@ def run_indic_benchmark(
     if not tasks_to_run:
         logger.warning(f"No tasks found for languages={languages}, benchmarks={benchmarks}")
         return []
+
+    missing = set(_missing_in_lm_eval([INDIC_TASKS[t].lm_eval_task_name for t in tasks_to_run]))
+    if missing:
+        logger.warning(
+            "Skipping tasks the installed lm-eval does not have: %s. "
+            "Tasks that exist: belebele, include, arc, xnli (see --benchmarks).", sorted(missing))
+        tasks_to_run = [t for t in tasks_to_run if INDIC_TASKS[t].lm_eval_task_name not in missing]
+    if not tasks_to_run:
+        raise ValueError(
+            f"None of the selected Indic tasks exist in the installed lm-eval "
+            f"(languages={languages}, benchmarks={benchmarks}). "
+            f"Try --benchmarks belebele,include,arc,xnli.")
 
     lm_eval_tasks = [get_lm_eval_task(task_name) for task_name in tasks_to_run]
     logger.info(f"Running {len(lm_eval_tasks)} Indic tasks: {[t.name for t in lm_eval_tasks]}")

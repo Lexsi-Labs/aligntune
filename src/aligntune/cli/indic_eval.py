@@ -39,9 +39,9 @@ def run_indic_eval(
         help="Comma-separated language codes: hi (Hindi), ta (Tamil), bn (Bengali)",
     ),
     benchmarks: str = typer.Option(
-        "milu,indicxtreme,genbench,sarvam",
+        "belebele,include,arc,xnli,milu,indicxtreme,genbench,sarvam",
         "--benchmarks",
-        help="Comma-separated benchmarks: milu, indicxtreme, genbench, sarvam",
+        help="Comma-separated benchmarks: belebele, include, arc, xnli, milu, indicxtreme, genbench, sarvam",
     ),
     output_dir: str = typer.Option(
         "./indic_eval_results",
@@ -101,10 +101,10 @@ def run_indic_eval(
     # Parse benchmarks
     try:
         benchmark_list = [b.strip() for b in benchmarks.split(",")]
-        valid_benchmarks = {"milu", "indicxtreme", "genbench", "sarvam"}
+        valid_benchmarks = {"belebele", "include", "arc", "xnli", "milu", "indicxtreme", "genbench", "sarvam"}
         for bench in benchmark_list:
             if bench not in valid_benchmarks:
-                typer.echo(f"Error: Invalid benchmark '{bench}'. Supported: milu, indicxtreme, genbench, sarvam", err=True)
+                typer.echo(f"Error: Invalid benchmark '{bench}'. Supported: belebele, include, arc, xnli, milu, indicxtreme, genbench, sarvam", err=True)
                 raise typer.Exit(1)
     except Exception as e:
         typer.echo(f"Error parsing benchmarks: {e}", err=True)
@@ -237,7 +237,8 @@ def list_indic_tasks(
                     typer.echo(f"  - {task}")
 
     typer.echo("\nBenchmark Categories:")
-    typer.echo("  - milu: IIT-KGP Indic MMLU (multiple choice)")
+    typer.echo("  - belebele, include, arc, xnli: tasks lm-eval ships (hi, ta, bn)")
+    typer.echo("  - milu: IIT-KGP Indic MMLU (needs a lm-eval version that has it)")
     typer.echo("  - indicxtreme: IndicCOPA, IndicSentiment, IndicXNLI, IndicQA")
     typer.echo("  - genbench: FloresIN, CrossSumIN, XQuAD-IN")
     typer.echo("  - sarvam: MMLU-IN, GSM8K-IN, TriviaQA-IN")
