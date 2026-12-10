@@ -117,8 +117,21 @@ embedding_trainer = create_sft_trainer(
 embedding_trainer.train()
 
 # 3. Optional regular SFT continuation from the adapted model.
+# With use_peft=True, step 2 saves an adapter (LoRA plus the trained embedding
+# rows), not a full model, so merge it into the base first. The base needs the
+# extended vocabulary before the adapter is attached.
+from peft import PeftModel
+from transformers import AutoModelForCausalLM, AutoTokenizer
+
+tok = AutoTokenizer.from_pretrained("./out_tokenizer_hindi")
+base = AutoModelForCausalLM.from_pretrained("TinyLlama/TinyLlama-1.1B-Chat-v1.0")
+base.resize_token_embeddings(len(tok))
+merged = PeftModel.from_pretrained(base, "./out_hindi_embedding_sft").merge_and_unload()
+merged.save_pretrained("./out_hindi_embedding_merged")
+tok.save_pretrained("./out_hindi_embedding_merged")
+
 sft_trainer = create_sft_trainer(
-    model_name="./out_hindi_embedding_sft",
+    model_name="./out_hindi_embedding_merged",
     tokenizer_name_or_path="./out_tokenizer_hindi",
     dataset_name="your-hindi-instruction-dataset",
     backend="trl",
