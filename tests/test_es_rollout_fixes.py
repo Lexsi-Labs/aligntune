@@ -69,3 +69,13 @@ def test_save_checkpoint_writes_the_adapter(tmp_path):
 def test_evaluate_is_not_a_silent_zero():
     with pytest.raises(NotImplementedError):
         ESTrainerBackend.evaluate(SimpleNamespace())
+
+
+def test_hf_rollout_stops_on_every_eos_id_the_model_declares():
+    b = _backend()
+    b.model.generation_config = SimpleNamespace(eos_token_id=[11, 12])
+    assert b._stop_token_ids() == [9, 11, 12]
+    b.model.generation_config = SimpleNamespace(eos_token_id=9)
+    assert b._stop_token_ids() == [9]
+    del b.model.generation_config
+    assert b._stop_token_ids() == [9]

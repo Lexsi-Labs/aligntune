@@ -127,6 +127,18 @@ class HFRolloutBackend(BaseRolloutBackend):
         self.initialized = True
         logger.info("HF backend initialized successfully")
 
+    def _stop_token_ids(self) -> List[int]:
+        """Every id the model may end a reply with.
+
+        Passing only ``tokenizer.eos_token_id`` replaces the model's own stop list, so
+        a model that ends with another id (Qwen uses <|im_end|> and <|endoftext|>)
+        keeps generating past the answer.
+        """
+        ids = [self.tokenizer.eos_token_id]
+        extra = getattr(getattr(self.model, "generation_config", None), "eos_token_id", None)
+        ids += list(extra) if isinstance(extra, (list, tuple)) else [extra]
+        return list(dict.fromkeys(i for i in ids if i is not None))
+
     def generate(
         self,
         prompts: List[str],
@@ -182,7 +194,7 @@ class HFRolloutBackend(BaseRolloutBackend):
                 num_return_sequences=num_return_sequences,
                 do_sample=temperature > 0,
                 pad_token_id=self.tokenizer.pad_token_id,
-                eos_token_id=self.tokenizer.eos_token_id,
+                eos_token_id=self._stop_token_ids(),
                 **kwargs
             )
 
