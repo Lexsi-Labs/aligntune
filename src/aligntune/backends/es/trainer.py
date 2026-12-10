@@ -870,17 +870,20 @@ class ESTrainerBackend(ESTrainerBase):
 
         return training_state
 
+    def save_checkpoint(self, name: str) -> Path:
+        """Save the current LoRA adapter under ``<output_dir>/<name>``."""
+        path = Path(self.config.output_dir) / name
+        path.mkdir(parents=True, exist_ok=True)
+        self.model.save_pretrained(str(path))
+        self.tokenizer.save_pretrained(str(path))
+        return path
+
     def evaluate(self, *args, **kwargs) -> Dict[str, float]:
-        """
-        Optional evaluation on a separate test set.
+        """Not implemented: ES training reports fitness, it does not evaluate.
 
-        This could evaluate the final model on a holdout test set
-        using the same reward function used during training.
+        Score the saved adapter on held-out data with your own evaluation.
         """
-        logger.info("\n" + "=" * 80)
-        logger.info("Evaluating final model...")
-        logger.info("=" * 80)
-
-        return {
-            'eval_fitness': 0.0,
-        }
+        raise NotImplementedError(
+            "ES trainers do not implement evaluate(); load the saved adapter "
+            "and score it on held-out data with your own evaluation."
+        )

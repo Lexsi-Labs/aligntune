@@ -10,6 +10,13 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 ## [Unreleased]
 
 ### Fixed
+- Evolution strategies: the Hugging Face rollout (used when vLLM is not installed) now pads prompts on the left and returns only the newly generated tokens. Before, shorter prompts in a batch generated after pad tokens and the prompt was echoed into the completion, so rewards were computed on the wrong text.
+- Evolution strategies: each run now keeps its adapters in its own folder under `/dev/shm/es_adapters` (or the temp directory). Two runs on one machine used to overwrite and delete each other's population.
+- Evolution strategies: `save_freq` no longer ends the run with an `AttributeError`; `save_checkpoint` writes the current adapter to `<output_dir>/iteration_N`. `evaluate()` now raises `NotImplementedError` instead of returning a fitness of 0.0.
+
+## [0.2.2] — 2026-12-09
+
+### Fixed
 - DPO-family (DPO, ORPO, SimPO) data where every row has `prompt` and replies as message lists was flattened to plain text during curation, so the chat template was never applied. It now stays as messages, so results on such data differ from earlier versions. Anything else (no `prompt` column, or any row that is text) is unchanged, with a warning if only some rows are messages, as is data run through your own `processing_fn`.
 - `aligntune train --max-samples` (and any config key that is also a trainer argument) no longer fails with "multiple values for keyword argument".
 - Dense text embeddings: a model Unsloth cannot load now trains as a plain Sentence Transformers model, with a warning, unless you named `backend="unsloth"` or asked for 4-bit.

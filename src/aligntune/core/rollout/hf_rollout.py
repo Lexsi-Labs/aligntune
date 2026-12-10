@@ -113,6 +113,10 @@ class HFRolloutBackend(BaseRolloutBackend):
         if self.tokenizer.pad_token is None:
             self.tokenizer.pad_token = self.tokenizer.eos_token
 
+        # Decoder-only models must pad on the left in a batch, or the shorter
+        # prompts generate after pad tokens.
+        self.tokenizer.padding_side = "left"
+
         self.model = self._load_model(self.model_name_or_path)
 
         # Enable gradient checkpointing if requested
@@ -182,25 +186,13 @@ class HFRolloutBackend(BaseRolloutBackend):
                 **kwargs
             )
 
-        # Decode outputs
-        generated_texts = self.tokenizer.batch_decode(
-            outputs,
+        # Decode only the new tokens. With left padding every prompt in the batch
+        # ends at the same column, so the completion starts at input_ids.shape[1].
+        prompt_width = inputs["input_ids"].shape[1]
+        results = self.tokenizer.batch_decode(
+            outputs[:, prompt_width:],
             skip_special_tokens=True
         )
-
-        # Extract only the generated parts (remove prompts)
-        prompt_lengths = [len(self.tokenizer.encode(p)) for p in prompts]
-        results = []
-
-        for i, (prompt, generated) in enumerate(zip(prompts, generated_texts)):
-            # Find where generated text starts by looking for prompt content
-            if generated.startswith(prompt):
-                completion = generated[len(prompt):]
-            else:
-                # Fallback: use the entire generated text
-                completion = generated
-
-            results.append(completion)
 
         # Reshape results into [num_prompts, num_return_sequences]
         final_results = []
