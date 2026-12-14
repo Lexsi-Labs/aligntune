@@ -9,6 +9,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- GRPO on the TRL backend ignored `system_prompt` when prompts were plain strings, so it trained on the bare question.
+- GRPO on the TRL backend ignored `enable_thinking=False`; a thinking model could spend the whole completion reasoning and earn no reward.
+- `create_sft_trainer(..., use_gradient_checkpointing=False)` on the TRL backend now turns gradient checkpointing off; it was ignored.
+- Notebooks no longer push to the Hugging Face Hub by default (set the cell to `if True:` to push), and the Unsloth Aya notebook installs Unsloth.
+- DPO and ORPO (TRL and Unsloth) reported `total_steps: 0` in the training result; they now report the trainer's step count.
+- Notebook 43 installs the `[tokenizer]` extra and the ICU headers it needs, and notebook 46 builds the extended tokenizer itself when run on its own.
 - DPO-family (DPO, ORPO, SimPO) data where every row has `prompt` and replies as message lists was flattened to plain text during curation, so the chat template was never applied. It now stays as messages, so results on such data differ from earlier versions. Anything else (no `prompt` column, or any row that is text) is unchanged, with a warning if only some rows are messages, as is data run through your own `processing_fn`.
 - `aligntune train --max-samples` (and any config key that is also a trainer argument) no longer fails with "multiple values for keyword argument".
 - Dense text embeddings: a model Unsloth cannot load now trains as a plain Sentence Transformers model, with a warning, unless you named `backend="unsloth"` or asked for 4-bit.
