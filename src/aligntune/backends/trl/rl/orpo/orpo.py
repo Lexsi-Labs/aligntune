@@ -245,7 +245,7 @@ class TRLORPOTrainer(TrainerBase):
                 "training_time": training_result.metrics.get("train_runtime", 0),
                 "final_loss": training_result.metrics.get("train_loss", 0),
                 "model_path": model_path,
-                "total_steps": training_result.metrics.get("train_steps", 0)
+                "total_steps": training_result.global_step
             }
 
         except Exception as e:

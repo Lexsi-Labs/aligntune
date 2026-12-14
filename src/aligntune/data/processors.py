@@ -822,6 +822,9 @@ class SystemPromptInjector:
                     messages.append({"role": "assistant", "content": completion})
                 result["messages"] = messages
                 result["chat_template_kwargs"] = _template_kwargs(example)
+                # GRPO trains from `prompt`, so the system prompt has to be there too.
+                if self.task_type == TaskType.GRPO:
+                    result["prompt"] = messages[:2]
 
                 return result
 

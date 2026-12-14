@@ -9,6 +9,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- RL evaluation on conversational prompts (lists of messages) raised `UnboundLocalError`; they are now rendered with the chat template.
+- GRPO on the TRL backend ignored `system_prompt` when prompts were plain strings, so it trained on the bare question.
+- GRPO on the TRL backend ignored `enable_thinking=False`; a thinking model could spend the whole completion reasoning and earn no reward.
+- `create_sft_trainer(..., use_gradient_checkpointing=False)` on the TRL backend now turns gradient checkpointing off; it was ignored.
+- Notebooks no longer push to the Hugging Face Hub by default (set the cell to `if True:` to push), and the Unsloth Aya notebook installs Unsloth.
+- DPO and ORPO (TRL and Unsloth) reported `total_steps: 0` in the training result; they now report the trainer's step count.
+- Notebook 43 installs the `[tokenizer]` extra and the ICU headers it needs, and notebook 46 builds the extended tokenizer itself when run on its own.
+- Evolution strategies: the Hugging Face rollout (used when vLLM is not installed) now pads prompts on the left, returns only the newly generated tokens and stops on every end-of-sequence id the model declares (Qwen ends replies with <|endoftext|> as well as <|im_end|>). Before, shorter prompts in a batch generated after pad tokens and the prompt was echoed into the completion, so rewards were computed on the wrong text.
+- Evolution strategies: each run now keeps its adapters in its own folder under `/dev/shm/es_adapters` (or the temp directory). Two runs on one machine used to overwrite and delete each other's population.
+- Evolution strategies: `train()` now deletes its adapter folder when it ends, so repeated runs no longer fill shared memory.
+- Evolution strategies: `save_freq` no longer ends the run with an `AttributeError`; `save_checkpoint` writes the current adapter to `<output_dir>/iteration_N`. `evaluate()` now raises `NotImplementedError` instead of returning a fitness of 0.0.
+- `aligntune indic-eval run` failed with `Tasks not found: milu_hi`: none of the task names in the Indic registry exist in lm-eval 0.4.13. It now offers Belebele, INCLUDE, Indic ARC and XNLI-Hindi (names checked against lm-eval 0.4.13), skips tasks the installed lm-eval does not have with a warning, and raises an error that names working benchmarks when nothing can run.
+- The tokenization guide's step 3 loaded the LoRA output of the embedding stage as a model, which fails because that folder holds an adapter. The step now merges the adapter into the base with the extended vocabulary first.
+
+## [0.2.2] — 2026-12-09
+
+### Fixed
 - DPO-family (DPO, ORPO, SimPO) data where every row has `prompt` and replies as message lists was flattened to plain text during curation, so the chat template was never applied. It now stays as messages, so results on such data differ from earlier versions. Anything else (no `prompt` column, or any row that is text) is unchanged, with a warning if only some rows are messages, as is data run through your own `processing_fn`.
 - `aligntune train --max-samples` (and any config key that is also a trainer argument) no longer fails with "multiple values for keyword argument".
 - Dense text embeddings: a model Unsloth cannot load now trains as a plain Sentence Transformers model, with a warning, unless you named `backend="unsloth"` or asked for 4-bit.

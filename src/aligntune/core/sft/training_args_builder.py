@@ -177,6 +177,10 @@ def build_sft_config(
     save_total_limit = explicit.get("save_total_limit")
     config_dict["save_total_limit"] = 1 if save_total_limit is None else save_total_limit
 
+    # TRL turns gradient checkpointing on by default, so an opt-out has to be passed through.
+    if getattr(model_cfg, 'use_gradient_checkpointing', True) is False:
+        config_dict["gradient_checkpointing"] = False
+
     # Apply kwargs overrides (e.g. optimizer, dataloader_pin_memory, etc)
     config_dict.update(kwargs)
 

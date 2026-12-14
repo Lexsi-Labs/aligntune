@@ -282,6 +282,9 @@ class TRLGRPOTrainer(TrainerBase):
 
         grpo_config = GRPOConfig(
             **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
+            # TRL only reads this argument, so enable_thinking has to be handed over here.
+            chat_template_kwargs={"enable_thinking": bool(self._get_config_value(
+                self.config.train, 'enable_thinking', default=False))},
             **moe_aux_loss_default(self.model),
             output_dir=output_dir,
             num_train_epochs=num_epochs,
