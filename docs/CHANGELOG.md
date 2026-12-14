@@ -9,6 +9,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- RL evaluation on conversational prompts (lists of messages) raised `UnboundLocalError`; they are now rendered with the chat template.
 - GRPO on the TRL backend ignored `system_prompt` when prompts were plain strings, so it trained on the bare question.
 - GRPO on the TRL backend ignored `enable_thinking=False`; a thinking model could spend the whole completion reasoning and earn no reward.
 - `create_sft_trainer(..., use_gradient_checkpointing=False)` on the TRL backend now turns gradient checkpointing off; it was ignored.

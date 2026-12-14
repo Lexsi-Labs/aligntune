@@ -256,7 +256,18 @@ class RLEvaluator(BaseEvaluator):
         targets = self._extract_column_data(batch, target_keys)
         if self.data_task_type == "sft":
             return self._extract_sft_rows(batch, prompts, targets)
-        return prompts, targets, batch.get("messages"), batch.get("chat_template_kwargs")
+        message_rows = batch.get("messages")
+        if self.data_task_type != "dpo" and any(isinstance(prompt, list) for prompt in prompts):
+            # A conversational prompt is its own history; the text is its last message.
+            message_rows = [
+                prompt if isinstance(prompt, list) else (message_rows[i] if message_rows else None)
+                for i, prompt in enumerate(prompts)
+            ]
+            prompts = [
+                prompt[-1].get("content", "") if isinstance(prompt, list) and prompt else prompt
+                for prompt in prompts
+            ]
+        return prompts, targets, message_rows, batch.get("chat_template_kwargs")
 
     def generation_inputs(
         self, tokenizer, rows: List[Dict[str, Any]], column_mapping: Optional[Dict[str, str]] = None
