@@ -62,7 +62,6 @@ def test_every_code_cell_compiles():
 def test_notebook_is_portable_and_public():
     _check_portable(NOTEBOOK.read_text(encoding="utf-8"))
     nb = _notebook(NOTEBOOK)
-    assert "Author: Pratinav Seth (Lexsi Labs, AI Safety)" in _source(nb["cells"][0])
     install = _source(nb["cells"][1])
     assert "aligntune[unsloth]" in install and "third_party" not in install
 

@@ -12,8 +12,6 @@ for Unsloth, so the run goes on without it, with the same WARNING, reminder and 
 
 The record is kept per config object (the factory, the model loaders and the trainer share the run's
 config), not as an attribute on it, so saved configs are unchanged.
-
-Author: Pratinav Seth (Lexsi Labs, AI Safety).
 """
 
 import logging

@@ -43,8 +43,6 @@ Settings (``sample_check={...}`` on ``create_sft_trainer`` / ``create_rl_trainer
 training seed), ``loop_depth`` (None: the depth in the saved loop card, else the configured one)
 and ``batch_size`` (4). ``ALIGNTUNE_SAMPLE_CHECK=0`` in the environment turns the default off (the
 test suite does this for its tiny random models); an explicit ``enabled`` setting still wins.
-
-Author: Pratinav Seth (Lexsi Labs, AI Safety).
 """
 
 import json
