@@ -7,8 +7,6 @@ not plain mentions such as "AGPL-3.0" in prose.
 
     python scripts/check_licences.py              # every git-tracked file
     python scripts/check_licences.py dist/*       # every file inside the built sdist/wheel
-
-Author: Pratinav Seth (Lexsi Labs, AI Safety)
 """
 
 import re
