@@ -335,7 +335,7 @@ class TrainingConfig:
     learning_rate: float = 1e-5
     max_grad_norm: float = 1.0
     weight_decay: float = 0.01 
-    use_cache: bool = False,
+    use_cache: bool = False
     
     # Optimizer and scheduler
     optimizer: str = "adamw_torch"
