@@ -15,6 +15,7 @@ from aligntune.backends.trl.rl.counterfact_grpo.counterfact_grpo import TRLCount
 from aligntune.backends.trl.rl.grpo.grpo import TRLGRPOTrainer  # noqa: E402
 from aligntune.backends.trl.rl.pace.pace import TRLPaceTrainer  # noqa: E402
 from aligntune.backends.trl.trl_compat import chat_template_kwargs_default  # noqa: E402
+from aligntune.backends.unsloth.rl.grpo.grpo import UnslothGRPOTrainer  # noqa: E402
 from aligntune.core.rl.config import (  # noqa: E402
     AlgorithmType,
     DatasetConfig,
@@ -99,6 +100,15 @@ def test_helper_respects_missing_field_and_caller_overrides():
     )
     assert merged == {"chat_template_kwargs": {"reasoning_effort": "low", "enable_thinking": True}}
 
+    real_train_cfg = TrainingConfig(
+        max_steps=1,
+        enable_thinking=True,
+        extra_params={"chat_template_kwargs": {"reasoning_effort": "low"}},
+    )
+    assert chat_template_kwargs_default(trl.GRPOConfig, real_train_cfg) == {
+        "chat_template_kwargs": {"reasoning_effort": "low", "enable_thinking": True}
+    }
+
 
 @pytest.mark.parametrize("site", GRPO_CONFIG_SITES)
 def test_all_grpo_config_sites_wire_chat_template_kwargs(site):
@@ -166,5 +176,26 @@ def test_trl_counterfact_grpo_trainer_forwards_enable_thinking(enable_thinking, 
         except Exception:
             pass
         assert mock_cls.called
+        passed_args = mock_cls.call_args.kwargs.get("args") or mock_cls.call_args.args[1]
+        assert passed_args.chat_template_kwargs == {"enable_thinking": enable_thinking}
+
+
+@pytest.mark.parametrize("enable_thinking", [False, True])
+def test_unsloth_grpo_trainer_forwards_enable_thinking(enable_thinking, tmp_path):
+    cfg = _make_config(AlgorithmType.GRPO, enable_thinking)
+    cfg.logging.output_dir = str(tmp_path)
+    dummy_model = _make_dummy_model()
+    dummy_tok = _make_dummy_tokenizer()
+    trainer = UnslothGRPOTrainer(cfg)
+    trainer.train_dataset = datasets.Dataset.from_dict({"prompt": ["hello", "world"]})
+    trainer.eval_dataset = None
+    trainer.callbacks = []
+
+    with (
+        patch("aligntune.core.model_loader.build_model", return_value=(dummy_model, dummy_tok)),
+        patch("trl.GRPOTrainer") as mock_cls,
+    ):
+        trainer.setup_model()
+        trainer.setup_trainer()
         passed_args = mock_cls.call_args.kwargs.get("args") or mock_cls.call_args.args[1]
         assert passed_args.chat_template_kwargs == {"enable_thinking": enable_thinking}
