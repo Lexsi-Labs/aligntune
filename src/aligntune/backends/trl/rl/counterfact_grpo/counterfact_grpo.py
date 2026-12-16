@@ -1231,10 +1231,15 @@ class TRLCounterFactGRPOTrainer(TrainerBase):
         #     report_to=self.config.logging.loggers if self.config.logging.loggers else [],
         # )
 
-        from aligntune.backends.trl.trl_compat import legacy_defaults, moe_aux_loss_default
+        from aligntune.backends.trl.trl_compat import (
+            chat_template_kwargs_default,
+            legacy_defaults,
+            moe_aux_loss_default,
+        )
 
         grpo_config = GRPOConfig(
             **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
+            **chat_template_kwargs_default(GRPOConfig, getattr(self.config, "train", None)),
             **moe_aux_loss_default(getattr(self, "model", None)),
             output_dir=self._get_config_value(self.config.logging, 'output_dir', default='./output'),
             run_name=self._get_config_value(self.config.logging, 'run_name', default='counterfact_grpo'),
