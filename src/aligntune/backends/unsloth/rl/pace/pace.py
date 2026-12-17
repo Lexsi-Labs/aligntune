@@ -458,9 +458,12 @@ class UnslothPaceTrainer(UnslothGRPOTrainer):
         # Setup GRPO config
         from trl import GRPOConfig
 
+        from aligntune.backends.trl.trl_compat import chat_template_kwargs_default
+
         report_to = self.config.logging.loggers if self.config.logging.loggers else []
 
         grpo_config = GRPOConfig(
+            **chat_template_kwargs_default(GRPOConfig, getattr(self.config, "train", None)),
             output_dir=output_dir,
             num_train_epochs=num_epochs,
             per_device_train_batch_size=per_device_batch_size,
