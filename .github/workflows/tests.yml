@@ -52,6 +52,7 @@ jobs:
             tests/test_classification_labels.py \
             tests/test_config.py \
             tests/test_config_compat.py \
+            tests/test_rl_training_config_use_cache.py \
             tests/test_yaml_train_keys.py \
             tests/test_factory_config_precedence.py \
             tests/test_sft_resume_cli.py \
