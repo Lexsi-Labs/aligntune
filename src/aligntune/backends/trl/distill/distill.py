@@ -10,7 +10,6 @@ from aligntune.core.model_classes import load_causal_lm
 import logging
 import os
 import torch
-import torch.nn.functional as F
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 from dataclasses import dataclass
@@ -199,50 +198,6 @@ if HAS_TRANSFORMERS:
                 outputs = model(**inputs) if not hasattr(self, '_outputs_cache') else self._outputs_cache
                 return loss, outputs
             return loss
-
-        def _compute_kd_loss(self, student_logits, teacher_logits, loss_type: str):
-            """Compute knowledge distillation loss."""
-            if loss_type == "kl":
-                return self._kl_divergence(student_logits, teacher_logits)
-            elif loss_type == "mse":
-                return self._mse_loss(student_logits, teacher_logits)
-            elif loss_type == "reverse_kl":
-                return self._kl_divergence(teacher_logits, student_logits)
-            elif loss_type == "jsd":
-                return self._jsd_loss(student_logits, teacher_logits)
-            else:
-                raise ValueError(f"Unknown loss type: {loss_type}")
-
-        def _kl_divergence(self, student_logits, teacher_logits):
-            """KL divergence with temperature scaling."""
-            student_log_probs = F.log_softmax(student_logits / self.temperature, dim=-1)
-            teacher_probs = F.softmax(teacher_logits / self.temperature, dim=-1)
-            kl_loss = F.kl_div(student_log_probs, teacher_probs, reduction="batchmean")
-            kl_loss *= self.temperature ** 2
-            return kl_loss
-
-        def _mse_loss(self, student_logits, teacher_logits):
-            """MSE loss on logits."""
-            return F.mse_loss(student_logits, teacher_logits)
-
-        def _jsd_loss(self, student_logits, teacher_logits):
-            """Jensen-Shannon divergence."""
-            student_probs = F.softmax(student_logits / self.temperature, dim=-1)
-            teacher_probs = F.softmax(teacher_logits / self.temperature, dim=-1)
-            m_probs = 0.5 * (student_probs + teacher_probs)
-            kl_pm = F.kl_div(
-                F.log_softmax(student_logits / self.temperature, dim=-1),
-                m_probs,
-                reduction="batchmean",
-            )
-            kl_qm = F.kl_div(
-                F.log_softmax(teacher_logits / self.temperature, dim=-1),
-                m_probs,
-                reduction="batchmean",
-            )
-            jsd = 0.5 * kl_pm + 0.5 * kl_qm
-            jsd *= self.temperature ** 2
-            return jsd
 
 else:
     # Placeholder class if transformers not available
