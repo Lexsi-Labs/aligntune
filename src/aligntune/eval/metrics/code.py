@@ -127,8 +127,6 @@ class PassAtKMetric(Metric):
 
                 if exec_result.success:
                     execution_stats["successful_executions"] += 1
-                    if exec_result.test_passed:
-                        c += 1
                 else:
                     error_msg = getattr(exec_result, 'error', 'Unknown error')
                     if "Syntax error" in error_msg:
