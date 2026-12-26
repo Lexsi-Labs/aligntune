@@ -354,19 +354,32 @@ class CodeExecutionVerifiableReward(VerifiableReward):
         return True
 
 
+_NOT_LITERAL = object()
+
+
 class SQLVerifiableReward(VerifiableReward):
     """Reward for SQL query correctness.
 
     Validates SQL syntax using sqlglot parsing.
     Optionally executes queries and compares results.
 
+    The query is read from the completion: the last ```sql fenced block if there is one,
+    else the last plain ``` block, else the whole text. Chat models usually fence SQL, and
+    the last block is the final answer when the model writes a draft first.
+
     reference should be the expected query result or None for syntax check only.
     """
+
+    _SQL_FENCE = re.compile(r"```[ \t]*sql[ \t]*\n(.*?)```", re.DOTALL | re.IGNORECASE)
+    _ANY_FENCE = re.compile(r"```[^\n`]*\n(.*?)```", re.DOTALL)
 
     def __init__(self, config: RewardConfig):
         super().__init__(config)
         self.execute = config.params.get('execute', False)
         self.db_path = config.params.get('db_path', ':memory:')
+        # Floats are rounded to this many decimal places before rows are compared, so
+        # AVG()/SUM() results that differ only by floating-point error still match.
+        self.float_precision = config.params.get('float_precision', 6)
 
         # Try to import sqlglot
         try:
@@ -390,6 +403,8 @@ class SQLVerifiableReward(VerifiableReward):
             logger.warning("sqlglot not available, skipping SQL verification")
             return False
 
+        completion = self._extract_query(completion)
+
         # First check syntax
         if not self._validate_syntax(completion):
             return False
@@ -407,6 +422,16 @@ class SQLVerifiableReward(VerifiableReward):
                                "results cannot be checked, so the reward is 0. Set params.execute=True.")
             return False
         return self._validate_result(completion, reference)
+
+    @classmethod
+    def _extract_query(cls, completion: str) -> str:
+        """The SQL in a completion: the last ```sql block, else the last ``` block, else the
+        whole text. A trailing semicolon is dropped (sqlite runs one statement at a time)."""
+        if not isinstance(completion, str):
+            return completion
+        blocks = cls._SQL_FENCE.findall(completion) or cls._ANY_FENCE.findall(completion)
+        query = blocks[-1] if blocks else completion
+        return query.strip().rstrip(";").strip()
 
     def _validate_syntax(self, query: str) -> bool:
         """Validate SQL syntax using sqlglot."""
@@ -439,15 +464,50 @@ class SQLVerifiableReward(VerifiableReward):
         finally:
             conn.close()
 
+    def _normalise_cell(self, value):
+        if isinstance(value, bool):
+            return int(value)  # sqlite has no boolean type: TRUE is 1
+        if isinstance(value, float):
+            value = round(value, self.float_precision)
+            return int(value) if value.is_integer() else value  # 3.0 and 3 compare equal
+        return value
+
     @staticmethod
-    def _normalise_rows(rows):
-        return sorted((tuple(r) if isinstance(r, (list, tuple)) else (r,) for r in rows), key=repr)
+    def _cell_sort_key(value):
+        # Sort numbers by value and everything else by type then repr, so 3 and 3.0 (or
+        # 10 and 9.5) land in the same position on both sides.
+        if isinstance(value, (int, float)):
+            return (0, value, "")
+        return (1, type(value).__name__, repr(value))
+
+    def _normalise_rows(self, rows):
+        if not isinstance(rows, (list, tuple)):
+            rows = [rows]  # a scalar reference such as "3" is one row with one column
+        normalised = [
+            tuple(self._normalise_cell(v) for v in (r if isinstance(r, (list, tuple)) else (r,)))
+            for r in rows
+        ]
+        return sorted(normalised, key=lambda row: tuple(self._cell_sort_key(v) for v in row))
+
+    @staticmethod
+    def _parse_literal_rows(expected: str):
+        """Rows written as JSON or a Python literal (e.g. [[1, "a"]], 3), or _NOT_LITERAL."""
+        try:
+            return json.loads(expected)
+        except ValueError:
+            pass
+        import ast as _ast
+        try:
+            return _ast.literal_eval(expected.strip())
+        except (ValueError, SyntaxError, TypeError, MemoryError, RecursionError):
+            return _NOT_LITERAL
 
     def _validate_result(self, query: str, expected: str) -> bool:
         """Run the query and compare its rows with the reference.
 
         The reference may be a SQL query (run on the same database) or the expected rows as
-        JSON / a Python literal, e.g. [[1, "a"], [2, "b"]]. Row order is ignored.
+        JSON / a Python literal, e.g. [[1, "a"], [2, "b"]], or a single value such as 3.
+        Row order is ignored, and floats are compared to ``float_precision`` decimal places.
         """
         try:
             actual = self._run_query(query)
@@ -455,15 +515,12 @@ class SQLVerifiableReward(VerifiableReward):
             logger.debug(f"SQL execution failed: {e}")
             return False
         try:
-            if isinstance(expected, str) and self._validate_syntax(expected) and \
-                    not expected.lstrip().startswith(("[", "(")):
-                want = self._run_query(expected)
-            elif isinstance(expected, str):
-                try:
-                    want = json.loads(expected)
-                except ValueError:
-                    import ast as _ast
-                    want = _ast.literal_eval(expected)
+            if isinstance(expected, str):
+                # Literal rows first: "3" parses as SQL too (sqlglot reads it as an
+                # expression) but cannot run, so it used to fail every time.
+                want = self._parse_literal_rows(expected)
+                if want is _NOT_LITERAL:
+                    want = self._run_query(self._extract_query(expected))
             else:
                 want = expected
             return self._normalise_rows(actual) == self._normalise_rows(want)
