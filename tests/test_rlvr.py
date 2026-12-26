@@ -312,6 +312,78 @@ class TestSQLVerifiableReward:
         reward.sqlglot = original_sqlglot
 
 
+class TestSQLVerifiableRewardExecution:
+    """SQLVerifiableReward with execute=True: how completions and references are read."""
+
+    @pytest.fixture
+    def reward(self, tmp_path):
+        pytest.importorskip("sqlglot")
+        import sqlite3
+        db = tmp_path / "singers.db"
+        con = sqlite3.connect(db)
+        con.execute("create table singer (id int, name text, age int, salary real)")
+        con.executemany(
+            "insert into singer values (?, ?, ?, ?)",
+            [(1, "A", 30, 1.1), (2, "B", 40, 2.2), (3, "C", 50, 3.3)],
+        )
+        con.commit()
+        con.close()
+        config = RewardConfig(
+            reward_type=RewardType.SQL_VERIFIABLE,
+            params={"execute": True, "db_path": str(db)},
+        )
+        return SQLVerifiableReward(config)
+
+    @pytest.mark.parametrize(
+        "completion",
+        [
+            "```sql\nSELECT count(*) FROM singer\n```",
+            "Here is the query:\n```sql\nSELECT count(*) FROM singer;\n```",
+            "```SQL\nSELECT count(*) FROM singer\n```",
+            "```\nSELECT count(*) FROM singer\n```",
+            "SELECT count(*) FROM singer;",
+        ],
+    )
+    def test_reads_query_from_fenced_completion(self, reward, completion):
+        """Chat models fence their SQL; the fenced query is the one that is run."""
+        assert reward.compute(completion, "SELECT count(*) FROM singer") == 1.0
+
+    def test_uses_last_fenced_block(self, reward):
+        """A draft followed by a final answer is graded on the final answer."""
+        completion = (
+            "First try:\n```sql\nSELECT name FROM singer\n```\n"
+            "Final answer:\n```sql\nSELECT count(*) FROM singer\n```"
+        )
+        assert reward.compute(completion, "SELECT count(*) FROM singer") == 1.0
+
+    def test_fenced_wrong_query_still_scores_zero(self, reward):
+        completion = "```sql\nSELECT count(*) FROM singer WHERE age > 35\n```"
+        assert reward.compute(completion, "SELECT count(*) FROM singer") == 0.0
+
+    @pytest.mark.parametrize("reference", ["3", "[3]", "[[3]]"])
+    def test_scalar_reference(self, reward, reference):
+        """A single expected value used to be run as SQL and always scored 0."""
+        assert reward.compute("SELECT count(*) FROM singer", reference) == 1.0
+        assert reward.compute("SELECT count(*) - 1 FROM singer", reference) == 0.0
+
+    def test_string_scalar_reference(self, reward):
+        assert reward.compute("SELECT name FROM singer WHERE id = 1", '"A"') == 1.0
+
+    def test_float_results_match_within_precision(self, reward):
+        """AVG() gives 2.2000000000000002 here; the reference query gives 2.2."""
+        assert reward.compute("SELECT avg(salary) FROM singer", "SELECT 2.2") == 1.0
+        assert reward.compute("SELECT avg(salary) FROM singer", "[[2.2]]") == 1.0
+        assert reward.compute("SELECT avg(salary) FROM singer", "[[2.3]]") == 0.0
+
+    def test_int_and_float_rows_compare_by_value(self, reward):
+        assert reward.compute("SELECT age FROM singer", "[[50.0], [30.0], [40.0]]") == 1.0
+
+    def test_duplicate_rows_still_count(self, reward):
+        """Order is ignored, but a missing duplicate is still a mismatch."""
+        assert reward.compute("SELECT 1 UNION ALL SELECT 1", "[[1], [1]]") == 1.0
+        assert reward.compute("SELECT 1", "[[1], [1]]") == 0.0
+
+
 class TestJSONSchemaVerifiableReward:
     """Test JSONSchemaVerifiableReward implementation."""
 
