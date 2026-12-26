@@ -10,6 +10,7 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 ## [Unreleased]
 
 ### Fixed
+- `sql_verifiable` now reads the query from a fenced block (the last ```sql block, else the last ``` block), so chat-model completions like "```sql\nSELECT ...\n```" are graded instead of always scoring 0. A reference that is a single value such as `3` is compared as one row; it used to be run as SQL and fail every time. Floats are rounded to `float_precision` decimal places (default 6) before rows are compared, so `AVG()` results such as 2.2000000000000002 match 2.2.
 - Evolution strategies: the Hugging Face rollout (used when vLLM is not installed) now pads prompts on the left, returns only the newly generated tokens and stops on every end-of-sequence id the model declares (Qwen ends replies with <|endoftext|> as well as <|im_end|>). Before, shorter prompts in a batch generated after pad tokens and the prompt was echoed into the completion, so rewards were computed on the wrong text.
 - Evolution strategies: each run now keeps its adapters in its own folder under `/dev/shm/es_adapters` (or the temp directory). Two runs on one machine used to overwrite and delete each other's population.
 - Evolution strategies: `train()` now deletes its adapter folder when it ends, so repeated runs no longer fill shared memory.
