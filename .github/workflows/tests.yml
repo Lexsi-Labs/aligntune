@@ -118,6 +118,33 @@ jobs:
             tests/test_trl115_compat.py \
             tests/test_trl115_review_fixes.py \
             tests/test_grpo_chat_template_kwargs.py \
+            tests/test_attention_choice.py \
+            tests/test_best_model_args.py \
+            tests/test_create_config_template.py \
+            tests/test_distill_int_temperature.py \
+            tests/test_distillation_alpha_modes.py \
+            tests/test_dpo_report_to.py \
+            tests/test_fp16_4bit_compute_dtype.py \
+            tests/test_fp16_trainable.py \
+            tests/test_hide_broken_mslk.py \
+            tests/test_liger_kernel_extra.py \
+            tests/test_lora_dora_enabled.py \
+            tests/test_merge_processor_files.py \
+            tests/test_mergekit_della_single_rank.py \
+            tests/test_mergekit_embed_names.py \
+            tests/test_mergekit_empty_lora_adapters.py \
+            tests/test_mergekit_hybrid_layers.py \
+            tests/test_mergekit_nested_vocab_size.py \
+            tests/test_mergekit_vocab_mismatch.py \
+            tests/test_pace_curriculum_sampler.py \
+            tests/test_padding_free_max_length.py \
+            tests/test_pass_at_k_metric.py \
+            tests/test_plain_module_names.py \
+            tests/test_raft_backend_auto.py \
+            tests/test_raft_best_model.py \
+            tests/test_raft_compute_loss.py \
+            tests/test_rlvr.py \
+            tests/test_trl_distill_modules_import.py \
             tests/test_unsloth_install_hint.py \
             tests/test_unsloth_patches.py \
             tests/test_unsloth_sft_final_loop_card.py
