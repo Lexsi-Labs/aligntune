@@ -705,6 +705,10 @@ class TrainingConfig:
                 f"got {self.vllm_gpu_memory_utilization}"
             )
 
+        from aligntune.core.best_model_args import settle_best_model_args
+
+        settle_best_model_args(self)
+
 @dataclass
 class DistributedConfig:
     """Distributed training configuration."""
