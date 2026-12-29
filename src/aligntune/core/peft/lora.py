@@ -32,6 +32,18 @@ def _field(obj: Any, name: str) -> Any:
     return getattr(obj, name, None)
 
 
+def plain_module_names(value: Any) -> Any:
+    """A string of module names ("q_proj" or "q_proj,v_proj") becomes a list.
+
+    Left as a string it is read as a regex by peft and iterated character by character
+    elsewhere ("Target modules {'r', '_', 'j', 'p', 'q', 'o'} not found"). "all-linear" and
+    strings with regex characters are kept as they are.
+    """
+    if isinstance(value, str) and value != "all-linear" and not any(c in value for c in ".*+?[](){}|^$\\"):
+        return [n.strip() for n in value.split(",") if n.strip()]
+    return value
+
+
 class LoraAdapter:
     """Standard LoRA adapter with support for rsLoRA and initializations.
 
@@ -50,7 +62,7 @@ class LoraAdapter:
     def _resolve_target_modules(self) -> List[str]:
         if hasattr(self.config.model, 'peft') and self.config.model.peft is not None:
             if getattr(self.config.model.peft, 'target_modules', None) is not None:
-                return self.config.model.peft.target_modules
+                return plain_module_names(self.config.model.peft.target_modules)
 
         model_config = self.config.model
         if isinstance(model_config, dict):
@@ -62,7 +74,7 @@ class LoraAdapter:
         if target_modules is None:
             # Fallback will happen dynamically based on the model if needed
             return ["q_proj", "k_proj", "v_proj", "o_proj"]
-        return target_modules
+        return plain_module_names(target_modules)
 
     def _resolve_all_linear_target_modules(self, model: Any) -> List[str]:
         """
