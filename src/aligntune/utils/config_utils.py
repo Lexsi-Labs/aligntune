@@ -274,7 +274,8 @@ def parse_config_to_unified(config_dict: Dict[str, Any], training_type: str = "r
         parsed['output_dir'] = logging_cfg.get('output_dir', './output')
         parsed['run_name'] = logging_cfg.get('run_name')
         parsed['loggers'] = logging_cfg.get('loggers', ['tensorboard'])
-        parsed['report_to'] = logging_cfg.get('report_to', 'none')
+        if logging_cfg.get('report_to') is not None:  # only an explicit value may override 'loggers'
+            parsed['report_to'] = logging_cfg['report_to']
         parsed['wandb_project'] = logging_cfg.get('wandb_project')
         
         # Sample logging

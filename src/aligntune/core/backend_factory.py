@@ -1362,6 +1362,16 @@ def create_sft_trainer(
     return BackendFactory.create_trainer(config, backend_config)
 
 
+def _loggers_for(kwargs: Dict[str, Any]) -> list:
+    """The loggers of an RL run: an explicit ``report_to`` (including ``"none"``) wins over ``loggers``."""
+    report_to = kwargs.get('report_to')
+    if report_to is None:
+        return list(kwargs.get('loggers', ["tensorboard"]))
+    if isinstance(report_to, str):
+        report_to = [report_to]
+    return [r for r in report_to if r != "none"]
+
+
 @_config_fills_named_params("rl")
 def create_rl_trainer(
     model_name: Optional[str] = None,
@@ -1866,7 +1876,7 @@ def create_rl_trainer(
         logging=RLLoggingConfig(
             output_dir=output_dir,
             run_name=kwargs.get('run_name'),
-            loggers=kwargs.get('loggers', ["tensorboard"]),
+            loggers=_loggers_for(kwargs),
             sample_logging=sample_logging_config,
             report_to=kwargs.get('report_to', "none"),
         ),
