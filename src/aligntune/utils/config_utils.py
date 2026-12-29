@@ -456,45 +456,77 @@ def merge_configs(base_config: Dict[str, Any], override_config: Dict[str, Any]) 
 
 def create_config_template(config_type: str = "sft", task_type: str = "instruction") -> Dict[str, Any]:
     """
-    Create a configuration template
-    
+    Create a configuration template dictionary for SFT or RL training.
+
     Args:
         config_type: Type of configuration ("sft" or "rl")
         task_type: Specific task type
-        
+
     Returns:
-        Configuration template
+        Configuration template dictionary
     """
+    from dataclasses import asdict
+    from enum import Enum
+
+    def _serialize(obj: Any) -> Any:
+        if isinstance(obj, Enum):
+            return obj.value
+        if isinstance(obj, dict):
+            return {k: _serialize(v) for k, v in obj.items()}
+        if isinstance(obj, list):
+            return [_serialize(v) for v in obj]
+        return obj
+
     if config_type == "sft":
+        from ..core.registry import TaskType
+        from ..core.sft.config import (
+            create_supervised_finetuning_config,
+            create_text_classification_config,
+        )
+
+        if task_type == "classification":
+            cfg = create_text_classification_config(
+                model_name="Qwen/Qwen2.5-0.5B-Instruct",
+                dataset_name="imdb",
+                num_labels=2,
+            )
+            return cfg.to_dict()
+
+        cfg = create_supervised_finetuning_config(
+            model_name="Qwen/Qwen2.5-0.5B-Instruct",
+            dataset_name="tatsu-lab/alpaca",
+        )
         if task_type == "instruction":
-            from ..sft.configs import create_instruction_following_config
-            return create_instruction_following_config()
-        elif task_type == "classification":
-            from ..sft.configs import create_text_classification_config
-            return create_text_classification_config()
+            cfg.dataset.task_type = TaskType.INSTRUCTION_FOLLOWING
         elif task_type == "chat":
-            from ..sft.configs import create_chat_completion_config
-            return create_chat_completion_config()
-        else:
-            from ..sft.configs import create_sft_config
-            return create_sft_config()
-            
-    elif config_type == "rl":
-        if task_type == "dpo":
-            from ..rl.configs import create_dpo_config
-            return create_dpo_config().__dict__
-        elif task_type == "grpo":
-            from ..rl.configs import create_grpo_config
-            return create_grpo_config().__dict__
-        elif task_type == "ppo":
-            from ..rl.configs import create_ppo_config
-            return create_ppo_config().__dict__
-        else:
-            from ..rl.configs import create_dpo_config
-            return create_dpo_config().__dict__
-    
-    else:
-        raise ValueError(f"Unknown config_type: {config_type}")
+            cfg.dataset.task_type = TaskType.CHAT_COMPLETION
+        return cfg.to_dict()
+
+    if config_type == "rl":
+        from ..core.rl.config import (
+            AlgorithmType,
+            DatasetConfig,
+            ModelConfig,
+            TrainingConfig,
+            UnifiedConfig,
+        )
+
+        algo_map = {
+            "dpo": AlgorithmType.DPO,
+            "grpo": AlgorithmType.GRPO,
+            "ppo": AlgorithmType.PPO,
+        }
+        algo = algo_map.get(task_type, AlgorithmType.DPO)
+        dataset_name = "openai/gsm8k" if algo == AlgorithmType.GRPO else "Anthropic/hh-rlhf"
+        cfg = UnifiedConfig(
+            algo=algo,
+            model=ModelConfig(name_or_path="Qwen/Qwen2.5-0.5B-Instruct"),
+            datasets=[DatasetConfig(name=dataset_name)],
+            train=TrainingConfig(epochs=3),
+        )
+        return _serialize(asdict(cfg))
+
+    raise ValueError(f"Unknown config_type: {config_type}")
 
 
 def update_config_paths(config: Dict[str, Any], base_path: Union[str, Path]) -> Dict[str, Any]:
