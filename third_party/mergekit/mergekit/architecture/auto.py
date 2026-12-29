@@ -5,7 +5,7 @@ import logging
 import re
 from collections import defaultdict
 from functools import lru_cache
-from typing import List, Optional, Tuple
+from typing import FrozenSet, List, Optional, Tuple
 
 import torch
 
@@ -90,6 +90,30 @@ def get_transformers_info(model: ModelReference, options: MergeOptions) -> tuple
     return ignore_on_save, tied_keys, embed_names
 
 
+class _InferredModuleArchitecture(JsonModuleArchitecture, frozen=True):
+    """Layer templates are pooled over all layers, so keep only what each layer has.
+
+    Hybrid models (e.g. Qwen3.5) alternate linear_attn and self_attn layers; asking
+    every layer for both fails with "required but not present in model".
+    """
+
+    present: FrozenSet[str]
+    shared: FrozenSet[str]
+    tied: Tuple[str, ...] = ()
+
+    def layer_weights(self, index, config) -> List[WeightInfo]:
+        return [
+            w.model_copy(
+                update={
+                    "optional": w.name not in self.shared
+                    or any(re.search(pat, w.name) for pat in self.tied)
+                }
+            )
+            for w in super().layer_weights(index, config)
+            if w.name in self.present
+        ]
+
+
 @lru_cache(maxsize=128)
 def infer_architecture_info(
     models: Tuple[ModelReference, ...],
@@ -168,7 +192,7 @@ def infer_architecture_info(
             and any(re.search(pat, full_name) for pat in tied_keys)
         )
         is_embed = (full_name in embed_names) or any(
-            re.search(pat, full_name) for pat in tied_keys
+            re.search(pat, full_name) for pat in tied_keys or []
         )  # strictly speaking you can have tied non-embedding/lm-head weights
         # but i've never seen it so let's not worry about it until this breaks something
         return WeightInfo(
@@ -180,7 +204,10 @@ def infer_architecture_info(
     module_archs = {}
     for prefix in module_prefixes:
         num_layers = module_layer_counts[prefix]
-        module_archs[prefix or "default"] = JsonModuleArchitecture(
+        module_archs[prefix or "default"] = _InferredModuleArchitecture(
+            present=frozenset(all_tensor_names),
+            shared=frozenset(in_all_models),
+            tied=tuple(tied_keys or ()),
             definition=JsonModuleArchDef(
                 model_type="",
                 architectures=[],

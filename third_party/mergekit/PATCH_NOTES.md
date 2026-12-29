@@ -29,6 +29,13 @@ actual code has two real incompatibilities with the newer `pydantic`/
    real `PretrainedConfig` instance; only pydantic's schema builder ignores
    its internals now.
 
+3. **`mergekit/architecture/auto.py`** — `infer_architecture_info` pooled the
+   layer templates over all layers, so on hybrid models that alternate
+   `linear_attn` and `self_attn` layers every layer asked for tensors it does
+   not have ("required but not present in model"). Each layer now asks only
+   for the tensors present in the model, and a missing `tied_keys` no longer
+   raises `TypeError`.
+
 Verified end-to-end with a real SLERP merge via
 `aligntune.core.backend_factory.merge_models(...)`, in-project, alongside
 `transformers==5.14.1`, `torch==2.11.0`, `pydantic==2.13.4` (i.e. none of
