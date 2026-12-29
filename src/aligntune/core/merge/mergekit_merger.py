@@ -85,6 +85,60 @@ def restore_chat_template(source_model: str, output_path) -> bool:
         return False
 
 
+PROCESSOR_FILES = ("preprocessor_config.json", "processor_config.json", "video_preprocessor_config.json")
+
+
+def restore_processor_files(source_model, output_path) -> list:
+    """Give a merged model back the processor files mergekit leaves out.
+
+    mergekit writes the weights, config and tokenizer but not ``preprocessor_config.json`` and its
+    siblings. A model whose architecture loads a processor (Qwen3.5 goes through the Qwen3-VL one)
+    then cannot be served: vLLM stops with "Can't load image processor ... preprocessor_config.json".
+    Copy each file the output lacks from ``source_model`` (a local folder or a hub id; a list is tried in
+    order, first hit wins). Never fails the merge; returns the names copied.
+    """
+    import shutil
+    from pathlib import Path
+
+    sources = [source_model] if isinstance(source_model, (str, Path)) else list(source_model or [])
+    output_path, copied = Path(output_path), []
+    for name in PROCESSOR_FILES:
+        if (output_path / name).exists():
+            continue
+        for source in sources:
+            try:
+                if Path(str(source)).is_dir():  # a local folder is only ever read locally, never looked up on the Hub
+                    src = Path(str(source)) / name
+                    if not src.is_file():
+                        continue
+                else:
+                    from huggingface_hub import hf_hub_download
+
+                    src = Path(hf_hub_download(str(source), name))
+                shutil.copyfile(src, output_path / name)
+                copied.append(name)
+                break
+            except Exception as e:  # most models have no processor files: that is fine
+                logger.debug("No %s to copy from %s: %s", name, source, e)
+    if copied:
+        logger.info("Copied %s from %s into the merged model", copied, source_model)
+    return copied
+
+
+def _models_named_in(yaml_content: str) -> list:
+    """The models a mergekit config names, base model first (``a+lora`` counts as ``a``). Never raises."""
+    try:
+        cfg = yaml.safe_load(yaml_content)
+        refs = [cfg.get("base_model")]
+        refs += [m.get("model") for m in cfg.get("models") or [] if isinstance(m, dict)]
+        for part in cfg.get("slices") or []:
+            refs += [s.get("model") for s in part.get("sources") or [] if isinstance(s, dict)]
+    except Exception:  # an odd config must not fail a finished merge
+        return []
+    names = [r.split("+")[0] for r in refs if isinstance(r, str) and r]
+    return list(dict.fromkeys(names))
+
+
 def _require_mergekit() -> None:
     """Raise a helpful ImportError if mergekit is not installed."""
     try:
@@ -496,6 +550,7 @@ class MergekitMerger(BaseMerger):
                 pass
 
         restore_chat_template(base_model or models[0], output_path)
+        restore_processor_files([m for m in [base_model, *models] if m], output_path)
 
         logger.info("Merge complete. Output: %s", output_path)
         return str(output_path.resolve())
@@ -582,6 +637,11 @@ class MergekitMerger(BaseMerger):
                 f"mergekit-yaml exited with code {result.returncode}.\n"
                 f"stderr: {result.stderr}"
             )
+
+        sources = _models_named_in(yaml_content)
+        if sources:
+            restore_chat_template(sources[0], output_path)
+            restore_processor_files(sources, output_path)
 
         logger.info("Merge complete. Output: %s", output_path)
         return str(output_path.resolve())
