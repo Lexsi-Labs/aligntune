@@ -600,6 +600,16 @@ def build_model(
                         register_s2_attention()
                         logger.info("Registered S2 attention implementation")
 
+                from .attn_choice import settle_attention
+                try:
+                    from transformers.utils import is_flash_attn_2_available
+                    _flash_ok = bool(is_flash_attn_2_available())
+                except Exception:
+                    _flash_ok = False
+                attn_implementation, _, _note = settle_attention(attn_implementation, _flash_ok)
+                if _note:
+                    logger.warning(_note)
+
                 model_kwargs['attn_implementation'] = attn_implementation
                 logger.info(f"Using attention implementation: {attn_implementation}")
 
