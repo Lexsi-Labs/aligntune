@@ -311,9 +311,7 @@ class LoraAdapter:
         lora_alpha = get_peft_value(self.config, 'lora_alpha', 'alpha', default=32)
         lora_dropout = get_peft_value(self.config, 'lora_dropout', 'dropout', default=0.05)
         bias = get_peft_value(self.config, 'bias', default='none')
-        if get_peft_value(self.config, 'use_dora', 'dora_enabled', default=False):
-            logger.warning("DoRA is not available in this build. Falling back to standard LoRA.")
-        use_dora = False
+        use_dora = get_peft_value(self.config, 'use_dora', 'dora_enabled', default=False)
         use_rslora = get_peft_value(self.config, 'use_rslora', 'rslora_enabled', 'rslora', default=False)
         init_weights = get_peft_value(self.config, 'init_lora_weights', 'init_weights', default=True)
 
@@ -418,9 +416,7 @@ class LoraAdapter:
         # cost) - still forwarded rather than hardcoded so the config actually
         # takes effect, matching apply_to_transformers() above.
         bias = get_peft_value(self.config, 'bias', default='none')
-        if get_peft_value(self.config, 'use_dora', 'dora_enabled', default=False):
-            logger.warning("DoRA is not available in this build. Falling back to standard LoRA.")
-        use_dora = False
+        use_dora = get_peft_value(self.config, 'use_dora', 'dora_enabled', default=False)
 
         # Not every config type nests a `.train` section (e.g. UnifiedESConfig
         # has `.es` instead) - fall back to the same defaults `getattr` below
