@@ -351,6 +351,21 @@ class BackendType(Enum):
     EXTRACTION = "extraction"  # Schema-guided JSON extraction trainer (v3.10)
 
 
+def _trl_or_named_backend(backend) -> "BackendType":
+    """Backend for trainers with no auto choice (RAFT): "auto" means TRL, their default.
+
+    ``create_raft_trainer`` called ``BackendType(backend)`` directly, so ``backend="auto"``, which the other
+    trainers accept, failed with "'auto' is not a valid BackendType".
+    """
+    if hasattr(backend, "value"):
+        return backend
+    name = str(backend).lower()
+    if name == "auto":
+        logger.info("backend='auto': RAFT uses TRL (plain transformers).")
+        return BackendType.TRL
+    return BackendType(name)
+
+
 class RLAlgorithm(Enum):
     """RL algorithms supported."""
     DPO = "dpo"    # Direct Preference Optimization
@@ -2262,8 +2277,8 @@ def create_raft_trainer(
             distractor_docs (each doc is {"title": str, "text": str})
         eval_examples: Optional list in the same format for evaluation
         output_dir: Directory to save checkpoints
-        backend: "trl" (plain transformers AutoModelForCausalLM, default) or
-            "unsloth" (loads the backbone via unsloth.FastLanguageModel for
+        backend: "trl" (plain transformers AutoModelForCausalLM, default; "auto"
+            also means trl) or "unsloth" (loads the backbone via unsloth.FastLanguageModel for
             faster/lower-memory training) - mirrors the backend= switch on
             create_rl_trainer/create_sft_trainer.
         num_epochs: Number of training epochs
@@ -2285,7 +2300,7 @@ def create_raft_trainer(
     """
     from datasets import Dataset
 
-    backend_type = BackendType(backend.lower()) if not hasattr(backend, 'value') else backend
+    backend_type = _trl_or_named_backend(backend)
     if backend_type == BackendType.UNSLOTH:
         if not _check_unsloth_available():
             from .._imports import UNSLOTH_INSTALL_HINT
