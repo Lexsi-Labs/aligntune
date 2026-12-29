@@ -6,6 +6,45 @@ import logging
 import os
 import sys
 
+
+def _hide_broken_mslk() -> bool:
+    """Make a broken ``mslk`` look uninstalled. True if hidden.
+
+    ``xformers`` pulls in ``mslk``, a compiled package built for one torch release. On another
+    torch it fails to load with ``OSError`` (undefined symbol), and ``torchao``, which imports it
+    when present and catches only ``ImportError``, then fails to import at all. That takes down
+    Unsloth and any quantised path with it. A ``None`` entry in ``sys.modules`` makes the import
+    an ``ImportError``, which ``torchao`` handles by going without ``mslk``.
+    """
+    if "mslk" in sys.modules:
+        return False
+    from importlib.util import find_spec
+    try:
+        if find_spec("mslk") is None:
+            return False
+        import mslk  # noqa: F401
+    except OSError as exc:
+        sys.modules["mslk"] = None
+        logging.getLogger(__name__).warning(
+            "mslk is installed but does not load with this torch (%s); ignoring it. "
+            "Reinstall a mslk built for torch %s to use it.", str(exc).splitlines()[0][:160], _torch_version())
+        return True
+    except ImportError:
+        return False
+    return False
+
+
+def _torch_version() -> str:
+    try:
+        from importlib.metadata import version
+        return version("torch")
+    except Exception:
+        return "unknown"
+
+
+# Before anything below can import torchao.
+_hide_broken_mslk()
+
 # Colab OutStream has no watch_fd_thread. Logging/TRL still calls close();
 # do not actually close kernel stdout/stderr (that kills later print/log).
 def _patch_colab_outstream():
