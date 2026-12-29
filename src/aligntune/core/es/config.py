@@ -31,7 +31,7 @@ class ESPeftConfig:
     """LoRA variant: standard, moa, etc."""
 
     use_dora: bool = False
-    """Enable DoRA (not available in this build; falls back to standard LoRA)."""
+    """Enable DoRA (weight-decomposed LoRA)."""
 
     use_rslora: bool = False
     """Enable rsLoRA."""
