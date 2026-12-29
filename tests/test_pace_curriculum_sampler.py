@@ -60,4 +60,4 @@ def test_a_refresh_in_the_middle_of_a_pass_is_seen_through_trls_repeat_sampler()
     rows = iter(CurriculumSampler(inner, curriculum))
     assert next(rows) == 0
     curriculum.current_indices = [3, 3, 3, 3]
-    assert list(rows)[-1] == 3
+    assert list(rows) == [3, 3, 3]
