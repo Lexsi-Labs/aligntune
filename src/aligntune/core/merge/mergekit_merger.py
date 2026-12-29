@@ -188,6 +188,10 @@ class MergekitMerger(BaseMerger):
                     f"For task vector and RL methods, base should typically be a separate pretrained model."
                 )
 
+        # An empty list means no adapters, the same as None
+        if not lora_adapters:
+            lora_adapters = None
+
         # Validate lora_adapters if provided
         if lora_adapters is not None:
             if len(lora_adapters) != len(models):
