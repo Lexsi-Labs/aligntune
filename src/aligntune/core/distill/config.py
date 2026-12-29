@@ -385,6 +385,13 @@ class DistillTrainingConfig:
         if self.learning_rate <= 0:
             raise ValueError("learning_rate must be positive")
 
+        # A whole number given as an int (temperature=3, as a form or JSON file sends it) is rejected by
+        # transformers' generate() on the on-policy path ("has to be a strictly positive float").
+        for name in ("temperature", "alpha", "lmbda", "temperature_generation", "learning_rate"):
+            value = getattr(self, name, None)
+            if isinstance(value, int) and not isinstance(value, bool):
+                setattr(self, name, float(value))
+
         if self.temperature <= 0:
             raise ValueError("temperature must be positive")
 
