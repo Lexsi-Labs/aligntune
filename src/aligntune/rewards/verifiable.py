@@ -370,7 +370,7 @@ class SQLVerifiableReward(VerifiableReward):
     reference should be the expected query result or None for syntax check only.
     """
 
-    _SQL_FENCE = re.compile(r"```[ \t]*sql[ \t]*\n(.*?)```", re.DOTALL | re.IGNORECASE)
+    _SQL_FENCE = re.compile(r"```[ \t]*sql(?:[ \t]*\n|[ \t]+)(.*?)```", re.DOTALL | re.IGNORECASE)
     _ANY_FENCE = re.compile(r"```[^\n`]*\n(.*?)```", re.DOTALL)
 
     def __init__(self, config: RewardConfig):
@@ -468,7 +468,8 @@ class SQLVerifiableReward(VerifiableReward):
         if isinstance(value, bool):
             return int(value)  # sqlite has no boolean type: TRUE is 1
         if isinstance(value, float):
-            value = round(value, self.float_precision)
+            if self.float_precision is not None:  # None: no rounding
+                value = round(value, self.float_precision)
             return int(value) if value.is_integer() else value  # 3.0 and 3 compare equal
         return value
 

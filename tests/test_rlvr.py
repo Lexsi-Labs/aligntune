@@ -341,6 +341,7 @@ class TestSQLVerifiableRewardExecution:
             "Here is the query:\n```sql\nSELECT count(*) FROM singer;\n```",
             "```SQL\nSELECT count(*) FROM singer\n```",
             "```\nSELECT count(*) FROM singer\n```",
+            "```sql SELECT count(*) FROM singer```",
             "SELECT count(*) FROM singer;",
         ],
     )
@@ -374,6 +375,13 @@ class TestSQLVerifiableRewardExecution:
         assert reward.compute("SELECT avg(salary) FROM singer", "SELECT 2.2") == 1.0
         assert reward.compute("SELECT avg(salary) FROM singer", "[[2.2]]") == 1.0
         assert reward.compute("SELECT avg(salary) FROM singer", "[[2.3]]") == 0.0
+
+    def test_float_precision_none_means_no_rounding(self, reward):
+        """round(x, None) would turn every float into an int; None must leave floats alone."""
+        reward.float_precision = None
+        assert reward.compute("SELECT 2.5", "SELECT 2.5") == 1.0
+        assert reward.compute("SELECT 2.5", "SELECT 2.0") == 0.0
+        assert reward.compute("SELECT 2.0", "SELECT 2") == 1.0
 
     def test_int_and_float_rows_compare_by_value(self, reward):
         assert reward.compute("SELECT age FROM singer", "[[50.0], [30.0], [40.0]]") == 1.0
