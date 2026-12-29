@@ -39,7 +39,7 @@ def plain_module_names(value: Any) -> Any:
     elsewhere ("Target modules {'r', '_', 'j', 'p', 'q', 'o'} not found"). "all-linear" and
     strings with regex characters are kept as they are.
     """
-    if isinstance(value, str) and value != "all-linear" and not any(c in value for c in ".*+?[](){}|^$\\"):
+    if isinstance(value, str) and value.lower() != "all-linear" and not any(c in value for c in ".*+?[](){}|^$\\"):
         return [n.strip() for n in value.split(",") if n.strip()]
     return value
 
@@ -199,11 +199,11 @@ class LoraAdapter:
         """
         encoder = model[0].auto_model
         available = {name.rsplit(".", 1)[-1] for name, _ in encoder.named_modules()}
-        configured = getattr(self.config.model, "lora_target_modules", None)
-        if configured == "all-linear":
+        configured = plain_module_names(getattr(self.config.model, "lora_target_modules", None))
+        if isinstance(configured, str) and configured.lower() == "all-linear":
             targets = self._resolve_all_linear_target_modules(encoder)
         elif configured is not None:
-            targets = list(configured)
+            targets = [configured] if isinstance(configured, str) else list(configured)
             missing = [name for name in targets if name not in available]
             if missing:
                 raise ValueError(f"LoRA target modules absent from encoder: {missing}")
@@ -266,8 +266,8 @@ class LoraAdapter:
         encoder = getattr(module, attr)
         head = {"classifier", "score"}
         names = [name for name, _ in encoder.named_modules() if name]
-        configured = getattr(self.config.model, "lora_target_modules", None)
-        if configured == "all-linear":
+        configured = plain_module_names(getattr(self.config.model, "lora_target_modules", None))
+        if isinstance(configured, str) and configured.lower() == "all-linear":
             targets = self._resolve_all_linear_target_modules(encoder)
         elif configured is not None:
             targets = [configured] if isinstance(configured, str) else list(configured)
