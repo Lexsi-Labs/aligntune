@@ -133,6 +133,8 @@ def _models_named_in(yaml_content: str) -> list:
         refs += [m.get("model") for m in cfg.get("models") or [] if isinstance(m, dict)]
         for part in cfg.get("slices") or []:
             refs += [s.get("model") for s in part.get("sources") or [] if isinstance(s, dict)]
+        # a model with a LoRA adapter is written as {"model": {"model": name, "lora": adapter}}
+        refs = [r.get("model") if isinstance(r, dict) else r for r in refs]
     except Exception:  # an odd config must not fail a finished merge
         return []
     names = [r.split("+")[0] for r in refs if isinstance(r, str) and r]

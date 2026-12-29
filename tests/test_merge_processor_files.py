@@ -13,7 +13,13 @@ def test_copies_missing_processor_files_from_the_first_source_that_has_them(tmp_
     assert (out / "preprocessor_config.json").read_text() == '{"a": 1}'
 
 
-def test_does_not_overwrite_and_never_raises(tmp_path):
+def test_does_not_overwrite_and_never_raises(tmp_path, monkeypatch):
+    import huggingface_hub
+
+    def offline(*a, **k):
+        raise OSError("no network in tests")
+
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", offline)
     src, out = tmp_path / "src", tmp_path / "out"
     src.mkdir(); out.mkdir()
     (src / "preprocessor_config.json").write_text("new")
@@ -64,3 +70,10 @@ def test_merge_restores_the_files_too(tmp_path, monkeypatch):
     monkeypatch.setattr(mm.subprocess, "run", lambda *a, **k: mm.subprocess.CompletedProcess(a, 0, "", ""))
     mm.MergekitMerger().merge(models=[str(base), str(other)], output_path=str(out), method="linear")
     assert (out / "preprocessor_config.json").exists()
+
+
+def test_models_named_in_reads_the_nested_lora_form():
+    from aligntune.core.merge.mergekit_merger import MergekitMerger, _models_named_in
+
+    text = MergekitMerger().generate_yaml(models=["a", "b"], method="linear", base_model="base", lora_adapters=["la", None])
+    assert _models_named_in(text) == ["base", "a", "b"]
