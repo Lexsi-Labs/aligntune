@@ -518,10 +518,11 @@ def build_model(
                     load_in_8bit = quantization_dict.get('load_in_8bit', False)
 
                     if load_in_4bit:
-                        # Unset compute dtype follows the run's precision (float16 for an fp16 run).
-                        compute_dtype_str = quantization_dict.get(
-                            'bnb_4bit_compute_dtype', 'float16' if precision == 'fp16' else 'bfloat16')
-                        compute_dtype = torch.bfloat16 if compute_dtype_str == 'bfloat16' else torch.float16
+                        # Unset compute dtype follows the resolved weight dtype (float16 on fp16 runs
+                        # and on "auto" for a GPU without bfloat16).
+                        compute_dtype = _bnb_compute_dtype(
+                            quantization_dict.get('bnb_4bit_compute_dtype'),
+                            torch.float16 if dtype == torch.float16 else torch.bfloat16)
                         quantization_config = BitsAndBytesConfig(
                             load_in_4bit=True,
                             bnb_4bit_compute_dtype=compute_dtype,
@@ -842,6 +843,15 @@ def build_ref_model(config: Any, base_model: Any = None, use_unsloth: bool = Fal
     )
     return ref_model
 
+def _bnb_compute_dtype(value: Any, default: "torch.dtype") -> "torch.dtype":
+    """Read a user-set bnb_4bit_compute_dtype ('bfloat16', 'bf16', 'torch.bfloat16' or a
+    torch.dtype is bfloat16, anything else float16); an unset value gives ``default``."""
+    if value is None:
+        return default
+    name = str(value).lower().replace("torch.", "")
+    return torch.bfloat16 if name in ("bfloat16", "bf16") else torch.float16
+
+
 def _build_bnb_quantization_config(
     quantization_dict: dict, model_type: Optional[str] = None
 ):
@@ -865,8 +875,7 @@ def _build_bnb_quantization_config(
         logger.warning("BitsAndBytes not available.")
         return None
     if load_in_4bit:
-        compute_dtype_str = quantization_dict.get('bnb_4bit_compute_dtype', 'bfloat16')
-        compute_dtype = torch.bfloat16 if compute_dtype_str == 'bfloat16' else torch.float16
+        compute_dtype = _bnb_compute_dtype(quantization_dict.get('bnb_4bit_compute_dtype'), torch.bfloat16)
         quantization_config = BitsAndBytesConfig(
             load_in_4bit=True,
             bnb_4bit_compute_dtype=compute_dtype,

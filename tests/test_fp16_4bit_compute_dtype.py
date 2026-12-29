@@ -1,8 +1,7 @@
-"""An fp16 run with 4-bit loading defaults the bitsandbytes compute dtype to float16.
+"""With 4-bit loading, the bitsandbytes compute dtype follows the resolved weight dtype unless it is set.
 
-NEEDS GPU CHECK: this CPU test only pins the quantization config that build_model hands to
-from_pretrained. That a real fp16 QLoRA run (SFT or DPO) now trains without the grad-scaler error
-on bfloat16 trainable weights has not been run, and needs a CUDA machine with bitsandbytes.
+Covers the quantization config that build_model hands to from_pretrained (fp16, bf16, "auto" on a GPU
+without bfloat16, and the spellings of a user-set value); it does not train a model.
 
 Tiny random-weight Llama saved in a temp folder; from_pretrained is replaced by a recorder.
 """
@@ -66,3 +65,25 @@ def test_unset_compute_dtype_follows_the_precision(tiny, monkeypatch, precision,
 
 def test_a_set_compute_dtype_wins(tiny, monkeypatch):
     assert _compute_dtype(tiny, monkeypatch, "fp16", bnb_4bit_compute_dtype="bfloat16") == torch.bfloat16
+
+
+@pytest.mark.parametrize("value", ["bfloat16", "bf16", "BF16", "torch.bfloat16", torch.bfloat16])
+def test_set_bfloat16_spellings_are_kept(tiny, monkeypatch, value):
+    assert _compute_dtype(tiny, monkeypatch, "fp16", bnb_4bit_compute_dtype=value) == torch.bfloat16
+
+
+@pytest.mark.parametrize("value", ["float16", "fp16", torch.float16])
+def test_set_float16_spellings_are_kept(tiny, monkeypatch, value):
+    assert _compute_dtype(tiny, monkeypatch, "bf16", bnb_4bit_compute_dtype=value) == torch.float16
+
+
+def test_auto_on_a_gpu_without_bfloat16_computes_in_float16(tiny, monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda *a, **k: False)
+    assert _compute_dtype(tiny, monkeypatch, "auto") == torch.float16
+
+
+def test_auto_on_a_bfloat16_gpu_computes_in_bfloat16(tiny, monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(torch.cuda, "is_bf16_supported", lambda *a, **k: True)
+    assert _compute_dtype(tiny, monkeypatch, "auto") == torch.bfloat16
