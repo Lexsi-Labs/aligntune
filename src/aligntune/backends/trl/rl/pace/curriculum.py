@@ -143,6 +143,44 @@ class DynamicallySampledDataset(Dataset):
         return len(self.current_indices)
 
 
+class CurriculumSampler(Sampler):
+    """Sampler that draws a trainer's rows through a curriculum dataset's current indices.
+
+    TRL (1.x) refuses a ``train_dataset`` that is not a Hugging Face ``Dataset`` or
+    ``IterableDataset``, so the trainer gets the plain dataset and the curriculum acts
+    here. ``inner`` is the sampler TRL builds (a ``RepeatSampler`` sized to the curriculum
+    dataset); each of its positions is mapped through ``curriculum.current_indices``, which
+    the curriculum callback refreshes. The mapping is read when an epoch starts, so a
+    refresh takes effect from the next epoch.
+    """
+
+    def __init__(self, inner, curriculum: "DynamicallySampledDataset"):
+        self.inner = inner
+        self.curriculum = curriculum
+
+    def __iter__(self) -> Iterator[int]:
+        indices = self.curriculum.current_indices
+        return (indices[position] for position in self.inner)
+
+    def __len__(self) -> int:
+        return len(self.inner)
+
+
+def install_curriculum_sampler(trainer, curriculum: "DynamicallySampledDataset") -> None:
+    """Make ``trainer`` sample its (plain) train dataset through ``curriculum``.
+
+    Works on any TRL trainer that builds its train sampler in ``_get_train_sampler(dataset)``
+    (GRPO and its subclasses): the trainer's own sampler is built over the curriculum
+    dataset, so its length is the curriculum's (oversampled) length, then mapped.
+    """
+    build = trainer._get_train_sampler
+
+    def _get_train_sampler(dataset=None):
+        return CurriculumSampler(build(curriculum), curriculum)
+
+    trainer._get_train_sampler = _get_train_sampler
+
+
 class BaselineRewardWrapper:
     """
     DEPRECATED: This class is no longer used for advantage computation.
