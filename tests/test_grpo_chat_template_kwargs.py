@@ -79,34 +79,29 @@ def test_helper_builds_chat_template_kwargs_for_supported_config(enable_thinking
     assert out == {"chat_template_kwargs": {"enable_thinking": enable_thinking}}
 
 
-def test_helper_respects_missing_field_and_caller_overrides():
+def test_helper_without_the_field_returns_nothing_and_warns_only_for_thinking(caplog):
     class LegacyConfig:
         def __init__(self, output_dir="./out"):
             self.output_dir = output_dir
 
-    assert chat_template_kwargs_default(LegacyConfig, SimpleNamespace(enable_thinking=True)) == {}
-    assert chat_template_kwargs_default(
-        trl.GRPOConfig,
-        SimpleNamespace(enable_thinking=True),
-        given_kwargs={"chat_template_kwargs": {"enable_thinking": False}},
-    ) == {}
+    with caplog.at_level("WARNING", logger="aligntune.backends.trl.trl_compat"):
+        assert chat_template_kwargs_default(LegacyConfig, SimpleNamespace(enable_thinking=False)) == {}
+        assert not caplog.records
+        assert chat_template_kwargs_default(LegacyConfig, SimpleNamespace(enable_thinking=True)) == {}
+    assert [r.getMessage() for r in caplog.records if "enable_thinking" in r.getMessage()]
+    assert len(caplog.records) == 1
+
+
+def test_helper_defaults_to_thinking_off_and_ignores_extra_params():
     assert chat_template_kwargs_default(trl.GRPOConfig, None) == {
         "chat_template_kwargs": {"enable_thinking": False}
     }
-
-    merged = chat_template_kwargs_default(
-        trl.GRPOConfig,
-        SimpleNamespace(enable_thinking=True, extra_params={"chat_template_kwargs": {"reasoning_effort": "low"}}),
+    train = SimpleNamespace(
+        enable_thinking=True, extra_params={"chat_template_kwargs": {"reasoning_effort": "low"}}
     )
-    assert merged == {"chat_template_kwargs": {"reasoning_effort": "low", "enable_thinking": True}}
-
-    real_train_cfg = TrainingConfig(
-        max_steps=1,
-        enable_thinking=True,
-        extra_params={"chat_template_kwargs": {"reasoning_effort": "low"}},
-    )
-    assert chat_template_kwargs_default(trl.GRPOConfig, real_train_cfg) == {
-        "chat_template_kwargs": {"reasoning_effort": "low", "enable_thinking": True}
+    # extra_params is applied to the config by the caller afterwards; the helper does not merge it.
+    assert chat_template_kwargs_default(trl.GRPOConfig, train) == {
+        "chat_template_kwargs": {"enable_thinking": True}
     }
 
 
@@ -131,6 +126,23 @@ def test_trl_grpo_trainer_forwards_enable_thinking(enable_thinking, tmp_path):
         trainer.setup_trainer()
         passed_args = mock_cls.call_args.kwargs.get("args") or mock_cls.call_args.args[1]
         assert passed_args.chat_template_kwargs == {"enable_thinking": enable_thinking}
+
+
+def test_trl_grpo_trainer_extra_params_chat_template_kwargs_replace_enable_thinking(tmp_path):
+    cfg = _make_config(AlgorithmType.GRPO, True)
+    cfg.logging.output_dir = str(tmp_path)
+    cfg.train.extra_params = {"chat_template_kwargs": {"reasoning_effort": "low"}}
+    trainer = TRLGRPOTrainer(cfg)
+    trainer.model = _make_dummy_model()
+    trainer.tokenizer = _make_dummy_tokenizer()
+    trainer.train_dataset = datasets.Dataset.from_dict({"prompt": ["hello", "world"]})
+    trainer.eval_dataset = None
+    trainer.callbacks = []
+
+    with patch("trl.GRPOTrainer") as mock_cls:
+        trainer.setup_trainer()
+        passed_args = mock_cls.call_args.kwargs.get("args") or mock_cls.call_args.args[1]
+        assert passed_args.chat_template_kwargs == {"reasoning_effort": "low"}
 
 
 @pytest.mark.parametrize("enable_thinking", [False, True])
