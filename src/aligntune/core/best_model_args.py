@@ -39,7 +39,6 @@ def settle_best_model_args(cfg: Any) -> None:
         cfg.metric_for_best_model = "eval_loss"
 
 
-
 def align_best_model_strategies(load_best, eval_strategy, save_strategy, has_eval_data):
     """Return (load_best, eval_strategy, save_strategy) that transformers accepts.
 
