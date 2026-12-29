@@ -6,12 +6,21 @@ Pratinav Seth, Lexsi Labs (AI Safety).
 """
 import pytest
 
-from aligntune.core.attn_choice import settle_attention
+from aligntune.core.attn_choice import DEFAULT_SLIDING_WINDOW, settle_attention
 
 
 def test_flash_without_the_package_falls_back_to_sdpa():
     attn, window, note = settle_attention("flash_attention_2", flash_available=False)
     assert (attn, window) == ("sdpa", None) and "flash-attn" in note
+
+
+def test_swa_without_a_window_gets_the_default_and_a_note():
+    attn, window, note = settle_attention("swa", True, sliding_window_known=False)
+    assert (attn, window) == ("swa", DEFAULT_SLIDING_WINDOW) and "sliding window" in note
+
+
+def test_swa_with_a_window_is_untouched():
+    assert settle_attention("swa", True, sliding_window_known=True) == ("swa", None, None)
 
 
 def test_flash_with_the_package_and_other_choices_are_untouched():
@@ -55,3 +64,17 @@ def test_flash_attention_2_without_flash_attn_loads_with_sdpa(tiny, monkeypatch)
     )
     model, _ = build_model(config, TaskType.SFT)
     assert model.config._attn_implementation == "sdpa"
+
+
+def test_swa_without_a_window_gets_one_on_the_loaded_model(tiny):
+    from aligntune.core.model_loader import build_model
+    from aligntune.core.registry import TaskType
+    from aligntune.core.sft.config import DatasetConfig, ModelConfig, SFTConfig, TrainingConfig
+
+    config = SFTConfig(
+        model=ModelConfig(name_or_path=tiny, attn_implementation="swa", device_map="cpu", max_seq_length=64),
+        dataset=DatasetConfig(name="rows.jsonl"),
+        train=TrainingConfig(per_device_batch_size=1, epochs=1),
+    )
+    model, _ = build_model(config, TaskType.SFT)
+    assert model.config.sliding_window == DEFAULT_SLIDING_WINDOW

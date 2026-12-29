@@ -606,9 +606,15 @@ def build_model(
                     _flash_ok = bool(is_flash_attn_2_available())
                 except Exception:
                     _flash_ok = False
-                attn_implementation, _, _note = settle_attention(attn_implementation, _flash_ok)
+                attn_implementation, _window, _note = settle_attention(
+                    attn_implementation,
+                    _flash_ok,
+                    bool(getattr(config.model, 'sliding_window', None) or getattr(model_config, 'sliding_window', None)),
+                )
                 if _note:
                     logger.warning(_note)
+                if _window:
+                    config.model.sliding_window = _window
 
                 model_kwargs['attn_implementation'] = attn_implementation
                 logger.info(f"Using attention implementation: {attn_implementation}")
