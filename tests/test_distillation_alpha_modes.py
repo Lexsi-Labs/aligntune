@@ -52,3 +52,31 @@ def test_sdft_trainers_hand_trl_alpha_one_for_sampled_token(backend, mode, alpha
         from aligntune.backends.unsloth.distill.sdft.sdft import UnslothSDFTTrainer as cls
     resolved = _trainer(cls, mode, alpha)._resolve_distillation_mode_and_alpha()
     assert (resolved["distillation_mode"], resolved["distillation_alpha"]) == expected
+
+
+def test_both_sdft_trainers_share_one_definition():
+    from aligntune.backends.trl.distill.sdft.sdft import TRLSDFTTrainer
+    from aligntune.backends.unsloth.distill.sdft.sdft import UnslothSDFTTrainer
+    from aligntune.core.distill.trainer_base import DistillTrainerBase
+
+    for cls in (TRLSDFTTrainer, UnslothSDFTTrainer):
+        assert "_resolve_distillation_mode_and_alpha" not in vars(cls)
+        assert cls._resolve_distillation_mode_and_alpha is DistillTrainerBase._resolve_distillation_mode_and_alpha
+
+
+@pytest.mark.parametrize("alpha,warns", [(0.3, True), (0.5, False), (1.0, False)])
+def test_an_explicit_alpha_replaced_for_sampled_token_is_warned_about(alpha, warns, caplog):
+    from aligntune.backends.trl.distill.sdft.sdft import TRLSDFTTrainer
+
+    with caplog.at_level("WARNING", logger="aligntune.core.distill.trainer_base"):
+        resolved = _trainer(TRLSDFTTrainer, "sampled_token", alpha)._resolve_distillation_mode_and_alpha()
+    assert resolved["distillation_alpha"] == 1.0
+    assert any("distillation_alpha" in r.getMessage() for r in caplog.records) is warns
+
+
+def test_logit_modes_do_not_warn(caplog):
+    from aligntune.backends.trl.distill.sdft.sdft import TRLSDFTTrainer
+
+    with caplog.at_level("WARNING", logger="aligntune.core.distill.trainer_base"):
+        _trainer(TRLSDFTTrainer, "topk_logits", 0.3)._resolve_distillation_mode_and_alpha()
+    assert not caplog.records

@@ -92,17 +92,6 @@ class UnslothSDFTTrainer(DistillTrainerBase):
         )
         logger.info("✓ Model loaded (Unsloth)")
 
-    def _resolve_distillation_mode_and_alpha(self) -> Dict[str, Any]:
-        """Mode and alpha for TRL's SDFTConfig.
-
-        TRL needs ``distillation_alpha == 1.0`` exactly when the mode is ``sampled_token`` (pure reverse KL)
-        and ``0 < alpha < 1`` in the other modes. Force 1.0 for ``sampled_token`` so a user who left
-        alpha at its default, or set 1.0, gets a run.
-        """
-        mode = self.config.train.distillation_mode or "topk_logits"
-        alpha = 1.0 if mode == "sampled_token" else self.config.train.distillation_alpha
-        return {"distillation_mode": mode, "distillation_alpha": alpha}
-
     def train(self) -> Dict[str, Any]:
         """Train using TRL SDFTTrainer with the Unsloth-accelerated student."""
         from trl.experimental.sdft import SDFTConfig, SDFTTrainer
