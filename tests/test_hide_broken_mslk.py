@@ -9,11 +9,11 @@ import pytest
 import aligntune
 
 
-@pytest.fixture
-def broken_mslk(tmp_path, monkeypatch):
+@pytest.fixture(params=["OSError", "RuntimeError"])
+def broken_mslk(request, tmp_path, monkeypatch):
     pkg = tmp_path / "mslk"
     pkg.mkdir()
-    (pkg / "__init__.py").write_text('raise OSError("Could not load this library: undefined symbol")\n')
+    (pkg / "__init__.py").write_text(f'raise {request.param}("Could not load this library: undefined symbol")\n')
     monkeypatch.syspath_prepend(str(tmp_path))
     monkeypatch.delitem(sys.modules, "mslk", raising=False)
     yield
