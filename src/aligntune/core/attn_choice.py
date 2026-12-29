@@ -1,8 +1,8 @@
 """Attention choices that cannot work as asked, settled before the model loads.
 
-- ``flash_attention_2`` on an install without a usable ``flash-attn`` package used to be accepted
-  and then fail inside ``from_pretrained``, after the server was up. It falls back to ``sdpa`` with
-  a warning instead (same results, no FlashAttention speed-up).
+- ``flash_attention_2`` on an install with neither a usable ``flash-attn`` package nor the ``kernels`` fallback
+  used to be accepted and then fail inside ``from_pretrained``, after the server was up. It falls back
+  to ``sdpa`` with a warning instead (same results, no FlashAttention speed-up).
 - ``swa`` (sliding-window attention) with no ``sliding_window`` anywhere used to fail with "Model
   config must have 'sliding_window' attribute set" at the first attention mask. A 4096-token window
   is used, which is the value the module's own documentation gives, and the choice is logged.
@@ -10,6 +10,14 @@
 from typing import Optional, Tuple
 
 DEFAULT_SLIDING_WINDOW = 4096
+
+
+def flash_attention_available() -> bool:
+    """True when transformers can load FlashAttention 2: the flash-attn package, or the ``kernels``
+    package, which transformers uses to fetch a prebuilt flash-attn2 kernel when flash-attn is absent."""
+    from transformers.utils import is_flash_attn_2_available, is_kernels_available
+
+    return bool(is_flash_attn_2_available() or is_kernels_available())
 
 
 def settle_attention(

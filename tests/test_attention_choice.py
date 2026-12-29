@@ -27,6 +27,18 @@ def test_flash_with_the_package_and_other_choices_are_untouched():
         assert settle_attention(attn, False) == (attn, None, None)
 
 
+@pytest.mark.parametrize("flash_attn,kernels,expected", [
+    (False, False, False), (True, False, True), (False, True, True), (True, True, True),
+])
+def test_flash_is_available_with_flash_attn_or_the_kernels_fallback(monkeypatch, flash_attn, kernels, expected):
+    import transformers.utils
+    from aligntune.core.attn_choice import flash_attention_available
+
+    monkeypatch.setattr(transformers.utils, "is_flash_attn_2_available", lambda: flash_attn)
+    monkeypatch.setattr(transformers.utils, "is_kernels_available", lambda: kernels)
+    assert flash_attention_available() is expected
+
+
 @pytest.fixture(scope="module")
 def tiny(tmp_path_factory):
     torch = pytest.importorskip("torch")
@@ -54,6 +66,7 @@ def test_flash_attention_2_without_flash_attn_loads_with_sdpa(tiny, monkeypatch)
     from aligntune.core.sft.config import DatasetConfig, ModelConfig, SFTConfig, TrainingConfig
 
     monkeypatch.setattr(transformers.utils, "is_flash_attn_2_available", lambda: False)
+    monkeypatch.setattr(transformers.utils, "is_kernels_available", lambda: False)
     config = SFTConfig(
         model=ModelConfig(name_or_path=tiny, attn_implementation="flash_attention_2", device_map="cpu",
                           max_seq_length=64),

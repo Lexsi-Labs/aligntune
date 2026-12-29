@@ -603,15 +603,10 @@ def build_model(
                         register_s2_attention()
                         logger.info("Registered S2 attention implementation")
 
-                from .attn_choice import settle_attention
-                try:
-                    from transformers.utils import is_flash_attn_2_available
-                    _flash_ok = bool(is_flash_attn_2_available())
-                except Exception:
-                    _flash_ok = False
+                from .attn_choice import flash_attention_available, settle_attention
                 attn_implementation, _window, _note = settle_attention(
                     attn_implementation,
-                    _flash_ok,
+                    flash_attention_available(),
                     bool(getattr(config.model, 'sliding_window', None) or getattr(model_config, 'sliding_window', None)),
                 )
                 if _note:
