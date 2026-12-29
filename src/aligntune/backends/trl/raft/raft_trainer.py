@@ -243,6 +243,9 @@ def raft_trainer_from_config(
 
     from aligntune.core.best_model_args import align_best_model_strategies
 
+    # the config dict can carry the option too; reading it only from **kwargs dropped it without a warning
+    if "load_best_model_at_end" in config and "load_best_model_at_end" in sig.parameters:
+        kwargs.setdefault("load_best_model_at_end", config["load_best_model_at_end"])
     load_best, eval_strategy, save_strategy = align_best_model_strategies(
         kwargs.get("load_best_model_at_end", False),
         config.get("eval_strategy", "no"),

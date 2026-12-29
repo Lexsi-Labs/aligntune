@@ -14,13 +14,13 @@ class Recorder:
         self.kw = kw
 
 
-def _dpo_args(monkeypatch, **logging):
+def _dpo_args(monkeypatch, tmp_path, **logging):
     config = UnifiedConfig(
         algo=AlgorithmType.DPO,
         model=ModelConfig(name_or_path="m"),
         datasets=[DatasetConfig(name="d")],
         train=TrainingConfig(max_steps=1),
-        logging=LoggingConfig(output_dir="/tmp/dpo_report_to", **logging),
+        logging=LoggingConfig(output_dir=str(tmp_path), **logging),
     )
     trainer = TRLDPOTrainer(config)
     monkeypatch.setattr(trl, "DPOTrainer", Recorder)
@@ -34,12 +34,12 @@ def _dpo_args(monkeypatch, **logging):
     return trainer.trainer.kw["args"]
 
 
-def test_configured_loggers_reach_dpo_config(monkeypatch):
+def test_configured_loggers_reach_dpo_config(monkeypatch, tmp_path):
     # LoggingConfig.report_to defaults to the string "none" (truthy), so the loggers have to be read first
-    args = _dpo_args(monkeypatch, loggers=["tensorboard"])
+    args = _dpo_args(monkeypatch, tmp_path, loggers=["tensorboard"])
     assert list(args.report_to) == ["tensorboard"]
 
 
-def test_no_loggers_means_no_reporting(monkeypatch):
-    args = _dpo_args(monkeypatch, loggers=[])
+def test_no_loggers_means_no_reporting(monkeypatch, tmp_path):
+    args = _dpo_args(monkeypatch, tmp_path, loggers=[])
     assert list(args.report_to) == []
