@@ -13,8 +13,6 @@ form that sets the flag and leaves the metric empty used to fail after the GPU s
 A set ``metric_for_best_model`` is never touched, and neither is a config with
 ``early_stopping_patience`` (early stopping settles its own metric).
 
-Pratinav Seth, Lexsi Labs (AI Safety).
-
 ``align_best_model_strategies`` does the same for the eval and save schedule: transformers refuses the option
 unless evaluation and saving run on the same schedule.
 """

@@ -1,6 +1,4 @@
 """load_best_model_at_end without a metric no longer fails after launch.
-
-Pratinav Seth, Lexsi Labs (AI Safety).
 """
 import warnings
 

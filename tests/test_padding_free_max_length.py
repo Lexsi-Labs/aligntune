@@ -1,6 +1,4 @@
 """padding_free without packing must not keep max_length (TRL refuses it after launch).
-
-Pratinav Seth, Lexsi Labs (AI Safety).
 """
 import pytest
 from datasets import Dataset

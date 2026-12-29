@@ -1,4 +1,4 @@
-"""Only vocabulary tables count as embeddings in mergekit's auto architecture. Pratinav Seth, Lexsi Labs AI Safety."""
+"""Only vocabulary tables count as embeddings in mergekit's auto architecture."""
 import pytest
 
 torch = pytest.importorskip("torch")

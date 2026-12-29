@@ -1,8 +1,6 @@
 """An attention request that cannot work is settled before the model loads.
 
 CPU only; tiny random-weight Llama and a word-level tokenizer saved in a temp folder, no downloads.
-
-Pratinav Seth, Lexsi Labs (AI Safety).
 """
 import pytest
 

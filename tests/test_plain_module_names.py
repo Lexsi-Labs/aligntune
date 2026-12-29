@@ -1,8 +1,6 @@
 """A module-name string for target_modules becomes a list, not a run of characters.
 
 CPU only; tiny random-weight Llama, no downloads.
-
-Pratinav Seth, Lexsi Labs (AI Safety).
 """
 from types import SimpleNamespace
 

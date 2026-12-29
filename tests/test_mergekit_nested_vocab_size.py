@@ -1,4 +1,4 @@
-"""Qwen3.5-style configs keep vocab_size in text_config. Pratinav Seth, Lexsi Labs AI Safety."""
+"""Qwen3.5-style configs keep vocab_size in text_config."""
 import pytest
 
 pytest.importorskip("mergekit")

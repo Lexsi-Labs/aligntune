@@ -6,8 +6,6 @@
 - ``swa`` (sliding-window attention) with no ``sliding_window`` anywhere used to fail with "Model
   config must have 'sliding_window' attribute set" at the first attention mask. A 4096-token window
   is used, which is the value the module's own documentation gives, and the choice is logged.
-
-Pratinav Seth, Lexsi Labs (AI Safety).
 """
 from typing import Optional, Tuple
 

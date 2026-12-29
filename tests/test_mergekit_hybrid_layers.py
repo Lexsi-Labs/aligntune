@@ -1,4 +1,4 @@
-"""Merging hybrid models (layer types differ by index), e.g. Qwen3.5. Pratinav Seth, Lexsi Labs."""
+"""Merging hybrid models (layer types differ by index), e.g. Qwen3.5."""
 
 import pytest
 

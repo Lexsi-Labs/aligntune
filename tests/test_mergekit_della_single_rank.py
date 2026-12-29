@@ -1,4 +1,4 @@
-"""della_magprune on a weight whose rank dimension has length 1. Pratinav Seth, Lexsi Labs AI Safety."""
+"""della_magprune on a weight whose rank dimension has length 1."""
 import pytest
 
 torch = pytest.importorskip("torch")
