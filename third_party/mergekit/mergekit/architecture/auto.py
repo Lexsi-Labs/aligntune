@@ -39,6 +39,24 @@ def get_model_tensor_names(model: ModelReference, options: MergeOptions) -> List
     return list(loader.index.tensor_paths.keys())
 
 
+def _vocab_embed_names(model) -> set:
+    """Weights that map token ids to rows: the input/output embeddings and any nn.Embedding with the same row count.
+
+    Other nn.Embedding modules (a vision tower's position embedding, for example) are not vocabulary tables;
+    treating them as such made the tokenizer merge index them with token ids.
+    """
+    _embed_out = model.get_output_embeddings()
+    _embed_in = model.get_input_embeddings()
+    rows = getattr(getattr(_embed_in, "weight", None), "shape", [None])[0]
+    names = set()
+    for name, module in model.named_modules():
+        if module is _embed_in or module is _embed_out or (
+            isinstance(module, torch.nn.Embedding) and rows is not None and module.num_embeddings == rows
+        ):
+            names.add(name + ".weight")
+    return names
+
+
 def get_transformers_info(model: ModelReference, options: MergeOptions) -> tuple:
     try:
         cfg = model.config(
@@ -77,16 +95,7 @@ def get_transformers_info(model: ModelReference, options: MergeOptions) -> tuple
     if ignore_on_save is not None:
         ignore_on_save = set(ignore_on_save)
 
-    embed_names = set()
-    _embed_out = model.get_output_embeddings()
-    _embed_in = model.get_input_embeddings()
-    for name, module in model.named_modules():
-        if (
-            isinstance(module, torch.nn.Embedding)
-            or module == _embed_out
-            or module == _embed_in
-        ):
-            embed_names.add(name + ".weight")
+    embed_names = _vocab_embed_names(model)
     return ignore_on_save, tied_keys, embed_names
 
 

@@ -36,6 +36,12 @@ actual code has two real incompatibilities with the newer `pydantic`/
    for the tensors present in the model, and a missing `tied_keys` no longer
    raises `TypeError`.
 
+4. **`mergekit/architecture/auto.py`** — `get_transformers_info` marked every
+   `torch.nn.Embedding` as an embedding, so a vision tower's `pos_embed`
+   (Qwen3.5) was indexed with token ids in the tokenizer merge
+   (`IndexError: index ... is out of bounds`). Only the input/output
+   embeddings and `nn.Embedding` modules with the same row count count now.
+
 Verified end-to-end with a real SLERP merge via
 `aligntune.core.backend_factory.merge_models(...)`, in-project, alongside
 `transformers==5.14.1`, `torch==2.11.0`, `pydantic==2.13.4` (i.e. none of
