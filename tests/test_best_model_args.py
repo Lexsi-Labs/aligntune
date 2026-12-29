@@ -4,7 +4,7 @@ import warnings
 
 import pytest
 
-from aligntune.core.best_model_args import settle_best_model_args
+from aligntune.core.best_model_args import align_best_model_strategies, settle_best_model_args
 
 
 class _Cfg:
@@ -12,7 +12,6 @@ class _Cfg:
         self.load_best_model_at_end = True
         self.metric_for_best_model = None
         self.eval_strategy = "no"
-        self.early_stopping_patience = None
         self.__dict__.update(kw)
 
 
@@ -29,8 +28,8 @@ def test_evaluation_on_defaults_the_metric_to_eval_loss():
     assert cfg.load_best_model_at_end is True and cfg.metric_for_best_model == "eval_loss"
 
 
-def test_a_set_metric_and_early_stopping_are_left_alone():
-    for cfg in (_Cfg(metric_for_best_model="eval_reward"), _Cfg(early_stopping_patience=3)):
+def test_a_set_metric_is_left_alone():
+    for cfg in (_Cfg(metric_for_best_model="eval_reward"),):
         before = dict(cfg.__dict__)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
@@ -52,3 +51,18 @@ def test_rl_training_config_applies_it():
     assert off.load_best_model_at_end is False
     on = TrainingConfig(max_steps=5, load_best_model_at_end=True, eval_strategy="steps")
     assert on.load_best_model_at_end is True and on.metric_for_best_model == "eval_loss"
+
+
+def test_enum_strategies_are_read_by_value():
+    from transformers.trainer_utils import IntervalStrategy
+
+    with pytest.warns(UserWarning, match="needs evaluation"):
+        assert align_best_model_strategies(True, IntervalStrategy.NO, IntervalStrategy.STEPS, True)[0] is False
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        got = align_best_model_strategies(True, IntervalStrategy.STEPS, IntervalStrategy.STEPS, True)
+    assert got == (True, IntervalStrategy.STEPS, IntervalStrategy.STEPS)
+    cfg = _Cfg(eval_strategy=IntervalStrategy.NO)
+    with pytest.warns(UserWarning):
+        settle_best_model_args(cfg)
+    assert cfg.load_best_model_at_end is False

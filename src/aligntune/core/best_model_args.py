@@ -10,8 +10,7 @@ form that sets the flag and leaves the metric empty used to fail after the GPU s
   is turned off, with a warning;
 - evaluation on: the metric defaults to ``eval_loss``.
 
-A set ``metric_for_best_model`` is never touched, and neither is a config with
-``early_stopping_patience`` (early stopping settles its own metric).
+A set ``metric_for_best_model`` is never touched.
 
 ``align_best_model_strategies`` does the same for the eval and save schedule: transformers refuses the option
 unless evaluation and saving run on the same schedule.
@@ -20,12 +19,15 @@ import warnings
 from typing import Any
 
 
+def _value(strategy):
+    """A strategy as its string, whether it arrives as a string or a transformers enum."""
+    return str(getattr(strategy, "value", strategy))
+
+
 def settle_best_model_args(cfg: Any) -> None:
     if not getattr(cfg, "load_best_model_at_end", False) or getattr(cfg, "metric_for_best_model", None):
         return
-    if getattr(cfg, "early_stopping_patience", None) is not None:
-        return
-    if str(getattr(cfg, "eval_strategy", "no")) == "no":
+    if _value(getattr(cfg, "eval_strategy", "no")) == "no":
         cfg.load_best_model_at_end = False
         warnings.warn(
             "load_best_model_at_end was set without metric_for_best_model and evaluation is off "
@@ -46,14 +48,14 @@ def align_best_model_strategies(load_best, eval_strategy, save_strategy, has_eva
     """
     if not load_best:
         return load_best, eval_strategy, save_strategy
-    if not has_eval_data or str(eval_strategy) == "no":
+    if not has_eval_data or _value(eval_strategy) == "no":
         warnings.warn(
             "load_best_model_at_end needs evaluation, but there is no evaluation set or eval_strategy is 'no'; "
             "it is turned off. Set an eval set and eval_strategy to keep it.",
             stacklevel=3,
         )
         return False, eval_strategy, save_strategy
-    if str(save_strategy) not in (str(eval_strategy), "best"):
+    if _value(save_strategy) not in (_value(eval_strategy), "best"):
         warnings.warn(
             f"load_best_model_at_end needs save_strategy to match eval_strategy; saving now follows "
             f"eval_strategy ('{eval_strategy}').",
