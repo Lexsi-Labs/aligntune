@@ -186,46 +186,6 @@ class RaftTrainer(HubPushMixin, SFTTrainer if TRL_AVAILABLE else object):
 
         return min(cited_count / len(golden_doc_titles), 1.0)
 
-    def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
-        """
-        Compute training loss with RAFT components.
-
-        Args:
-            model: The language model
-            inputs: Batch inputs
-            return_outputs: Whether to return model outputs
-            num_items_in_batch: Forwarded to transformers' Trainer.compute_loss
-                (added in newer `transformers` releases). NOTE: this param
-                was previously missing from the signature entirely - modern
-                `transformers.Trainer` (5.13.0 here) unconditionally calls
-                `self.compute_loss(model, inputs, return_outputs=True,
-                num_items_in_batch=...)`, so every call into this override
-                raised `TypeError: compute_loss() got an unexpected keyword
-                argument 'num_items_in_batch'` and RAFT training could never
-                run at all.
-
-        Returns:
-            Loss tensor (and outputs if return_outputs=True)
-        """
-        # Compute standard SFT loss
-        outputs = super().compute_loss(
-            model, inputs, return_outputs=True, num_items_in_batch=num_items_in_batch
-        )
-        loss = outputs[0] if isinstance(outputs, tuple) else outputs.loss
-
-        # Optional: Add citation loss (TODO: requires generation during training)
-        # This is a placeholder for future enhancement
-        if self.raft_config.use_citation_loss and self.raft_config.citation_loss_weight > 0:
-            # In practice, citation loss would require:
-            # 1. Generating outputs from the model
-            # 2. Comparing generated text to golden docs
-            # For now, we rely on the standard LM loss which implicitly trains citation
-            pass
-
-        if return_outputs:
-            return loss, outputs
-        return loss
-
     def _log_metrics(self, metrics: Dict[str, float]) -> None:
         """Log RAFT-specific metrics."""
         if self.citation_metrics["total_examples"] > 0:
