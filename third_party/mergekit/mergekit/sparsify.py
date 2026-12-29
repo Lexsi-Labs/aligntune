@@ -167,7 +167,8 @@ def della_magprune(
 
     min_ranks = ranks.min(dim=1, keepdim=True).values
     max_ranks = ranks.max(dim=1, keepdim=True).values
-    rank_norm = ((ranks - min_ranks) / (max_ranks - min_ranks)).clamp(0, 1)
+    # a row with one element (a depthwise conv weight, for example) has max == min: 0/0 gave NaN probabilities
+    rank_norm = ((ranks - min_ranks) / (max_ranks - min_ranks).clamp(min=1)).clamp(0, 1)
     probs = (density - epsilon) + rank_norm * 2 * epsilon
     mask = torch.bernoulli(probs).to(work_dtype)
 

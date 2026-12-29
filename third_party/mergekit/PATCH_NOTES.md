@@ -42,6 +42,12 @@ actual code has two real incompatibilities with the newer `pydantic`/
    (`IndexError: index ... is out of bounds`). Only the input/output
    embeddings and `nn.Embedding` modules with the same row count count now.
 
+5. **`mergekit/sparsify.py`** — `della_magprune` divided by
+   `max_rank - min_rank`, which is zero for a rank dimension of length 1
+   (depthwise conv, Qwen3.5 linear attention). The resulting NaN made
+   `torch.bernoulli` raise "Expected p_in >= 0 && p_in <= 1". The
+   denominator is now clamped to at least 1.
+
 Verified end-to-end with a real SLERP merge via
 `aligntune.core.backend_factory.merge_models(...)`, in-project, alongside
 `transformers==5.14.1`, `torch==2.11.0`, `pydantic==2.13.4` (i.e. none of
