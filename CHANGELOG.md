@@ -10,6 +10,7 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 ## [Unreleased]
 
 ### Fixed
+- `aligntune/backends/trl/distill/distill.py` could not be imported (it needed names and a loss module that do not exist) and nothing used it, so importing every module in the package failed; the file is removed. The distillation and SDFT trainers are unchanged.
 - `TrainingConfig.use_cache` defaulted to a tuple because of a trailing comma, which crashed the TRL RL trainers; it is now a boolean (`False`). Thanks to alok-108.
 - `enable_thinking` and the other chat-template settings are now forwarded to `GRPOConfig` in every GRPO trainer (TRL, Unsloth, PACE and counterfactual GRPO), so the thinking flag in a config reaches the prompts. Thanks to alok-108.
 - Pass@k counted a passing code candidate twice when it ran without error, so scores were too high; each candidate is counted once. Thanks to Priyansh Kansara.
