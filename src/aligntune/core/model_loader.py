@@ -518,7 +518,9 @@ def build_model(
                     load_in_8bit = quantization_dict.get('load_in_8bit', False)
 
                     if load_in_4bit:
-                        compute_dtype_str = quantization_dict.get('bnb_4bit_compute_dtype', 'bfloat16')
+                        # Unset compute dtype follows the run's precision (float16 for an fp16 run).
+                        compute_dtype_str = quantization_dict.get(
+                            'bnb_4bit_compute_dtype', 'float16' if precision == 'fp16' else 'bfloat16')
                         compute_dtype = torch.bfloat16 if compute_dtype_str == 'bfloat16' else torch.float16
                         quantization_config = BitsAndBytesConfig(
                             load_in_4bit=True,
