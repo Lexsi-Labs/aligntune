@@ -286,6 +286,42 @@ class MergekitMerger(BaseMerger):
         config = self.build_config(models, method, **kwargs)
         return yaml.dump(config, default_flow_style=False, sort_keys=False)
 
+    @staticmethod
+    def _vocab_sizes(models: list) -> list:
+        """Vocabulary size of each model from its config; None where it cannot be read."""
+        sizes = []
+        for model in models:
+            try:
+                # config.json only: no model code is imported or run
+                from transformers import PretrainedConfig
+                cfg, _ = PretrainedConfig.get_config_dict(model)
+                size = cfg.get("vocab_size") or (cfg.get("text_config") or {}).get("vocab_size")
+            except Exception:
+                size = None
+            sizes.append(size)
+        return sizes
+
+    def _with_tokenizer_source(self, yaml_str: str, models: list, base_model: Optional[str]) -> str:
+        """
+        Add ``tokenizer_source`` when the models' vocabularies differ in size.
+
+        A model whose embeddings were resized to the tokenizer length differs in vocabulary size from the original
+        (padded) base, and a method that subtracts the base failed with "The size of tensor a
+        (248077) must match the size of tensor b (248320)". With a tokenizer source, mergekit maps each model's
+        embeddings onto one vocabulary. Nothing changes when the sizes match, are unreadable, or the config
+        already names a tokenizer.
+        """
+        config = yaml.safe_load(yaml_str)
+        if not isinstance(config, dict) or config.get("tokenizer_source") or config.get("tokenizer"):
+            return yaml_str
+        sizes = self._vocab_sizes(list(models) + ([base_model] if base_model else []))
+        known = {s for s in sizes if s}
+        if len(known) < 2:
+            return yaml_str
+        config["tokenizer_source"] = "base" if base_model else models[0]
+        logger.info("Vocabulary sizes differ (%s): merging with tokenizer_source=%s", sorted(known), config["tokenizer_source"])
+        return yaml.dump(config, default_flow_style=False, sort_keys=False)
+
     # ------------------------------------------------------------------
     # Merge execution
     # ------------------------------------------------------------------
@@ -413,6 +449,8 @@ class MergekitMerger(BaseMerger):
             global_params=global_params,
             lora_adapters=lora_adapters,
         )
+
+        yaml_str = self._with_tokenizer_source(yaml_str, models, base_model)
 
         logger.info("Generated mergekit YAML config:\n%s", yaml_str)
 
