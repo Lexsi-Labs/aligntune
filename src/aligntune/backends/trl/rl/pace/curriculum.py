@@ -150,8 +150,8 @@ class CurriculumSampler(Sampler):
     ``IterableDataset``, so the trainer gets the plain dataset and the curriculum acts
     here. ``inner`` is the sampler TRL builds (a ``RepeatSampler`` sized to the curriculum
     dataset); each of its positions is mapped through ``curriculum.current_indices``, which
-    the curriculum callback refreshes. The mapping is read when an epoch starts, so a
-    refresh takes effect from the next epoch.
+    the curriculum callback refreshes. The mapping is read for every row drawn, so a refresh
+    takes effect immediately, even in the middle of a pass.
     """
 
     def __init__(self, inner, curriculum: "DynamicallySampledDataset"):
@@ -159,8 +159,7 @@ class CurriculumSampler(Sampler):
         self.curriculum = curriculum
 
     def __iter__(self) -> Iterator[int]:
-        indices = self.curriculum.current_indices
-        return (indices[position] for position in self.inner)
+        return (self.curriculum.current_indices[position] for position in self.inner)
 
     def __len__(self) -> int:
         return len(self.inner)
