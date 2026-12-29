@@ -447,11 +447,32 @@ def unsloth_raft_trainer_from_config(
         packing=True,
         packing_strategy="bfd",
     )
+    # These two can arrive in the config dict; reading them only from **kwargs dropped them without a
+    # warning (load_best stayed off, eval_steps fell back to its default).
+    for key in ("load_best_model_at_end", "eval_steps"):
+        if key in config:
+            training_args_kwargs[key] = config[key]
     # kwargs takes precedence over the defaults above (e.g. caller-supplied
     # run_name/output_dir), and avoids TrainingArguments(...) raising
     # "got multiple values for keyword argument" if a caller also forwards
     # one of these names through **kwargs.
     training_args_kwargs.update(kwargs)
+
+    # load_best_model_at_end needs evaluation and saving on one schedule; the defaults above (eval off,
+    # save every N steps) fail it once the model has loaded.
+    from aligntune.core.best_model_args import align_best_model_strategies
+
+    load_best, eval_strategy, save_strategy = align_best_model_strategies(
+        training_args_kwargs.get("load_best_model_at_end", False),
+        training_args_kwargs["eval_strategy"],
+        training_args_kwargs["save_strategy"],
+        eval_dataset is not None,
+    )
+    training_args_kwargs.update(eval_strategy=eval_strategy, save_strategy=save_strategy)
+    if "load_best_model_at_end" in training_args_kwargs:
+        training_args_kwargs["load_best_model_at_end"] = load_best
+    if load_best and "metric_for_best_model" not in training_args_kwargs:
+        training_args_kwargs["metric_for_best_model"] = "eval_loss"
     # Build SFTConfig directly rather than a plain TrainingArguments: Unsloth's
     # compiled SFTTrainer.__init__ takes whatever args object it's given,
     # round-trips it through vars() into a dict, and reconstructs an

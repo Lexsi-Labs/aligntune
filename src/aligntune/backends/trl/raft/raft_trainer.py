@@ -281,6 +281,19 @@ def raft_trainer_from_config(
         citation_loss_weight=config.get("citation_loss_weight", 0.1),
     )
 
+    from aligntune.core.best_model_args import align_best_model_strategies
+
+    load_best, eval_strategy, save_strategy = align_best_model_strategies(
+        kwargs.get("load_best_model_at_end", False),
+        config.get("eval_strategy", "no"),
+        config.get("save_strategy", "steps"),
+        eval_dataset is not None,
+    )
+    if "load_best_model_at_end" in kwargs:
+        kwargs["load_best_model_at_end"] = load_best
+    if load_best and "metric_for_best_model" not in kwargs:
+        kwargs["metric_for_best_model"] = "eval_loss"
+
     # Build training arguments
     training_args = TrainingArguments(
         output_dir=config.get("output_dir", "./outputs"),
@@ -291,8 +304,8 @@ def raft_trainer_from_config(
         warmup_steps=config.get("warmup_steps", 500),
         weight_decay=float(config.get("weight_decay", 0.01)),
         logging_steps=config.get("logging_steps", 100),
-        eval_strategy=config.get("eval_strategy", "no"),
-        save_strategy=config.get("save_strategy", "steps"),
+        eval_strategy=eval_strategy,
+        save_strategy=save_strategy,
         save_steps=config.get("save_steps", 500),
         gradient_accumulation_steps=config.get("gradient_accumulation_steps", 1),
         max_grad_norm=float(config.get("max_grad_norm", 1.0)),
