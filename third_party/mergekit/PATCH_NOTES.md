@@ -48,6 +48,13 @@ actual code has two real incompatibilities with the newer `pydantic`/
    `torch.bernoulli` raise "Expected p_in >= 0 && p_in <= 1". The
    denominator is now clamped to at least 1.
 
+6. **`mergekit/common.py`, `mergekit/merge.py`, `mergekit/tokenizer/build.py`** —
+   the merged vocabulary size was written to, and read from, the top-level
+   `vocab_size` even when the config nests it in `text_config` (Qwen3.5 and
+   other multimodal configs). The merged embedding then had fewer rows than
+   the config said and the model did not load. New `nested_vocab_key` points
+   the key at `text_config.vocab_size` when the top level has none.
+
 Verified end-to-end with a real SLERP merge via
 `aligntune.core.backend_factory.merge_models(...)`, in-project, alongside
 `transformers==5.14.1`, `torch==2.11.0`, `pydantic==2.13.4` (i.e. none of
