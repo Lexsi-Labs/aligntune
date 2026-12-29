@@ -465,12 +465,14 @@ def create_config_template(config_type: str = "sft", task_type: str = "instructi
     Returns:
         Configuration template dictionary
     """
-    from dataclasses import asdict
+    from dataclasses import asdict, is_dataclass
     from enum import Enum
 
     def _serialize(obj: Any) -> Any:
         if isinstance(obj, Enum):
             return obj.value
+        if is_dataclass(obj) and not isinstance(obj, type):
+            return _serialize(asdict(obj))
         if isinstance(obj, dict):
             return {k: _serialize(v) for k, v in obj.items()}
         if isinstance(obj, list):
@@ -490,7 +492,7 @@ def create_config_template(config_type: str = "sft", task_type: str = "instructi
                 dataset_name="imdb",
                 num_labels=2,
             )
-            return cfg.to_dict()
+            return _serialize(cfg.to_dict())
 
         cfg = create_supervised_finetuning_config(
             model_name="Qwen/Qwen2.5-0.5B-Instruct",
@@ -500,7 +502,7 @@ def create_config_template(config_type: str = "sft", task_type: str = "instructi
             cfg.dataset.task_type = TaskType.INSTRUCTION_FOLLOWING
         elif task_type == "chat":
             cfg.dataset.task_type = TaskType.CHAT_COMPLETION
-        return cfg.to_dict()
+        return _serialize(cfg.to_dict())
 
     if config_type == "rl":
         from ..core.rl.config import (

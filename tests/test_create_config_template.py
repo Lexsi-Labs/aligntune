@@ -1,5 +1,8 @@
 """create_config_template builds a template for every config type instead of failing on imports."""
+import json
+
 import pytest
+import yaml
 
 from aligntune.utils.config_utils import create_config_template
 
@@ -20,6 +23,8 @@ from aligntune.utils.config_utils import create_config_template
 def test_create_config_template_routes(config_type, task_type, expected_key, expected_val):
     tpl = create_config_template(config_type=config_type, task_type=task_type)
     assert isinstance(tpl, dict)
+    json.dumps(tpl)
+    yaml.safe_dump(tpl)
     if config_type == "sft":
         assert tpl["dataset"][expected_key] == expected_val
     else:
