@@ -512,6 +512,14 @@ checkpoint's config says 4. Each recurrent and output layer is conditioned on th
 loop's progress and the loop budget through small modules (`loop_conditioning`,
 `loop_seam`, `loop_conditioner`, `state_update`) that start at zero.
 
+### What has been checked
+
+Everything here is checked on a CPU with tiny random weights: loading through the Auto classes, the loop depth, cached
+against uncached generation, LoRA training with sampled depths, merge and reload, the guards, and that a model built
+from the released `config.json` has the same 774 tensor names and shapes as the checkpoint's safetensors files. The
+real 4B weights have not been run through AlignTune yet, so there are no accuracy, speed or memory figures for them
+on this page.
+
 ### Setup
 
 ```bash
