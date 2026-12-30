@@ -127,6 +127,20 @@ def test_every_loop_module_gets_a_gradient_at_one_loop():
     assert all(p.grad is not None for p in model.parameters())
 
 
+def test_backbone_has_the_hugging_face_calling_convention():
+    """trl's fused LM head calls ``model.base_model(**inputs).last_hidden_state`` and projects it itself."""
+    model = tiny_dory2()
+    ids = _ids()
+    mask = torch.ones_like(ids)
+    assert model.base_model is model.model
+    with torch.no_grad():
+        hidden = model.base_model(input_ids=ids, attention_mask=mask, use_cache=False).last_hidden_state
+        assert hidden.shape == (2, 7, model.config.hidden_size)
+        assert torch.allclose(model.lm_head(hidden), model(ids, attention_mask=mask).logits, atol=1e-6)
+        again = model.base_model(inputs_embeds=model.get_input_embeddings()(ids), num_loops=2).last_hidden_state
+        assert torch.allclose(again, model.base_model(input_ids=ids, num_loops=2).last_hidden_state, atol=1e-6)
+
+
 def test_labels_with_logits_to_keep_are_refused():
     with pytest.raises(ValueError, match="logits_to_keep=0"):
         tiny_dory2()(_ids(), labels=_ids(), logits_to_keep=2)

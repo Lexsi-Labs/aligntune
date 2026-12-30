@@ -48,7 +48,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 from transformers.generation import GenerationMixin
-from transformers.modeling_outputs import CausalLMOutputWithPast
+from transformers.modeling_outputs import BaseModelOutputWithPast, CausalLMOutputWithPast
 from transformers.modeling_utils import PreTrainedModel
 
 from .config import Dory2Config
@@ -105,14 +105,14 @@ class Dory2Model(nn.Module):
         budget = torch.full_like(progress, min(num_loops, max_loops) / max_loops)
         return self.loop_conditioner(progress, budget)
 
-    def forward(
+    def run(
         self,
         inputs_embeds: torch.Tensor,
         stream: _Stream,
         num_loops: int | None = None,
         output_hidden_states: bool = False,
     ) -> tuple[torch.Tensor, tuple[torch.Tensor, ...] | None]:
-        """Input block, ``num_loops`` recurrent loops, output block and final norm.
+        """Input block, ``num_loops`` recurrent loops, output block and final norm on a flat token stream.
 
         Args:
             inputs_embeds: Tensor of shape [tokens, hidden].
@@ -150,6 +150,68 @@ class Dory2Model(nn.Module):
             state = state + 0.0 * touch
         h = self._run_segment(layers[n_in + n_rec :], state, stream, conds[num_loops], 0, all_hidden)
         return self.norm_f(h), tuple(all_hidden) if all_hidden is not None else None
+
+    def forward(
+        self,
+        input_ids: torch.LongTensor | None = None,
+        attention_mask: torch.Tensor | None = None,
+        inputs_embeds: torch.Tensor | None = None,
+        cache: Dory2Cache | None = None,
+        use_cache: bool | None = None,
+        num_loops: int | None = None,
+        output_hidden_states: bool | None = None,
+        **kwargs: Any,
+    ) -> BaseModelOutputWithPast:
+        """The backbone with the calling convention of a Hugging Face base model (trl's fused LM head calls it).
+
+        Args:
+            input_ids: Token ids of shape [batch, sequence].
+            attention_mask: Tensor of shape [batch, total_sequence] (1 = valid token, including cached tokens);
+                document ids (``> 1``) split a row into documents.
+            inputs_embeds: Tensor of shape [batch, sequence, hidden]; replaces ``input_ids``.
+            cache: A :class:`Dory2Cache` when generating.
+            use_cache: Return a cache for generation.
+            num_loops: Recurrent loops for this call; ``None`` runs ``config.n_recurrent_loops``.
+            output_hidden_states: Also return the layer outputs, followed by the final hidden states.
+            **kwargs: The document ids ``_packed_seq_ids`` of shape [batch, sequence] (0 = padding) are read, the
+                rest is ignored.
+
+        Returns:
+            :class:`BaseModelOutputWithPast` with ``last_hidden_state`` of shape [batch, sequence, hidden].
+
+        Raises:
+            ValueError: For an incremental forward with padded new tokens.
+        """
+        if inputs_embeds is None:
+            inputs_embeds = self.embed_tokens(input_ids)
+        rows, new_tokens = inputs_embeds.shape[:2]
+        if use_cache and cache is None:
+            cache = Dory2Cache()
+        if not use_cache:
+            cache = None
+        generation = None
+        packed_seq_ids = kwargs.get("_packed_seq_ids")
+        document_ids = _document_ids(attention_mask, packed_seq_ids, rows, new_tokens, inputs_embeds.device)
+        valid = document_ids > 0
+        if cache is not None:
+            incremental = cache.tokens > 0
+            key_mask = None
+            if incremental:
+                if not bool(valid.all()):
+                    raise ValueError("Dory2 generation takes padding in the prompt only (left padding)")
+                key_mask = (
+                    attention_mask.bool()
+                    if attention_mask is not None
+                    else torch.ones(rows, cache.tokens + new_tokens, dtype=torch.bool, device=valid.device)
+                )
+            generation = _Generation(cache, rows, incremental, new_tokens, valid, key_mask)
+        stream = _rows_stream(document_ids, generation)
+        flat_hidden, flat_all = self.run(inputs_embeds[valid], stream, num_loops, bool(output_hidden_states))
+        hidden = _scatter_rows(flat_hidden, valid)
+        all_hidden = tuple(_scatter_rows(h, valid) for h in flat_all) + (hidden,) if flat_all is not None else None
+        if cache is not None:
+            cache.tokens += new_tokens
+        return BaseModelOutputWithPast(last_hidden_state=hidden, cache=cache, hidden_states=all_hidden)
 
     @staticmethod
     def _run_segment(
@@ -355,38 +417,17 @@ class Dory2ForCausalLM(Dory2PreTrainedModel, GenerationMixin):
         Raises:
             ValueError: For an incremental forward with padded new tokens, or ``labels`` with ``logits_to_keep``.
         """
-        cache = cache if cache is not None else past_key_values
-        if inputs_embeds is None:
-            inputs_embeds = self.model.embed_tokens(input_ids)
-        rows, new_tokens = inputs_embeds.shape[:2]
-        if use_cache and cache is None:
-            cache = Dory2Cache()
-        if not use_cache:
-            cache = None
-        generation = None
-        packed_seq_ids = kwargs.get("_packed_seq_ids")
-        document_ids = _document_ids(attention_mask, packed_seq_ids, rows, new_tokens, inputs_embeds.device)
-        valid = document_ids > 0
-        if cache is not None:
-            incremental = cache.tokens > 0
-            key_mask = None
-            if incremental:
-                if not bool(valid.all()):
-                    raise ValueError("Dory2 generation takes padding in the prompt only (left padding)")
-                key_mask = (
-                    attention_mask.bool()
-                    if attention_mask is not None
-                    else torch.ones(rows, cache.tokens + new_tokens, dtype=torch.bool, device=valid.device)
-                )
-            generation = _Generation(cache, rows, incremental, new_tokens, valid, key_mask)
-        stream = _rows_stream(document_ids, generation)
-        flat_hidden, flat_all = self.model(inputs_embeds[valid], stream, num_loops, bool(output_hidden_states))
-        hidden = _scatter_rows(flat_hidden, valid)
-        all_hidden = tuple(_scatter_rows(h, valid) for h in flat_all) if flat_all is not None else None
-        if cache is not None:
-            cache.tokens += new_tokens
-        if output_hidden_states:
-            all_hidden = all_hidden + (hidden,)
+        outputs = self.model(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            inputs_embeds=inputs_embeds,
+            cache=cache if cache is not None else past_key_values,
+            use_cache=use_cache,
+            num_loops=num_loops,
+            output_hidden_states=output_hidden_states,
+            **kwargs,
+        )
+        hidden = outputs.last_hidden_state
         if labels is not None and not (isinstance(logits_to_keep, int) and logits_to_keep == 0):
             raise ValueError("labels need the logits of every position: pass logits_to_keep=0")
         if isinstance(logits_to_keep, int):
@@ -404,6 +445,6 @@ class Dory2ForCausalLM(Dory2PreTrainedModel, GenerationMixin):
         return CausalLMOutputWithPast(
             loss=loss,
             logits=logits,
-            cache=cache,
-            hidden_states=all_hidden,
+            cache=outputs.cache,
+            hidden_states=outputs.hidden_states,
         )
