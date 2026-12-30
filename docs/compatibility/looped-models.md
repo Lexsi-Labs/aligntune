@@ -11,6 +11,7 @@ reading new ones.
 | Model | Class in transformers | Loop count | Status |
 |---|---|---|---|
 | Dory 1.0 4B | `DoryForCausalLM` | Configurable. 36 layers: 8 input, 20 looped, 8 output. | SFT, DPO, ORPO and GRPO have been run on the real checkpoint. See the per-trainer table below. |
+| Dory 2.0 4B | `Dory2ForCausalLM`, vendored in AlignTune (transformers has no `dory2` class) | 1 to 4, a runtime setting. 52 sublayers: 14 input, 24 looped, 14 output. | LoRA SFT on TRL, covered in CI with tiny random weights; see [Dory 2.0](#dory-20). |
 | Inkling 2 Mini | `Inkling2LoopForConditionalGeneration` | 24 layers, of which layers 6–17 run 3 times. | Loaded and LoRA-trained on the real checkpoint on one RTX 6000 Ada; see Inkling 2 Mini below. |
 | Ouro 1.4B | None (its own code from the Hub) | All layers run 4 times. | Not tested. |
 | GLM-5.4 | None | Unknown. | Weights are not released, so it cannot be trained by anyone yet. |
@@ -25,6 +26,7 @@ token.
 | | TRL backend | Unsloth backend |
 |---|---|---|
 | Dory 1.0 4B | SFT (fixed or sampled depth, Loop Dropout), DPO, ORPO, GRPO | Refused before loading |
+| Dory 2.0 4B | SFT (fixed or sampled depth; no Loop Dropout) | Refused before loading |
 | Inkling 2 Mini | Not for one 48 GB GPU: the 4-bit load cannot quantize the packed expert weights (about 47 GiB). For a bf16 load with `device_map="auto"` (part on CPU) and a short LoRA run, see [Inkling 2 Mini](#inkling-2-mini) | 4-bit QLoRA SFT at a fixed depth (recipe `inkling2_mini_qlora.yaml`); `loop.sampling` refused |
 
 Worked examples: `loop_dory_trl.ipynb`, `loop_dory_hindi_safety.ipynb` and `loop_inkling_unsloth.ipynb` in
@@ -110,6 +112,8 @@ print(format_depth_table(rows))
   Response-only loss (`train.assistant_only_loss`) masks everything before
   Inkling's `<|message_model|>` marker. Recipe:
   `src/aligntune/recipes/configs/sft/inkling2_mini_qlora.yaml`.
+- Dory 2.0 needs `pip install "aligntune[dory2]"` (flash-linear-attention) for CUDA: without it the
+  gated DeltaProduct layers run a slow PyTorch reference. See [Dory 2.0](#dory-20).
 - Dory is refused on the Unsloth backend: Dory's lm_head applies a per-vocab
   logit scale that Unsloth's fused loss may skip; use backend='trl'.
   `backend="auto"` (the default) trains Dory on TRL with a warning, and so does
@@ -120,7 +124,7 @@ print(format_depth_table(rows))
   `config.json` as JSON (`core/loop_refusals.refuse_dory_on_unsloth`). A
   config it cannot read is let through, and Unsloth then reports its own
   error.
-- GGUF export refuses looped models (`dory`, `inkling2_loop`,
+- GGUF export refuses looped models (`dory`, `dory2`, `inkling2_loop`,
   `inkling2_loop_text`) with `GGUF export does not support model_type '<type>'
   yet`, before llama.cpp is downloaded: its converter does not support them.
 - Inkling in 4-bit needs the loop message gates kept unquantized. AlignTune
@@ -129,7 +133,7 @@ print(format_depth_table(rows))
 ## Configuration
 
 Set the loop count and the KV cache mode under `model.loop`. `kv_cache_mode`
-applies to Dory only.
+applies to Dory and Dory 2.0 only, and Dory 2.0 takes `per_loop` only.
 
 ```yaml
 model:
@@ -147,7 +151,7 @@ builds itself.
 A model is refused at load ("unsupported looped model") when its config has a
 loop-count attribute (`loop_num_passes`, `n_recurrent_loops`) but its
 `model_type` is not one of the registered looped types (`dory`,
-`inkling2_loop`, `inkling2_loop_text`). Every loop helper keys on the
+`dory2`, `inkling2_loop`, `inkling2_loop_text`). Every loop helper keys on the
 registered type, so such a model would otherwise pass them silently. To add
 one, register it in `core/peft/loop_targets.py` with its LoRA targets and
 quantization skip-list.
@@ -239,6 +243,16 @@ parameters and are not adapted by LoRA here.
 On Dory the default targets are `q_proj`, `k_proj`, `v_proj` and `o_proj`.
 `gate_proj` (and `all-linear`) means the MLP gate only; the attention gate is
 adapted only when named as `self_attn.gate_proj`.
+
+On Dory 2.0 the default targets are `q_proj`, `k_proj`, `v_proj`, `o_proj` and
+`out_proj`: the projections of the attention layers and of the gated DeltaProduct
+(GDP) layers. `up_proj` and `down_proj` mean the MLP projections
+(`mixer.up_proj`) only, and `all-linear` means every projection under `mixer`
+except the language-model head. The small loop modules (`loop_conditioning`,
+which has `up_proj` and `down_proj` of its own, `loop_seam`, `loop_conditioner`
+and `state_update`) are adapted only when named with their full path, for
+example `loop_conditioning.down_proj`; leaf names such as `gamma_head` alone
+match nothing.
 
 ## Settings to know
 
@@ -485,3 +499,95 @@ peak 28.4 GiB with gradient checkpointing on.
 Through Unsloth 2026.11.13 `FastModel` in 4-bit the model loads in 14.5 GiB
 (the 4-bit load took 23 min) and the loop message gates are kept; the loss on
 a short sentence is 3.93.
+
+## Dory 2.0
+
+NVIDIA's Dory 2.0 4B (`nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`, `model_type`
+`dory2`) is a hybrid looped model. Of its 52 sublayers, 14 form an input block that
+runs once, 24 form a recurrent block that runs `n_recurrent_loops` times with shared
+weights, and 14 form an output block that runs once. Across them there are 23
+gated DeltaProduct (GDP) linear-attention layers, 6 grouped-query attention layers
+and 23 squared-ReLU MLPs. The loop count is a runtime setting from 1 to 4: the
+checkpoint's config says 4. Each recurrent and output layer is conditioned on the
+loop's progress and the loop budget through small modules (`loop_conditioning`,
+`loop_seam`, `loop_conditioner`, `state_update`) that start at zero.
+
+### Setup
+
+```bash
+pip install "aligntune[dory2]"    # adds flash-linear-attention, the GDP kernels for CUDA
+```
+
+transformers (checked up to 5.27.1) has no `dory2` class and the checkpoint ships no
+modelling file, so `AutoModelForCausalLM` cannot load it and `trust_remote_code` does not
+help. AlignTune registers a copy of NVIDIA's implementation
+(`src/aligntune/third_party/dory2/`, Apache-2.0, taken from NVIDIA NeMo Automodel; every
+change is listed in its `PATCH_NOTES.md`) with `AutoConfig` and `AutoModelForCausalLM`
+when you `import aligntune`. A transformers release that has its own `dory2` takes over
+without any change on your side. No repository code is run, so no `trust_remote_code`
+and no revision pin are needed. The weights, a saved adapter and a merged model all load
+the same way:
+
+```python
+import aligntune                      # registers dory2
+from transformers import AutoModelForCausalLM
+
+model = AutoModelForCausalLM.from_pretrained(
+    "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16", dtype="bfloat16", device_map="cuda"
+)
+model.config.n_recurrent_loops = 2    # read at every forward; or model(ids, num_loops=2)
+```
+
+A model folder that AlignTune merged and saved needs `import aligntune` before
+`AutoModelForCausalLM.from_pretrained` until transformers ships `dory2`.
+
+### Training
+
+The trainer settings are the ones of Dory 1.0 (`model.loop`, the loop card, the depth
+sampler, `EvalConfig(loop_depths=...)`):
+
+```python
+from aligntune.core.backend_factory import create_sft_trainer
+
+trainer = create_sft_trainer(
+    model_name="nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    dataset_name="openai/gsm8k",
+    backend="trl",
+    output_dir="outputs/dory2_sft",
+    max_steps=200, batch_size=2, gradient_accumulation_steps=4,
+    use_peft=True, lora_r=16, lora_alpha=32,
+    loop={"num_passes": 4, "sampling": {"values": [1, 2, 3, 4], "probs": [0.25, 0.25, 0.25, 0.25]}},
+)
+trainer.train()
+```
+
+Differences from Dory 1.0:
+
+| | Dory 2.0 |
+|---|---|
+| LoRA targets | Mixer projections, see [LoRA targets](#lora-targets). The loop modules are never adapted by a bare `up_proj`, `down_proj` or `all-linear`. |
+| 4-bit (QLoRA) | `lm_head` and the loop modules (`loop_conditioning`, `loop_seam`, `loop_conditioner`, `state_update`) stay unquantized: they are small, start at zero and set how each loop behaves. |
+| KV cache | `per_loop` only (one cache per loop). `kv_cache_mode: last_loop` is a vLLM and llama.cpp serving mode and is refused with a message. |
+| Loop Dropout | `adapter_dropout` is refused: it is written for Dory 1.0's recurrent layers. |
+| Unsloth | Refused before loading: Unsloth has no patched path for the GDP plus looped hybrid. Use `backend="trl"`. |
+| GGUF export | Refused, like Dory 1.0. |
+| Generation | Pad prompts on the left (`padding_side="left"`). Right-padded batches are fine for training and scoring. |
+
+### GDP kernels
+
+The GDP layers run flash-linear-attention's kernels on CUDA when `aligntune[dory2]` is
+installed, and a PyTorch reference everywhere else (CPU, and CUDA without
+flash-linear-attention, which logs one warning). The reference runs one token at a time:
+it is meant for tests and short checks, and refuses a backward pass over more than 8 GiB
+of recurrent state. Override the choice with `model_init_kwargs: {gdp_kernel: torch}`
+(or `fla`); `auto` is the default and is not written to a saved `config.json`.
+
+### Weights licence
+
+The code AlignTune bundles is Apache-2.0 (see `THIRD_PARTY_LICENSES.md`). The model
+weights are a separate work: the Hugging Face card lists the licence as "other", which is
+the OpenMDW-1.1 licence ([text](https://openmdw.ai/license/1-1/)). Read it on the
+[model card](https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16) before you
+download, fine-tune or redistribute the weights, and accept its terms if you use them.
+AlignTune does not ship or relicense the weights, and a LoRA adapter or merged model you
+publish is subject to the terms that apply to the base weights.

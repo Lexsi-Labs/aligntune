@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+- NVIDIA Dory 2.0 4B (`nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`, `model_type: dory2`) loads and trains through AlignTune. transformers has no `dory2` class, so AlignTune bundles NVIDIA's Apache-2.0 implementation (taken from NVIDIA NeMo Automodel, changes in `src/aligntune/third_party/dory2/PATCH_NOTES.md`) and registers it with `AutoConfig` and `AutoModelForCausalLM` when `aligntune` is imported; a transformers release with its own `dory2` takes over. The loop count (`n_recurrent_loops`, 1 to 4), fixed or sampled per step with `model.loop`, the loop card, `EvalConfig(loop_depths=...)` and the LoRA merge work as for Dory 1.0. LoRA targets stay on the attention, gated DeltaProduct and MLP projections and never reach the loop modules; 4-bit loading keeps those modules and `lm_head` unquantized; `kv_cache_mode: last_loop` and `adapter_dropout` are refused with a message; Unsloth and GGUF export refuse the model. `pip install "aligntune[dory2]"` adds flash-linear-attention for the CUDA kernels; without it CUDA runs a slow PyTorch reference and logs one warning. The weights have their own licence (OpenMDW-1.1), see the looped-models page.
+
 ### Fixed
 - `aligntune/backends/trl/distill/distill.py` could not be imported (it needed names and a loss module that do not exist) and nothing used it, so importing every module in the package failed; the file is removed. The distillation and SDFT trainers are unchanged.
 - `TrainingConfig.use_cache` defaulted to a tuple because of a trailing comma, which crashed the TRL RL trainers; it is now a boolean (`False`). Thanks to alok-108.
