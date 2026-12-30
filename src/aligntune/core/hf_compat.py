@@ -44,3 +44,36 @@ def register_missing_sequence_classification() -> None:
             setattr(module, cls_name, model_cls)
         MODEL_FOR_SEQUENCE_CLASSIFICATION_MAPPING_NAMES[model_type] = cls_name
         logger.debug("Registered %s for AutoModelForSequenceClassification", cls_name)
+
+
+def register_dory2() -> bool:
+    """Make ``model_type: dory2`` checkpoints load through the Auto classes.
+
+    NVIDIA's Dory2 (``nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16``) has no class in the transformers releases checked
+    (up to 5.27.1) and the checkpoint ships no modelling file, so ``AutoConfig`` and ``AutoModelForCausalLM`` fail on it
+    and ``trust_remote_code`` does not help. This registers the copy vendored in
+    ``aligntune.third_party.dory2``. When the installed transformers already knows ``dory2``, nothing is registered and
+    transformers' own class is used.
+
+    The vendored model is registered for ``AutoModelForCausalLM`` only. Idempotent.
+
+    Returns:
+        True when the vendored classes are registered (now or earlier), False when transformers has its own ``dory2`` or
+        the vendored code cannot be imported.
+    """
+    try:
+        from transformers import AutoConfig, AutoModelForCausalLM
+        from transformers.models.auto.configuration_auto import CONFIG_MAPPING
+    except ImportError:
+        return False
+    try:
+        from aligntune.third_party.dory2 import Dory2Config, Dory2ForCausalLM
+    except ImportError as exc:
+        logger.debug("Dory2 is not registered: %s", exc)
+        return False
+    if "dory2" in CONFIG_MAPPING:
+        return CONFIG_MAPPING["dory2"] is Dory2Config
+    AutoConfig.register("dory2", Dory2Config)
+    AutoModelForCausalLM.register(Dory2Config, Dory2ForCausalLM)
+    logger.debug("Registered Dory2Config and Dory2ForCausalLM with the Auto classes")
+    return True

@@ -15,10 +15,12 @@ from .peft.loop_targets import INKLING_MODEL_TYPES
 from .precision_handler import PrecisionHandler
 from .peft.loop_targets import config_model_type
 from .long_context.rope_config import extract_rope_parameters
-from .hf_compat import register_missing_sequence_classification
+from .hf_compat import register_dory2, register_missing_sequence_classification
 
 logger = logging.getLogger(__name__)
 
+# Model loaders below call AutoConfig/AutoModel*.from_pretrained; make dory2 checkpoints resolvable first.
+register_dory2()
 
 
 def _require_existing_local_path(ref, what: str) -> None:
