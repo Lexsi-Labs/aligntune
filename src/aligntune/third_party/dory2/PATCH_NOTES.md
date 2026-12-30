@@ -1,4 +1,4 @@
-# Vendored and patched Dory2 (Hugging Face transformers port)
+# Vendored and patched Dory2 (for Hugging Face transformers)
 
 Source: https://github.com/NVIDIA-NeMo/Automodel, `nemo_automodel/components/models/dory2/` at commit
 `81f606b9b12523c33e7aa56cebc2d3c95ca8c0c4` (30 Dec 2026), plus the `DoryCache` class from
