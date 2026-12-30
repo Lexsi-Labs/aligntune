@@ -72,6 +72,9 @@ All files:
 14. `forward` and `prepare_inputs_for_generation` use the `cache` argument that transformers 5.24 passes to models
     (`past_key_values` before that); `past_key_values` is still accepted as an alias. The output carries `cache=`.
 15. `_supports_default_dynamic_cache` is a classmethod, as in transformers 5.24.
+16. `Dory2Model.forward` takes `input_ids`, `attention_mask`, `inputs_embeds` and `cache` and returns a
+    `BaseModelOutputWithPast`, the calling convention of a Hugging Face base model, which trl's fused LM head uses
+    (`model.base_model(...).last_hidden_state`). Upstream's forward over a flat token stream is `Dory2Model.run`.
 
 Verified against the checkpoint: a model built from the released `config.json` has the same 774 tensor names and shapes as
 the safetensors headers (4,116,202,816 parameters). See `tests/test_dory2_model.py`.

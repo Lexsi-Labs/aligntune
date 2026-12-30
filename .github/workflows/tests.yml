@@ -68,6 +68,7 @@ jobs:
             tests/test_case_study_embedding_st.py \
             tests/test_case_study_embedding_unsloth.py \
             tests/test_case_study_loop_dory_trl.py \
+            tests/test_case_study_loop_dory2_trl.py \
             tests/test_case_study_loop_inkling_unsloth.py \
             tests/test_case_study_embedding_st_mps.py \
             tests/test_case_study_rag_retriever_reranker.py \
@@ -88,6 +89,7 @@ jobs:
             tests/test_dory2_model.py \
             tests/test_dory2_pipeline.py \
             tests/test_dory2_registration.py \
+            tests/test_dory2_recipe.py \
             tests/test_embedding_datasets.py \
             tests/test_embedding_distill.py \
             tests/test_embedding_eval_export.py \

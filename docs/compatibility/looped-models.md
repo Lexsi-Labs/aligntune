@@ -11,7 +11,7 @@ reading new ones.
 | Model | Class in transformers | Loop count | Status |
 |---|---|---|---|
 | Dory 1.0 4B | `DoryForCausalLM` | Configurable. 36 layers: 8 input, 20 looped, 8 output. | SFT, DPO, ORPO and GRPO have been run on the real checkpoint. See the per-trainer table below. |
-| Dory 2.0 4B | `Dory2ForCausalLM`, vendored in AlignTune (transformers has no `dory2` class) | 1 to 4, a runtime setting. 52 sublayers: 14 input, 24 looped, 14 output. | LoRA SFT on TRL, covered in CI with tiny random weights; see [Dory 2.0](#dory-20). |
+| Dory 2.0 4B | `Dory2ForCausalLM`, vendored in AlignTune (transformers has no `dory2` class) | 1 to 4, a runtime setting. 52 sublayers: 14 input, 24 looped, 14 output. | LoRA SFT, 4-bit QLoRA, DPO and GRPO have been run on the real checkpoint on one RTX 6000 Ada. See [Dory 2.0](#dory-20). |
 | Inkling 2 Mini | `Inkling2LoopForConditionalGeneration` | 24 layers, of which layers 6–17 run 3 times. | Loaded and LoRA-trained on the real checkpoint on one RTX 6000 Ada; see Inkling 2 Mini below. |
 | Ouro 1.4B | None (its own code from the Hub) | All layers run 4 times. | Not tested. |
 | GLM-5.4 | None | Unknown. | Weights are not released, so it cannot be trained by anyone yet. |
@@ -26,7 +26,7 @@ token.
 | | TRL backend | Unsloth backend |
 |---|---|---|
 | Dory 1.0 4B | SFT (fixed or sampled depth, Loop Dropout), DPO, ORPO, GRPO | Refused before loading |
-| Dory 2.0 4B | SFT (fixed or sampled depth; no Loop Dropout) | Refused before loading |
+| Dory 2.0 4B | SFT (fixed or sampled depth; no Loop Dropout), DPO, GRPO | Refused before loading |
 | Inkling 2 Mini | Not for one 48 GB GPU: the 4-bit load cannot quantize the packed expert weights (about 47 GiB). For a bf16 load with `device_map="auto"` (part on CPU) and a short LoRA run, see [Inkling 2 Mini](#inkling-2-mini) | 4-bit QLoRA SFT at a fixed depth (recipe `inkling2_mini_qlora.yaml`); `loop.sampling` refused |
 
 Worked examples: `loop_dory_trl.ipynb`, `loop_dory_hindi_safety.ipynb` and `loop_inkling_unsloth.ipynb` in
@@ -512,13 +512,44 @@ checkpoint's config says 4. Each recurrent and output layer is conditioned on th
 loop's progress and the loop budget through small modules (`loop_conditioning`,
 `loop_seam`, `loop_conditioner`, `state_update`) that start at zero.
 
-### What has been checked
+### What has been run
 
-Everything here is checked on a CPU with tiny random weights: loading through the Auto classes, the loop depth, cached
-against uncached generation, LoRA training with sampled depths, merge and reload, the guards, and that a model built
-from the released `config.json` has the same 774 tensor names and shapes as the checkpoint's safetensors files. The
-real 4B weights have not been run through AlignTune yet, so there are no accuracy, speed or memory figures for them
-on this page.
+CI checks everything on a CPU with tiny random weights (loading through the Auto classes, the loop depth, cached against
+uncached generation, LoRA training with sampled depths, merge and reload, the guards) and that a model built from the
+released `config.json` has the same 774 tensor names and shapes as the checkpoint's safetensors files. The runs below are
+on the real 4B weights, on one NVIDIA RTX 6000 Ada (48 GB) with torch 2.13.0 (CUDA 12.6), transformers 5.24.1, TRL 1.15.0,
+PEFT 0.22.0 and flash-linear-attention 0.6.2. Each is one run with one seed.
+
+| Run | Result |
+|---|---|
+| Load | 4,116,202,816 parameters, 7.67 GiB in bf16, loaded through `AutoModelForCausalLM` with no repository code. At depths 1, 2 and 4 the model answers "17 times 23" with 491, 391 and 391 (391 is right). |
+| LoRA SFT, 8 steps, batch 4, 512 tokens, gradient checkpointing | Depth 1: 2.5 s/step, peak 15.9 GiB, loss 2.08 to 1.55. Depth 4: 5.3 s/step, peak 27.0 GiB, loss 2.01 to 1.53. Depth sampled from 1 to 4: 4.3 s/step, peak 26.1 GiB. 116 modules adapted (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `out_proj`), none on a loop module. |
+| 4-bit QLoRA, 4 steps | Weights 5.3 GiB, peak 6.8 GiB. The 231 mixer linears are 4-bit. The loop modules (235 linears) and `lm_head` stay unquantized; they are float32 after PEFT's 4-bit preparation, not bf16. |
+| DPO, 8 steps, depth 2 | Runs and writes the loop card (depth 2). The loss stays at 0.69 over these 8 steps, which is too short to show training. |
+| GRPO, 4 steps, Hugging Face generation | Runs; mean reward per step 0.125, 0.5, 0.0, 0.625. Too short to show learning. |
+| GDP kernels | fla against the PyTorch reference, same weights, bf16, 27 tokens at depth 2: largest logit difference 0.53, mean 0.050, same top-1 token at 26 of 27 positions. A training step at batch 1 and 96 tokens took 7.7 s with fla and 14.9 s with the reference (1.9 times; 3 steps including fla's first-call compile), and peaked at 8.8 against 16.3 GiB. |
+| `EvalConfig(loop_depths=[1, 2, 3, 4])` | Works on the real model: 24 GSM8K questions without the notebook's system instruction, accuracy 37.5, 58.3, 58.3 and 62.5%. Not comparable with the table below. |
+
+Accuracy, speed and memory per loop depth, from `loop_dory2_trl.ipynb` (GSM8K, first 100 test questions, greedy, thinking
+off, batch 50; one standard error is about 3 to 4 points). The adapter is a LoRA SFT of 40 steps on 160 GSM8K solutions with
+the depth sampled from 1 to 4 and saved at depth 3:
+
+| | depth 1 | depth 2 | depth 3 | depth 4 |
+|---|---|---|---|---|
+| base, accuracy % | 79 | 88 | 89 | 89 |
+| adapter, accuracy % | 68 | 80 | 79 | 84 |
+| base, tokens/s | 561 | 433 | 337 | 270 |
+| adapter, tokens/s | 458 | 288 | 223 | 175 |
+| base, peak memory GiB | 10.3 | 11.0 | 11.7 | 12.5 |
+| adapter, peak memory GiB | 10.4 | 11.1 | 11.8 | 12.6 |
+
+The short SFT lowered accuracy at every depth, so the depth gain in the adapter row is the one the base model already has.
+The adapter decodes more slowly because the LoRA is not merged in these runs. The 40 training steps took 1.7 minutes at a
+peak of 18.3 GiB (batch 2, gradient accumulation 2). Reloading the adapter with its loop card restores depth 3 (a fresh
+load is at the checkpoint's depth 4) and the greedy output matches the in-memory model on 5 of 5 prompts. The merged model
+records depth 3; its bf16 greedy output differs from the adapter's on 1 of 5 prompts, and in fp32 with the PyTorch kernel all
+5 are identical, which fits bf16 rounding in the merge. Recipe:
+`src/aligntune/recipes/configs/sft/dory2_lora.yaml`; notebook: `notebooks/case_studies/loop_dory2_trl.ipynb`.
 
 ### Setup
 
@@ -551,20 +582,24 @@ A model folder that AlignTune merged and saved needs `import aligntune` before
 
 ### Training
 
-The trainer settings are the ones of Dory 1.0 (`model.loop`, the loop card, the depth
-sampler, `EvalConfig(loop_depths=...)`):
+The trainer settings are the ones of Dory 1.0 (`model.loop`, the loop card, the depth sampler,
+`EvalConfig(loop_depths=...)`). The recipe `src/aligntune/recipes/configs/sft/dory2_lora.yaml` is a LoRA SFT on GSM8K with
+the depth sampled from 1 to 4 and saved at 3; `notebooks/case_studies/loop_dory2_trl.ipynb` runs it end to end with
+evaluation at every depth. In Python:
 
 ```python
 from aligntune.core.backend_factory import create_sft_trainer
 
 trainer = create_sft_trainer(
     model_name="nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
-    dataset_name="openai/gsm8k",
+    dataset_name="gsm8k_rows.jsonl",   # rows with "prompt" and "completion"
     backend="trl",
     output_dir="outputs/dory2_sft",
-    max_steps=200, batch_size=2, gradient_accumulation_steps=4,
-    use_peft=True, lora_r=16, lora_alpha=32,
-    loop={"num_passes": 4, "sampling": {"values": [1, 2, 3, 4], "probs": [0.25, 0.25, 0.25, 0.25]}},
+    max_steps=40, batch_size=2, gradient_accumulation_steps=2, max_seq_length=512,
+    use_peft=True, lora_r=16, lora_alpha=32, lora_dropout=0.05, learning_rate=1e-4, weight_decay=0.0,
+    precision="bf16", bf16=True, use_gradient_checkpointing=True, enable_thinking=False,
+    loop={"num_passes": 3, "kv_cache_mode": "per_loop",
+          "sampling": {"values": [1, 2, 3, 4], "probs": [0.25, 0.25, 0.25, 0.25]}},
 )
 trainer.train()
 ```
