@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
 <title>Changelog - AlignTune</title>
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../assets/overrides.css">
     
-    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2241,6 +2241,43 @@
 <h2 id="unreleased">[Unreleased]<a class="headerlink" href="#unreleased" title="Permanent link">&para;</a></h2>
 <h3 id="fixed">Fixed<a class="headerlink" href="#fixed" title="Permanent link">&para;</a></h3>
 <ul>
+<li><code>aligntune/backends/trl/distill/distill.py</code> could not be imported (it needed names and a loss module that do not exist) and nothing used it, so importing every module in the package failed; the file is removed. The distillation and SDFT trainers are unchanged.</li>
+<li><code>TrainingConfig.use_cache</code> defaulted to a tuple because of a trailing comma, which crashed the TRL RL trainers; it is now a boolean (<code>False</code>). Thanks to alok-108.</li>
+<li><code>enable_thinking</code> is now passed to <code>GRPOConfig.chat_template_kwargs</code> in every GRPO trainer (TRL, Unsloth, PACE and counterfactual GRPO). TRL applies it only when it renders message-list prompts with the chat template; plain-string prompts are not affected. The Unsloth, PACE and counterfactual GRPO trainers used to pass nothing and now pass <code>enable_thinking=False</code> when the option is not set, so a template that reads it (Qwen3) no longer thinks by default there. With a TRL whose <code>GRPOConfig</code> has no <code>chat_template_kwargs</code> field, <code>enable_thinking=True</code> now logs a warning instead of being dropped silently. Thanks to alok-108.</li>
+<li>Pass@k counted a passing code candidate twice when it ran without error, so scores were too high; each candidate is counted once. Thanks to Priyansh Kansara.</li>
+<li><code>sql_verifiable</code> ran a scalar reference such as <code>3</code> as SQL and scored every answer 0, ignored fenced <code>```sql</code> blocks in the completion, and compared floats exactly. It now reads literal references first, takes the last fenced query, and rounds floats (<code>float_precision</code>, default 6; <code>None</code> turns rounding off). A one-line answer such as <code>```sql SELECT 1```</code> is read too. Thanks to ritesh (riit3sh).</li>
+<li>Merging a hybrid model that alternates <code>linear_attn</code> and <code>self_attn</code> layers (Qwen3.5) failed with "required but not present in model"; each layer now asks only for the tensors it has.</li>
+<li><code>lora_adapters=[]</code> raised "Number of lora_adapters (0) must match number of models"; an empty list now means no adapters, and a list of the wrong length is still refused.</li>
+<li>Merging models whose vocabulary sizes differ failed with a tensor size mismatch for methods that subtract the base; <code>merge()</code> now sets <code>tokenizer_source</code> in that case.</li>
+<li>Every <code>nn.Embedding</code> counted as an embedding in the vendored mergekit, so a vision <code>pos_embed</code> was indexed with token ids and the tokenizer merge raised <code>IndexError</code> on Qwen3.5; only vocabulary tables count now.</li>
+<li>The <code>della</code> merge failed with "Expected p_in &gt;= 0 &amp;&amp; p_in &lt;= 1" on weights with a single-element rank dimension; it now merges them.</li>
+<li>When a config nests <code>vocab_size</code> in <code>text_config</code> (Qwen3.5), the merged model kept the old value and did not load; the merged size now goes to <code>text_config.vocab_size</code>.</li>
+<li>Merged Qwen3.5 outputs lacked <code>preprocessor_config.json</code> and could not be served; <code>merge()</code> and <code>merge_from_yaml()</code> now copy the processor files, and <code>merge_from_yaml()</code> also restores the chat template.</li>
+<li><code>use_dora=True</code> and <code>dora_enabled=True</code> were silently turned off with a "DoRA is not available" warning, so DoRA runs trained plain LoRA; both the Hugging Face and Unsloth LoRA builders now pass the option through. Rollouts through vLLM or sglang may refuse a DoRA adapter.</li>
+<li><code>target_modules="q_proj"</code> (or <code>"q_proj,v_proj"</code>) was read one character at a time and failed with "Target modules {'r', '_', ...} not found"; a string of module names is now split into a list.</li>
+<li>SFT with <code>padding_free=True</code> and no packing failed in TRL after launch ("max_length is not enforced"); <code>max_length</code> is now dropped with a warning in that case.</li>
+<li><code>load_best_model_at_end=True</code> without <code>metric_for_best_model</code> in an RL <code>TrainingConfig</code> was refused by transformers after launch; with evaluation off the option is now turned off with a warning, and with evaluation on the metric defaults to <code>eval_loss</code>.</li>
+<li><code>attn_implementation="flash_attention_2"</code> without a usable flash-attn package failed with an <code>ImportError</code> in <code>from_pretrained</code>; it now loads with <code>sdpa</code> and a warning. <code>attn_implementation="swa"</code> with no sliding window failed at the first attention mask; a 4096-token window is now set and logged.</li>
+<li>A 4-bit load with no <code>bnb_4bit_compute_dtype</code> always used bfloat16, even on fp16 runs; it now follows the run's precision.</li>
+<li><code>create_config_template("sft", ...)</code> and <code>("rl", ...)</code> raised <code>ModuleNotFoundError</code>; they now build templates from the real SFT and RL config classes.</li>
+<li><code>use_liger_kernel=True</code> stopped at start-up because no extra installed liger-kernel; the <code>trl</code> extra now installs it on Linux x86_64.</li>
+<li>A <code>mslk</code> built for another torch made <code>import torchao</code> (and so Unsloth) fail with <code>OSError</code>; <code>import aligntune</code> now hides such a <code>mslk</code> and logs a warning.</li>
+<li>SDFT <code>distillation_mode="sampled_token"</code> was refused by TRL with the default alpha, and the config rejected alpha 1.0; the SDFT trainers now pass 1.0 for that mode and the config accepts alpha in (0, 1] for it.</li>
+<li><code>temperature=3</code> (a whole number given as an int) in a distillation config was rejected by <code>generate()</code> on the on-policy path; <code>temperature</code>, <code>alpha</code>, <code>lmbda</code>, <code>temperature_generation</code> and <code>learning_rate</code> given as ints are now converted to floats.</li>
+<li><code>create_raft_trainer(backend="auto")</code> failed with "'auto' is not a valid BackendType"; <code>auto</code> now means TRL, as for the other trainers.</li>
+<li>PACE with <code>curriculum_enabled=True</code> failed after launch with "train_dataset must be a Dataset or IterableDataset"; the trainer now keeps the plain dataset and the curriculum picks rows through a sampler.</li>
+<li>RAFT with <code>load_best_model_at_end</code> failed after the model loaded because the eval and save strategies differed; they are now aligned. With no evaluation data the option is turned off with a warning, and the metric defaults to <code>eval_loss</code>.</li>
+<li>The RAFT trainers forced <code>return_outputs=True</code> on every step, which caused a FutureWarning and an extra forward pass; <code>compute_loss</code> is now left to <code>SFTTrainer</code>.</li>
+<li>TRL DPO passed no <code>report_to</code>, so no logger received metrics; it now follows <code>logging.loggers</code> (falling back to <code>logging.report_to</code>), so default DPO runs write TensorBoard logs, as the other algorithms already do.</li>
+<li><code>precision: fp16</code> with a 4-bit model failed in the grad scaler with "not implemented for 'BFloat16'"; trainable bfloat16 weights are now cast to float32 when training begins (SFT, DPO, GRPO and GBMPO trainers).</li>
+<li>PACE curriculum refreshes now apply to the rest of the pass in progress, so runs that stop on <code>max_steps</code> see them.</li>
+<li>Merging with LoRA adapters now copies processor files and the chat template from the adapter entries' base models as well.</li>
+<li><code>load_best_model_at_end</code> settles correctly when the evaluation or save strategy is an <code>IntervalStrategy</code> value, and a TRL RAFT config dict's <code>load_best_model_at_end</code> is no longer dropped silently.</li>
+<li><code>create_rl_trainer(report_to="none")</code> now turns reporting off, and an explicit <code>report_to</code> sets the loggers (GRPO, PPO, PACE and DPO).</li>
+<li>4-bit loading on <code>precision: auto</code> with a GPU that has no bfloat16 now uses float16 compute; <code>bf16</code> and <code>torch.bfloat16</code> as <code>bnb_4bit_compute_dtype</code> are no longer turned into float16.</li>
+<li><code>flash_attention_2</code> falls back to sdpa only when neither flash-attn nor the <code>kernels</code> fallback is usable.</li>
+<li>The SFT config template can be written to JSON and YAML. <code>All-Linear</code> in any case is read as all-linear, and a target-module string such as <code>q_proj, v_proj</code> is no longer split into characters for sentence encoders.</li>
+<li>SDFT with <code>sampled_token</code> warns when it replaces an explicit <code>distillation_alpha</code> with 1.0. <code>import aligntune</code> no longer fails when <code>mslk</code> raises <code>RuntimeError</code> on load.</li>
 <li>RL evaluation on conversational prompts (lists of messages) raised <code>UnboundLocalError</code>; they are now rendered with the chat template.</li>
 <li>GRPO on the TRL backend ignored <code>system_prompt</code> when prompts were plain strings, so it trained on the bare question.</li>
 <li>GRPO on the TRL backend ignored <code>enable_thinking=False</code>; a thinking model could spend the whole completion reasoning and earn no reward.</li>

@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
 <title>Model Merging - AlignTune</title>
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../assets/overrides.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -1836,8 +1836,7 @@ small compatibility patches applied on top of vendored mergekit <code>v0.1.4</co
 </table>
 <p><strong><code>ram</code> is not implemented</strong>: the vendored mergekit (<code>v0.1.4</code>) does not register <code>ram</code> or
 <code>ramplus_tl</code>, and aligntune has no implementation of its own.
-<code>merge_models(..., method="ram")</code> raises <code>ValueError: Merge method 'ram' is not implemented by the
-installed mergekit</code>. Use <code>della</code>, <code>ties</code> or <code>dare_ties</code> instead.</p>
+<code>merge_models(..., method="ram")</code> raises <code>ValueError: Merge method 'ram' is not implemented by the installed mergekit</code>. Use <code>della</code>, <code>ties</code> or <code>dare_ties</code> instead.</p>
 <h2 id="merge_models"><code>merge_models()</code><a class="headerlink" href="#merge_models" title="Permanent link">&para;</a></h2>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">merge_models</span>
 <a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>

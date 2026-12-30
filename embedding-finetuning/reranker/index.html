@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
 <title>Reranker - AlignTune</title>
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../assets/overrides.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2150,10 +2150,8 @@ same defaults. From the command line:</p>
 <li><code>EmbeddingConfig(modality="reranker", ...)</code> returns a <code>RerankerConfig</code>
   (<code>core/embedding/config.py</code>), which adds the reranker fields and checks
   them. Text configs do not change.</li>
-<li>The losses are registered as <code>EmbeddingLossRegistry.register("reranker",
-  "rerank", ...)</code> and the trainer as
-  <code>BackendFactory.register_embedding_backend("reranker", "st", "rerank",
-  RerankerTrainer)</code>, both on first use, as for the dense trainer.
+<li>The losses are registered as <code>EmbeddingLossRegistry.register("reranker", "rerank", ...)</code> and the trainer as
+  <code>BackendFactory.register_embedding_backend("reranker", "st", "rerank", RerankerTrainer)</code>, both on first use, as for the dense trainer.
   <code>RerankerTrainer</code> is also an <code>aligntune.trainers</code> entry point
   (<code>st_reranker</code>).</li>
 <li><code>RerankerTrainer</code> (<code>backends/st/embedding/reranker.py</code>) subclasses

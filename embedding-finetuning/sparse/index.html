@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
 <title>Sparse Retrieval - AlignTune</title>
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../assets/overrides.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2064,10 +2064,8 @@ defaults. From the command line:</p>
 <li><code>EmbeddingConfig(modality="sparse", ...)</code> returns a <code>SparseEmbeddingConfig</code>
   (in <code>core/embedding/config.py</code>), which adds the sparse fields and validates
   them; text configs have none of these fields and do not change.</li>
-<li>The loss is registered as <code>EmbeddingLossRegistry.register("sparse",
-  "retrieval", ...)</code> and the trainer as
-  <code>BackendFactory.register_embedding_backend("sparse", "st", "retrieval",
-  SparseEmbeddingTrainer)</code>, both on first use, as the dense Unsloth trainer is.
+<li>The loss is registered as <code>EmbeddingLossRegistry.register("sparse", "retrieval", ...)</code> and the trainer as
+  <code>BackendFactory.register_embedding_backend("sparse", "st", "retrieval", SparseEmbeddingTrainer)</code>, both on first use, as the dense Unsloth trainer is.
   <code>SparseEmbeddingTrainer</code> is also listed as an <code>aligntune.trainers</code> entry
   point.</li>
 <li><code>SparseEmbeddingTrainer</code> (<code>backends/st/embedding/sparse.py</code>) is a subclass

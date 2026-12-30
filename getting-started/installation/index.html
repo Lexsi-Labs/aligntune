@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
 <title>Installation - AlignTune</title>
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../assets/overrides.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2288,8 +2288,7 @@ its own torch:</p>
 </code></pre></div>
 </li>
 <li>
-<p><strong>System <code>nvcc</code> on CUDA 12.</strong> If the machine's own CUDA toolkit (<code>nvcc
-  --version</code>) is 12.x, turn off vLLM's FlashInfer sampler:</p>
+<p><strong>System <code>nvcc</code> on CUDA 12.</strong> If the machine's own CUDA toolkit (<code>nvcc --version</code>) is 12.x, turn off vLLM's FlashInfer sampler:</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="nb">export</span><span class="w"> </span><span class="nv">VLLM_USE_FLASHINFER_SAMPLER</span><span class="o">=</span><span class="m">0</span>
 </code></pre></div>
 </li>

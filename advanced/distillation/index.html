@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
 <title>Distillation Internals - AlignTune</title>
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../assets/overrides.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2018,7 +2018,7 @@ set</strong>, it is not inferred from <code>teacher_model</code> alone:</p>
 <td><code>distillation_alpha</code></td>
 <td>float</td>
 <td><code>0.5</code></td>
-<td>Weight blending CE loss vs. distillation loss</td>
+<td>Weight blending CE loss vs. distillation loss; <code>sampled_token</code> mode uses 1.0</td>
 </tr>
 <tr>
 <td><code>distillation_topk</code></td>

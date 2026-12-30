@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.3">
     
     
 <title>Looped Models - AlignTune</title>
@@ -59,7 +59,7 @@
     
       <link rel="stylesheet" href="../../assets/overrides.css">
     
-    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce((e,_)=>(e<<5)-e+_.charCodeAt(0),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
     
       
 
@@ -2041,8 +2041,7 @@ previous depth is restored afterwards:</p>
   config it cannot read is let through, and Unsloth then reports its own
   error.</li>
 <li>GGUF export refuses looped models (<code>dory</code>, <code>inkling2_loop</code>,
-  <code>inkling2_loop_text</code>) with <code>GGUF export does not support model_type '&lt;type&gt;'
-  yet</code>, before llama.cpp is downloaded: its converter does not support them.</li>
+  <code>inkling2_loop_text</code>) with <code>GGUF export does not support model_type '&lt;type&gt;' yet</code>, before llama.cpp is downloaded: its converter does not support them.</li>
 <li>Inkling in 4-bit needs the loop message gates kept unquantized. AlignTune
   does this when it loads the model itself.</li>
 </ul>
