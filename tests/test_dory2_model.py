@@ -165,6 +165,20 @@ def test_auto_kernel_warns_once_on_cuda_without_fla(monkeypatch, caplog):
     assert len(messages) == 1 and "aligntune[dory2]" in messages[0]
 
 
+def test_config_gdp_kernel_is_read_at_every_forward(monkeypatch):
+    """Changing config.gdp_kernel after the model is built changes the kernel the GDP layers ask for."""
+    asked = []
+    real = gdp.resolve_kernel
+    monkeypatch.setattr(gdp, "resolve_kernel", lambda setting, device: asked.append(setting) or real("torch", device))
+    model = tiny_dory2(gdp_kernel="torch")
+    ids = _ids()
+    with torch.no_grad():
+        model(ids, num_loops=1)
+        model.config.gdp_kernel = "auto"
+        model(ids, num_loops=1)
+    assert set(asked) == {"torch", "auto"}
+
+
 def test_fla_kernel_without_fla_names_the_extra(monkeypatch):
     monkeypatch.setattr(gdp, "_fla_version", lambda: None)
     with pytest.raises(ImportError, match=r"aligntune\[dory2\]"):

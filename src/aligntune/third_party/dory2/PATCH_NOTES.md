@@ -52,8 +52,8 @@ All files:
 `layers.py`
 
 7. `Dory2DecoderLayer` subclasses transformers' `GradientCheckpointingLayer`, so `gradient_checkpointing_enable()` works.
-8. The GDP mixer picks its kernel per call from the activation device (`gdp.resolve_kernel`), so a model loaded on the
-   CPU and moved to CUDA gets fla.
+8. The GDP mixer picks its kernel per call from `config.gdp_kernel` and the activation device (`gdp.resolve_kernel`), so a
+   model loaded on the CPU and moved to CUDA gets fla, and changing `config.gdp_kernel` takes effect at the next forward.
 9. `squared_relu` (a Transformer Engine kernel with an eager fallback) replaced by `F.relu(x).square()`, the same values.
 10. `_varlen_sdpa` takes the boundaries as a Python list (`_Stream.host_cu_seqlens`, read once per forward) instead of calling
     `.tolist()` in every attention layer.

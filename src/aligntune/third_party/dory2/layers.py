@@ -208,7 +208,7 @@ class Dory2GatedDeltaProduct(nn.Module):
         """
         super().__init__()
         self.layer_idx = layer_idx
-        self.kernel_setting = config.gdp_kernel
+        self.config = config  # gdp_kernel is read at every forward, so it can be changed after loading
         hidden = config.hidden_size
         self.num_householder = m = config.linear_num_householder
         self.key_head_dim = config.linear_key_head_dim
@@ -256,7 +256,7 @@ class Dory2GatedDeltaProduct(nn.Module):
         mixed = torch.cat([self.v_proj(x), self.k_proj(x), self.q_proj(x)], dim=-1)
         b, a = self.b_proj(x), self.a_proj(x)
         # The kernel is chosen where the layer runs, so a model loaded on the CPU and moved to CUDA still gets fla.
-        kernel = gdp.resolve_kernel(self.kernel_setting, x.device)
+        kernel = gdp.resolve_kernel(self.config.gdp_kernel, x.device)
         convolved = self._convolve(mixed, stream, slot, kernel)
         value, key, query = convolved.split(self.conv_blocks, dim=-1)
         value = value.reshape(tokens * m, -1, self.value_head_dim)
