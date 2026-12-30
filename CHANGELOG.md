@@ -10,6 +10,8 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 ## [Unreleased]
 
 ### Fixed
+- `mergekit-tokensurgeon` loaded both tokenizers with `trust_remote_code=True` whatever `--trust-remote-code` said, so a donor or base repository's own tokenizer code ran by default. The vendored script now passes the setting you give (off unless you set it); a model whose tokenizer needs repository code now needs `--trust-remote-code`.
+- `backend="auto"`: the gradient-checkpointing pre-check read the model config without the `revision` and auth setting from `model_init_kwargs`, so it looked at the default branch (and, with `trust_remote_code`, ran its code) instead of the pinned commit, and could not read a gated model. It now uses the same `revision` and auth setting as the real load and still falls back to "cannot tell" if the read fails.
 - Evolution strategies: the Hugging Face rollout (used when vLLM is not installed) now pads prompts on the left, returns only the newly generated tokens and stops on every end-of-sequence id the model declares (Qwen ends replies with <|endoftext|> as well as <|im_end|>). Before, shorter prompts in a batch generated after pad tokens and the prompt was echoed into the completion, so rewards were computed on the wrong text.
 - Evolution strategies: each run now keeps its adapters in its own folder under `/dev/shm/es_adapters` (or the temp directory). Two runs on one machine used to overwrite and delete each other's population.
 - Evolution strategies: `train()` now deletes its adapter folder when it ends, so repeated runs no longer fill shared memory.

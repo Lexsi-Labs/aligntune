@@ -395,6 +395,7 @@ def build_embedding_matrix(
     allow_byte: bool,
     is_lm_head: bool,
     options: TokenSurgeonOptions,
+    trust_remote_code: bool = False,
 ) -> torch.Tensor:
     LOG.info(f"Building new tensor for {weight_info.name}")
     stats = TokenAssignmentStats()
@@ -439,12 +440,12 @@ def build_embedding_matrix(
     donor_tokenizer = transformers.AutoTokenizer.from_pretrained(
         options.donor.model.path,
         revision=options.donor.model.revision,
-        trust_remote_code=True,
+        trust_remote_code=trust_remote_code,
     )
     orig_tokenizer = transformers.AutoTokenizer.from_pretrained(
         options.model.model.path,
         revision=options.model.model.revision,
-        trust_remote_code=True,
+        trust_remote_code=trust_remote_code,
     )
 
     LOG.info(stats.pretty_print())
@@ -685,6 +686,7 @@ def main(
             allow_byte=byte_match in (AllowMatch.YES, AllowMatch.LM_HEAD_ONLY),
             is_lm_head=False,
             options=options,
+            trust_remote_code=merge_options.trust_remote_code,
         )
     else:
         if not embed_wi.optional:
@@ -709,6 +711,7 @@ def main(
             allow_byte=byte_match in (AllowMatch.YES, AllowMatch.EMBED_ONLY),
             is_lm_head=True,
             options=options,
+            trust_remote_code=merge_options.trust_remote_code,
         )
     else:
         if not lm_head_wi.optional:

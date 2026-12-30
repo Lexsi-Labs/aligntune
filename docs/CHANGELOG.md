@@ -9,6 +9,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ## [Unreleased]
 
 ### Fixed
+- `mergekit-tokensurgeon` loaded both tokenizers with `trust_remote_code=True` whatever `--trust-remote-code` said, so a donor or base repository's own tokenizer code ran by default. The vendored script now passes the setting you give (off unless you set it); a model whose tokenizer needs repository code now needs `--trust-remote-code`.
+- `backend="auto"`: the gradient-checkpointing pre-check read the model config without the `revision` and auth setting from `model_init_kwargs`, so it looked at the default branch (and, with `trust_remote_code`, ran its code) instead of the pinned commit, and could not read a gated model. It now uses the same `revision` and auth setting as the real load and still falls back to "cannot tell" if the read fails.
 - RL evaluation on conversational prompts (lists of messages) raised `UnboundLocalError`; they are now rendered with the chat template.
 - GRPO on the TRL backend ignored `system_prompt` when prompts were plain strings, so it trained on the bare question.
 - GRPO on the TRL backend ignored `enable_thinking=False`; a thinking model could spend the whole completion reasoning and earn no reward.
