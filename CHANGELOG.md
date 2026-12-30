@@ -9,6 +9,8 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-31
+
 ### Added
 - NVIDIA Dory 2.0 4B (`nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`, `model_type: dory2`) loads and trains through AlignTune. transformers has no `dory2` class, so AlignTune bundles NVIDIA's Apache-2.0 implementation (taken from NVIDIA NeMo Automodel, changes in `src/aligntune/third_party/dory2/PATCH_NOTES.md`) and registers it with `AutoConfig` and `AutoModelForCausalLM` when `aligntune` is imported; a transformers release with its own `dory2` takes over. The loop count (`n_recurrent_loops`, 1 to 4), fixed or sampled per step with `model.loop`, the loop card, `EvalConfig(loop_depths=...)` and the LoRA merge work as for Dory 1.0. LoRA targets stay on the attention, gated DeltaProduct and MLP projections and never reach the loop modules; 4-bit loading keeps those modules and `lm_head` unquantized; `kv_cache_mode: last_loop` and `adapter_dropout` are refused with a message; Unsloth and GGUF export refuse the model. `pip install "aligntune[dory2]"` adds flash-linear-attention for the CUDA kernels; without it CUDA runs a slow PyTorch reference and logs one warning. The weights have their own licence (OpenMDW-1.1), see the looped-models page.
 
@@ -50,6 +52,10 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 - `flash_attention_2` falls back to sdpa only when neither flash-attn nor the `kernels` fallback is usable.
 - The SFT config template can be written to JSON and YAML. `All-Linear` in any case is read as all-linear, and a target-module string such as `q_proj, v_proj` is no longer split into characters for sentence encoders.
 - SDFT with `sampled_token` warns when it replaces an explicit `distillation_alpha` with 1.0. `import aligntune` no longer fails when `mslk` raises `RuntimeError` on load.
+
+## [0.2.3] — 2026-12-14
+
+### Fixed
 - Evolution strategies: the Hugging Face rollout (used when vLLM is not installed) now pads prompts on the left, returns only the newly generated tokens and stops on every end-of-sequence id the model declares (Qwen ends replies with <|endoftext|> as well as <|im_end|>). Before, shorter prompts in a batch generated after pad tokens and the prompt was echoed into the completion, so rewards were computed on the wrong text.
 - Evolution strategies: each run now keeps its adapters in its own folder under `/dev/shm/es_adapters` (or the temp directory). Two runs on one machine used to overwrite and delete each other's population.
 - Evolution strategies: `train()` now deletes its adapter folder when it ends, so repeated runs no longer fill shared memory.
