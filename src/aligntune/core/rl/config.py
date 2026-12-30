@@ -335,7 +335,7 @@ class TrainingConfig:
     learning_rate: float = 1e-5
     max_grad_norm: float = 1.0
     weight_decay: float = 0.01 
-    use_cache: bool = False,
+    use_cache: bool = False
     
     # Optimizer and scheduler
     optimizer: str = "adamw_torch"
@@ -704,6 +704,10 @@ class TrainingConfig:
                 "vllm_gpu_memory_utilization must be in range (0.0, 1.0], "
                 f"got {self.vllm_gpu_memory_utilization}"
             )
+
+        from aligntune.core.best_model_args import settle_best_model_args
+
+        settle_best_model_args(self)
 
 @dataclass
 class DistributedConfig:

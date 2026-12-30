@@ -14,6 +14,24 @@ from ...utils.config_extractor import extract_extra_and_missing_params
 
 logger = logging.getLogger(__name__)
 
+
+def settle_padding_free(config_dict: dict, packing: bool = False) -> None:
+    """padding_free without packing cannot keep max_length: TRL raises ValueError after launch.
+
+    Drops max_length (with a warning) in that case, so a padding-free run starts instead of
+    failing; with packing on TRL enforces max_length itself and nothing changes.
+    """
+    if (
+        config_dict.get("padding_free")
+        and not (packing or config_dict.get("packing"))
+        and config_dict.get("max_length") is not None
+    ):
+        logger.warning(
+            "padding_free without packing: max_length=%s is not enforced by TRL, so it is dropped "
+            "(turn packing on to keep it)", config_dict["max_length"])
+        config_dict["max_length"] = None
+
+
 def build_sft_config(
     config: Any,
     train_dataset: Any,
@@ -183,6 +201,7 @@ def build_sft_config(
 
     # Apply kwargs overrides (e.g. optimizer, dataloader_pin_memory, etc)
     config_dict.update(kwargs)
+    settle_padding_free(config_dict, packing=bool(getattr(train_cfg, 'packing', False)) if train_cfg else False)
 
     # Look the class up now rather than using the one bound at import: Unsloth
     # replaces trl.trainer.sft_config.SFTConfig when its trainers are patched,

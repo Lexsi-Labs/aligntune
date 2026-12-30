@@ -15,7 +15,7 @@ import transformers
 from mergekit._data import chat_templates
 from mergekit.architecture import ModelArchitecture, get_architecture_info
 from mergekit.card import generate_card
-from mergekit.common import ModelReference, set_config_value
+from mergekit.common import ModelReference, nested_vocab_key, set_config_value
 from mergekit.config import MergeConfiguration
 from mergekit.graph import Executor
 from mergekit.io.tasks import LoaderCache
@@ -349,7 +349,9 @@ def _update_config_vocab(
         vocab_size = vocab_size + pad_to_multiple_of - (vocab_size % pad_to_multiple_of)
     try:
         set_config_value(
-            config, arch_info.vocab_size_config_key or "vocab_size", vocab_size
+            config,
+            nested_vocab_key(config, arch_info.vocab_size_config_key or "vocab_size"),
+            vocab_size,
         )
     except Exception as e:
         LOG.warning(

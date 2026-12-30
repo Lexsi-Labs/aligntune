@@ -32,6 +32,13 @@ from typing_extensions import TypeVar
 from mergekit.io import LazyTensorLoader, ShardedTensorIndex
 
 
+def nested_vocab_key(config: PretrainedConfig, key: str) -> str:
+    """"vocab_size" lives in text_config for multimodal configs (Qwen3.5); point the key there when the top level lacks it."""
+    if key == "vocab_size" and not hasattr(config, "vocab_size") and hasattr(getattr(config, "text_config", None), "vocab_size"):
+        return "text_config.vocab_size"
+    return key
+
+
 def set_config_value(config: PretrainedConfig, key: str, value: Any):
     """Set a value in a PretrainedConfig object."""
     parts = key.split(".")

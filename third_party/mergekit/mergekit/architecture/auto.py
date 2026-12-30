@@ -5,7 +5,7 @@ import logging
 import re
 from collections import defaultdict
 from functools import lru_cache
-from typing import List, Optional, Tuple
+from typing import FrozenSet, List, Optional, Tuple
 
 import torch
 
@@ -37,6 +37,24 @@ def get_model_tensor_names(model: ModelReference, options: MergeOptions) -> List
         cache_dir=options.transformers_cache, lazy_unpickle=options.lazy_unpickle
     )
     return list(loader.index.tensor_paths.keys())
+
+
+def _vocab_embed_names(model) -> set:
+    """Weights that map token ids to rows: the input/output embeddings and any nn.Embedding with the same row count.
+
+    Other nn.Embedding modules (a vision tower's position embedding, for example) are not vocabulary tables;
+    treating them as such made the tokenizer merge index them with token ids.
+    """
+    _embed_out = model.get_output_embeddings()
+    _embed_in = model.get_input_embeddings()
+    rows = getattr(getattr(_embed_in, "weight", None), "shape", [None])[0]
+    names = set()
+    for name, module in model.named_modules():
+        if module is _embed_in or module is _embed_out or (
+            isinstance(module, torch.nn.Embedding) and rows is not None and module.num_embeddings == rows
+        ):
+            names.add(name + ".weight")
+    return names
 
 
 def get_transformers_info(model: ModelReference, options: MergeOptions) -> tuple:
@@ -77,17 +95,32 @@ def get_transformers_info(model: ModelReference, options: MergeOptions) -> tuple
     if ignore_on_save is not None:
         ignore_on_save = set(ignore_on_save)
 
-    embed_names = set()
-    _embed_out = model.get_output_embeddings()
-    _embed_in = model.get_input_embeddings()
-    for name, module in model.named_modules():
-        if (
-            isinstance(module, torch.nn.Embedding)
-            or module == _embed_out
-            or module == _embed_in
-        ):
-            embed_names.add(name + ".weight")
+    embed_names = _vocab_embed_names(model)
     return ignore_on_save, tied_keys, embed_names
+
+
+class _InferredModuleArchitecture(JsonModuleArchitecture, frozen=True):
+    """Layer templates are pooled over all layers, so keep only what each layer has.
+
+    Hybrid models (e.g. Qwen3.5) alternate linear_attn and self_attn layers; asking
+    every layer for both fails with "required but not present in model".
+    """
+
+    present: FrozenSet[str]
+    shared: FrozenSet[str]
+    tied: Tuple[str, ...] = ()
+
+    def layer_weights(self, index, config) -> List[WeightInfo]:
+        return [
+            w.model_copy(
+                update={
+                    "optional": w.name not in self.shared
+                    or any(re.search(pat, w.name) for pat in self.tied)
+                }
+            )
+            for w in super().layer_weights(index, config)
+            if w.name in self.present
+        ]
 
 
 @lru_cache(maxsize=128)
@@ -168,7 +201,7 @@ def infer_architecture_info(
             and any(re.search(pat, full_name) for pat in tied_keys)
         )
         is_embed = (full_name in embed_names) or any(
-            re.search(pat, full_name) for pat in tied_keys
+            re.search(pat, full_name) for pat in tied_keys or []
         )  # strictly speaking you can have tied non-embedding/lm-head weights
         # but i've never seen it so let's not worry about it until this breaks something
         return WeightInfo(
@@ -180,7 +213,10 @@ def infer_architecture_info(
     module_archs = {}
     for prefix in module_prefixes:
         num_layers = module_layer_counts[prefix]
-        module_archs[prefix or "default"] = JsonModuleArchitecture(
+        module_archs[prefix or "default"] = _InferredModuleArchitecture(
+            present=frozenset(all_tensor_names),
+            shared=frozenset(in_all_models),
+            tied=tuple(tied_keys or ()),
             definition=JsonModuleArchDef(
                 model_type="",
                 architectures=[],

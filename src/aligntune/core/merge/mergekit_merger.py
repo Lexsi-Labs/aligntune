@@ -85,6 +85,62 @@ def restore_chat_template(source_model: str, output_path) -> bool:
         return False
 
 
+PROCESSOR_FILES = ("preprocessor_config.json", "processor_config.json", "video_preprocessor_config.json")
+
+
+def restore_processor_files(source_model, output_path) -> list:
+    """Give a merged model back the processor files mergekit leaves out.
+
+    mergekit writes the weights, config and tokenizer but not ``preprocessor_config.json`` and its
+    siblings. A model whose architecture loads a processor (Qwen3.5 goes through the Qwen3-VL one)
+    then cannot be served: vLLM stops with "Can't load image processor ... preprocessor_config.json".
+    Copy each file the output lacks from ``source_model`` (a local folder or a hub id; a list is tried in
+    order, first hit wins). Never fails the merge; returns the names copied.
+    """
+    import shutil
+    from pathlib import Path
+
+    sources = [source_model] if isinstance(source_model, (str, Path)) else list(source_model or [])
+    output_path, copied = Path(output_path), []
+    for name in PROCESSOR_FILES:
+        if (output_path / name).exists():
+            continue
+        for source in sources:
+            try:
+                if Path(str(source)).is_dir():  # a local folder is only ever read locally, never looked up on the Hub
+                    src = Path(str(source)) / name
+                    if not src.is_file():
+                        continue
+                else:
+                    from huggingface_hub import hf_hub_download
+
+                    src = Path(hf_hub_download(str(source), name))
+                shutil.copyfile(src, output_path / name)
+                copied.append(name)
+                break
+            except Exception as e:  # most models have no processor files: that is fine
+                logger.debug("No %s to copy from %s: %s", name, source, e)
+    if copied:
+        logger.info("Copied %s from %s into the merged model", copied, source_model)
+    return copied
+
+
+def _models_named_in(yaml_content: str) -> list:
+    """The models a mergekit config names, base model first (``a+lora`` counts as ``a``). Never raises."""
+    try:
+        cfg = yaml.safe_load(yaml_content)
+        refs = [cfg.get("base_model")]
+        refs += [m.get("model") for m in cfg.get("models") or [] if isinstance(m, dict)]
+        for part in cfg.get("slices") or []:
+            refs += [s.get("model") for s in part.get("sources") or [] if isinstance(s, dict)]
+        # a model with a LoRA adapter is written as {"model": {"model": name, "lora": adapter}}
+        refs = [r.get("model") if isinstance(r, dict) else r for r in refs]
+    except Exception:  # an odd config must not fail a finished merge
+        return []
+    names = [r.split("+")[0] for r in refs if isinstance(r, str) and r]
+    return list(dict.fromkeys(names))
+
+
 def _require_mergekit() -> None:
     """Raise a helpful ImportError if mergekit is not installed."""
     try:
@@ -188,6 +244,10 @@ class MergekitMerger(BaseMerger):
                     f"For task vector and RL methods, base should typically be a separate pretrained model."
                 )
 
+        # An empty list means no adapters, the same as None
+        if not lora_adapters:
+            lora_adapters = None
+
         # Validate lora_adapters if provided
         if lora_adapters is not None:
             if len(lora_adapters) != len(models):
@@ -280,6 +340,42 @@ class MergekitMerger(BaseMerger):
             YAML string.
         """
         config = self.build_config(models, method, **kwargs)
+        return yaml.dump(config, default_flow_style=False, sort_keys=False)
+
+    @staticmethod
+    def _vocab_sizes(models: list) -> list:
+        """Vocabulary size of each model from its config; None where it cannot be read."""
+        sizes = []
+        for model in models:
+            try:
+                # config.json only: no model code is imported or run
+                from transformers import PretrainedConfig
+                cfg, _ = PretrainedConfig.get_config_dict(model)
+                size = cfg.get("vocab_size") or (cfg.get("text_config") or {}).get("vocab_size")
+            except Exception:
+                size = None
+            sizes.append(size)
+        return sizes
+
+    def _with_tokenizer_source(self, yaml_str: str, models: list, base_model: Optional[str]) -> str:
+        """
+        Add ``tokenizer_source`` when the models' vocabularies differ in size.
+
+        A model whose embeddings were resized to the tokenizer length differs in vocabulary size from the original
+        (padded) base, and a method that subtracts the base failed with "The size of tensor a
+        (248077) must match the size of tensor b (248320)". With a tokenizer source, mergekit maps each model's
+        embeddings onto one vocabulary. Nothing changes when the sizes match, are unreadable, or the config
+        already names a tokenizer.
+        """
+        config = yaml.safe_load(yaml_str)
+        if not isinstance(config, dict) or config.get("tokenizer_source") or config.get("tokenizer"):
+            return yaml_str
+        sizes = self._vocab_sizes(list(models) + ([base_model] if base_model else []))
+        known = {s for s in sizes if s}
+        if len(known) < 2:
+            return yaml_str
+        config["tokenizer_source"] = "base" if base_model else models[0]
+        logger.info("Vocabulary sizes differ (%s): merging with tokenizer_source=%s", sorted(known), config["tokenizer_source"])
         return yaml.dump(config, default_flow_style=False, sort_keys=False)
 
     # ------------------------------------------------------------------
@@ -410,6 +506,8 @@ class MergekitMerger(BaseMerger):
             lora_adapters=lora_adapters,
         )
 
+        yaml_str = self._with_tokenizer_source(yaml_str, models, base_model)
+
         logger.info("Generated mergekit YAML config:\n%s", yaml_str)
 
         with tempfile.NamedTemporaryFile(
@@ -454,6 +552,7 @@ class MergekitMerger(BaseMerger):
                 pass
 
         restore_chat_template(base_model or models[0], output_path)
+        restore_processor_files([m for m in [base_model, *models] if m], output_path)
 
         logger.info("Merge complete. Output: %s", output_path)
         return str(output_path.resolve())
@@ -540,6 +639,11 @@ class MergekitMerger(BaseMerger):
                 f"mergekit-yaml exited with code {result.returncode}.\n"
                 f"stderr: {result.stderr}"
             )
+
+        sources = _models_named_in(yaml_content)
+        if sources:
+            restore_chat_template(sources[0], output_path)
+            restore_processor_files(sources, output_path)
 
         logger.info("Merge complete. Output: %s", output_path)
         return str(output_path.resolve())

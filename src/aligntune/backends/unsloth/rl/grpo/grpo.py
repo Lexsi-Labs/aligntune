@@ -273,10 +273,15 @@ class UnslothGRPOTrainer(TrainerBase):
             save_strategy = "epoch" if self.eval_dataset else "steps"
 
             # Create GRPO configuration
-            from aligntune.backends.trl.trl_compat import legacy_defaults, moe_aux_loss_default
+            from aligntune.backends.trl.trl_compat import (
+                chat_template_kwargs_default,
+                legacy_defaults,
+                moe_aux_loss_default,
+            )
 
             grpo_config = GRPOConfig(
                 **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
+                **chat_template_kwargs_default(GRPOConfig, getattr(self.config, "train", None)),
                 **moe_aux_loss_default(getattr(self, "model", None)),
                 # Output and logging
                 output_dir=output_dir,

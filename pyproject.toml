@@ -220,7 +220,13 @@ curation = ["curatorkit[all]"]
 vllm = ["vllm>=0.21.0,<=0.23.0"]
 # TRL: the same pin as in `dependencies`, so a plain install is unchanged. The
 # extra exists so the name is stable if TRL later moves out of the base install.
-trl = ["trl==1.15.0"]
+# liger-kernel: use_liger_kernel=True (SFT, GRPO and DPO without PEFT) imports it; without it the
+# run stops at start-up with "liger_kernel cannot be imported". Linux x86_64 only. TRL's fused
+# DPO loss still refuses PEFT models.
+trl = [
+    "trl==1.15.0",
+    "liger-kernel>=0.8.7; sys_platform == \"linux\" and platform_machine == \"x86_64\"",
+]
 eval = ["lm-eval>=0.4.0"]
 wandb = ["wandb>=0.15.0"]
 # Unicode script detection for SentencePiece merge-rule validation (needs the system ICU headers).

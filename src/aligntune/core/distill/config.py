@@ -385,6 +385,13 @@ class DistillTrainingConfig:
         if self.learning_rate <= 0:
             raise ValueError("learning_rate must be positive")
 
+        # A whole number given as an int (temperature=3, as a form or JSON file sends it) is rejected by
+        # transformers' generate() on the on-policy path ("has to be a strictly positive float").
+        for name in ("temperature", "alpha", "lmbda", "temperature_generation", "learning_rate"):
+            value = getattr(self, name, None)
+            if isinstance(value, int) and not isinstance(value, bool):
+                setattr(self, name, float(value))
+
         if self.temperature <= 0:
             raise ValueError("temperature must be positive")
 
@@ -417,7 +424,12 @@ class DistillTrainingConfig:
             if self.beta < 0.0 or self.beta > 1.0:
                 raise ValueError(f"beta must be between 0.0 and 1.0, got {self.beta}")
 
-        if not (0 < self.distillation_alpha < 1):
+        if self.distillation_mode == "sampled_token":
+            # sampled_token is pure reverse KL: TRL needs exactly 1.0, and the SDFT trainers set it
+            # whatever was left here, so 1.0 has to pass this check.
+            if not (0 < self.distillation_alpha <= 1):
+                raise ValueError(f"distillation_alpha must be in (0, 1] for sampled_token, got {self.distillation_alpha}")
+        elif not (0 < self.distillation_alpha < 1):
             raise ValueError(f"distillation_alpha must be between 0 and 1, got {self.distillation_alpha}")
 
         if self.distillation_topk <= 0:
