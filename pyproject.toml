@@ -21,7 +21,7 @@ description = "AlignTune: Multi-backend alignment and fine-tuning library. Featu
 readme = "README.md"
 requires-python = ">=3.11"
 # AlignTune's own code is MIT. The wheel also bundles third-party packages under
-# their own licenses (mergekit: LGPL-3.0; tokenizer-extension: Apache-2.0).
+# their own licenses (mergekit: LGPL-3.0; tokenizer-extension and the Dory2 model code: Apache-2.0).
 # PEP 639 expression for the whole. Unsloth is not bundled (see the unsloth extra).
 license = "MIT AND Apache-2.0 AND LGPL-3.0-only"
 license-files = [
@@ -36,6 +36,9 @@ license-files = [
     "third_party/tokenizer-extension/LICENSE",
     # The PPO trainer copied from TRL (Apache-2.0), see THIRD_PARTY_LICENSES.md.
     "src/aligntune/backends/native/ppo/LICENSE",
+    # Dory2 model code vendored from NVIDIA NeMo Automodel (Apache-2.0).
+    "src/aligntune/third_party/dory2/LICENSE",
+    "src/aligntune/third_party/dory2/PATCH_NOTES.md",
 ]
 authors = [
     {name = "Zera Lyngkhoi", email = "zera.lyngkhoi@lexsi.ai"},
@@ -228,6 +231,9 @@ trl = [
     "liger-kernel>=0.8.7; sys_platform == \"linux\" and platform_machine == \"x86_64\"",
 ]
 eval = ["lm-eval>=0.4.0"]
+# GDP kernels for NVIDIA Dory2: without them Dory2 runs a slow PyTorch reference on CUDA. fla brings its own causal
+# convolution kernel, so causal-conv1d is not needed.
+dory2 = ["flash-linear-attention>=0.6.2,<0.7"]
 wandb = ["wandb>=0.15.0"]
 # Unicode script detection for SentencePiece merge-rule validation (needs the system ICU headers).
 tokenizer = ["PyICU>=2.10"]
@@ -245,7 +251,7 @@ unsloth = [
     "einops",
     "typer<0.29",
 ]
-all = ["aligntune[vllm,eval,wandb,tokenizer,unsloth]"]
+all = ["aligntune[vllm,eval,wandb,tokenizer,unsloth,dory2]"]
 dev = [
     "pytest>=7.0.0",
     "pytest-cov>=4.0.0",

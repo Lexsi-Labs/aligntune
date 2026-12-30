@@ -11,6 +11,7 @@ licenses, so its PEP 639 license expression is
 | `src/aligntune/backends/native/ppo/` | Apache-2.0 | PPO trainer files copied from TRL 1.7.1 (see section 3) |
 | `third_party/mergekit/` | LGPL-3.0 | vendored with two compatibility patches (see its PATCH_NOTES) |
 | `third_party/tokenizer-extension/` | Apache-2.0 | vendored |
+| `src/aligntune/third_party/dory2/` | Apache-2.0 | Dory2 model code from NVIDIA NeMo Automodel, patched (see section 3b) |
 | Unsloth (`aligntune[unsloth]`, not bundled) | see section 4 | optional; installed separately by the user |
 | CuratorKIT (installed as a dependency, not bundled) | Lexsi Labs Source Available License v1.1 | required; noncommercial |
 
@@ -97,6 +98,22 @@ copy keeps its own `LICENSE`.
   came from and what was changed.
 - **Why copied:** TRL removed `trl.experimental.ppo` in 1.13.0. The rest of TRL
   is still used as an installed dependency (section 5).
+
+---
+
+## 3b. NVIDIA Dory2 model code (source files copied into `src/aligntune/third_party/dory2/`)
+
+- **Upstream:** NVIDIA NeMo Automodel — https://github.com/NVIDIA-NeMo/Automodel
+  (`nemo_automodel/components/models/dory2/`), commit `81f606b9`.
+- **License:** Apache License 2.0 — full text at `src/aligntune/third_party/dory2/LICENSE` (Automodel's own `LICENSE`),
+  listed in `license-files` in `pyproject.toml`. Every copied file keeps its "Copyright (c) 2026, NVIDIA CORPORATION" header.
+  Automodel has no `NOTICE` file for this code.
+- **Modifications:** the distributed and Transformer Engine paths are removed and the GDP kernel is chosen per call;
+  every change is listed in `src/aligntune/third_party/dory2/PATCH_NOTES.md`. The files stay under Apache-2.0.
+- **Not covered:** the Dory2 model weights are a separate work under the OpenMDW-1.1 licence
+  (https://openmdw.ai/license/1-1/), not part of this repository or the wheel. Read the terms on the model card before
+  you download or redistribute them.
+- **Optional kernels:** `flash-linear-attention` (`aligntune[dory2]`, MIT) is installed separately and not bundled.
 
 ---
 
