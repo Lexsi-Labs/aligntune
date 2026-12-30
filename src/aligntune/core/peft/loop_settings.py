@@ -1,8 +1,8 @@
-"""Loop settings for the looped architectures (Inkling, Dory).
+"""Loop settings for the looped architectures (Inkling, Dory, Dory2).
 
 The looped models read a few config attributes at every forward pass
 (``loop_num_passes`` on Inkling, ``n_recurrent_loops`` and
-``recurrent_kv_cache_mode`` on Dory). This module holds the pure helpers that
+``recurrent_kv_cache_mode`` on Dory and Dory2). This module holds the pure helpers that
 read, validate, apply and persist those settings, so every backend can share
 them. ``sampling`` and ``adapter_dropout`` (Loop Dropout, Dory only) are used
 by the TRL text SFT trainer (see ``loop_sampling``).
@@ -39,7 +39,18 @@ LOOP_FIELDS: Dict[str, Dict[str, Optional[str]]] = {
         "passes_attr": "n_recurrent_loops",
         "kv_attr": "recurrent_kv_cache_mode",
     },
+    "dory2": {
+        "passes_attr": "n_recurrent_loops",
+        "kv_attr": "recurrent_kv_cache_mode",
+    },
 }
+
+# Dory2's PyTorch model keeps one KV cache per loop only; "last_loop" exists in vLLM and llama.cpp serving.
+DORY2_LAST_LOOP_MESSAGE = (
+    "kv_cache_mode='last_loop' is not available for dory2 on the Hugging Face / TRL path: the PyTorch model keeps "
+    "one cache per loop ('per_loop'). 'last_loop' is a vLLM and llama.cpp serving mode; set kv_cache_mode to "
+    "'per_loop' (or leave it out)."
+)
 
 
 def _fields_for(config: Any) -> Dict[str, Optional[str]]:
@@ -91,7 +102,9 @@ def apply_loop_settings(config: Any, settings: Optional[Dict[str, Any]]) -> Any:
     ``settings`` may contain:
 
     - ``num_passes``: an int >= 1, written to the model's passes attribute.
-    - ``kv_cache_mode``: "per_loop" or "last_loop", Dory only.
+    - ``kv_cache_mode``: "per_loop" or "last_loop", Dory only; dory2 accepts
+      "per_loop" only (a ValueError names the serving engines that have
+      "last_loop").
     - ``sampling``: the per-step depth sampling spec; accepted here and used
       by the TRL text SFT trainer (see ``loop_sampling``).
     - ``adapter_dropout``: the Loop Dropout rate, a float in [0, 1); accepted
@@ -124,6 +137,11 @@ def apply_loop_settings(config: Any, settings: Optional[Dict[str, Any]]) -> Any:
             or not 0 <= adapter_dropout < 1
         ):
             raise ValueError(f"adapter_dropout must be in [0, 1), got {adapter_dropout!r}")
+        if adapter_dropout and config.model_type == "dory2":
+            raise ValueError(
+                "Loop Dropout (adapter_dropout) is not implemented for dory2 (it is written for Dory's "
+                "recurrent layers); set adapter_dropout to null or 0."
+            )
         if adapter_dropout and config.model_type != "dory":
             raise ValueError(
                 f"Loop Dropout (adapter_dropout) is implemented for Dory only, not "
@@ -148,6 +166,8 @@ def apply_loop_settings(config: Any, settings: Optional[Dict[str, Any]]) -> Any:
             raise ValueError(
                 f"kv_cache_mode must be 'per_loop' or 'last_loop', got {kv_mode!r}"
             )
+        if kv_mode == "last_loop" and config.model_type == "dory2":
+            raise ValueError(DORY2_LAST_LOOP_MESSAGE)
         setattr(sub, fields["kv_attr"], kv_mode)
 
     if adapter_dropout and getattr(sub, "recurrent_kv_cache_mode", None) != "per_loop":

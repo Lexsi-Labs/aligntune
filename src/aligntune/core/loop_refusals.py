@@ -9,18 +9,31 @@ DORY_UNSLOTH_MESSAGE = (
     "loss may skip; use backend='trl'."
 )
 
+DORY2_UNSLOTH_MESSAGE = (
+    "Dory2 mixes gated delta product (linear-attention) layers with a looped block, and Unsloth has no "
+    "patched path for that hybrid; use backend='trl'."
+)
+
+_UNSLOTH_MESSAGES = {"dory": DORY_UNSLOTH_MESSAGE, "dory2": DORY2_UNSLOTH_MESSAGE}
+
 
 def refuse_dory_on_unsloth(model_name, **hub_kwargs):
-    """Raise before ``FastLanguageModel.from_pretrained`` loads a Dory checkpoint.
+    """Raise before ``FastLanguageModel.from_pretrained`` loads a Dory or Dory2 checkpoint.
 
     Call it before any try/except that falls back to another loader.
     """
-    if is_dory_checkpoint(model_name, **hub_kwargs):
-        raise ValueError(DORY_UNSLOTH_MESSAGE)
+    kind = dory_checkpoint_type(model_name, **hub_kwargs)
+    if kind:
+        raise ValueError(_UNSLOTH_MESSAGES[kind])
 
 
 def is_dory_checkpoint(model_name, **hub_kwargs) -> bool:
-    """Whether the checkpoint's ``config.json`` says it is a Dory model.
+    """Whether the checkpoint's ``config.json`` says it is a Dory or Dory2 model."""
+    return dory_checkpoint_type(model_name, **hub_kwargs) is not None
+
+
+def dory_checkpoint_type(model_name, **hub_kwargs):
+    """``"dory"`` or ``"dory2"`` when the checkpoint's ``config.json`` says so, else None.
 
     Reads ``config.json`` as plain JSON (local folder, or the Hub file with
     ``hub_kwargs`` such as revision/token), so no repository code runs. An unreadable
@@ -47,5 +60,5 @@ def is_dory_checkpoint(model_name, **hub_kwargs) -> bool:
         data.get("model_type"),
         text_config.get("model_type") if isinstance(text_config, dict) else None,
     }
-    return "dory" in types
+    return next((kind for kind in ("dory", "dory2") if kind in types), None)
 
