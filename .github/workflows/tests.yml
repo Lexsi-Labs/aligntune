@@ -84,6 +84,10 @@ jobs:
             tests/test_unsloth_gradient_checkpointing.py \
             tests/test_check_licences.py \
             tests/test_distillation_trl115.py \
+            tests/test_dory2_loop_guards.py \
+            tests/test_dory2_model.py \
+            tests/test_dory2_pipeline.py \
+            tests/test_dory2_registration.py \
             tests/test_embedding_datasets.py \
             tests/test_embedding_distill.py \
             tests/test_embedding_eval_export.py \

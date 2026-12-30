@@ -253,6 +253,7 @@ HF_HOME/
 # Small data files that ship with the code
 !/examples/data/embedding/*.jsonl
 !/src/aligntune/eval/probes/*.jsonl
+!/tests/fixtures/dory2_4b_tensor_shapes.json
 
 # Unsloth specific
 unsloth_compiled_cache/
