@@ -96,3 +96,62 @@ def test_incompatibility_check_passes_the_models_revision_and_auth_on(config_cal
     reason = f._unsloth_incompatibility(f.TrainingType.RL, config, "org/model", False)
     assert reason and "gradient checkpointing" in reason
     assert config_calls == [("org/model", {"trust_remote_code": False, "revision": "b" * 40, "token": "hf_x"})]
+
+
+@pytest.fixture
+def tokenizer_precheck(monkeypatch, tmp_path):
+    """Make `_unsloth_refuses_tokenizer` reach its tokenizer load: a stand-in unsloth_zoo, and a recording AutoTokenizer."""
+    import importlib.util
+
+    pytest.importorskip("trl")
+    from aligntune.core import backend_factory as f
+
+    (tmp_path / "pad_token.py").write_text('def fix_pad_token(tokenizer, allow_add):\n    return {"reason": "no pad", "changed": False}\n')
+    real_find_spec = importlib.util.find_spec
+    monkeypatch.setattr(
+        importlib.util,
+        "find_spec",
+        lambda name, *a: SimpleNamespace(submodule_search_locations=[str(tmp_path)]) if name == "unsloth_zoo" else real_find_spec(name, *a),
+    )
+    monkeypatch.setattr(f, "_unsloth_could_run", lambda: True)
+    calls = []
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", lambda path, **kw: calls.append((path, kw)) or object())
+    return f, calls
+
+
+def test_tokenizer_precheck_forwards_revision_and_auth_to_the_tokenizer_read(tokenizer_precheck):
+    f, calls = tokenizer_precheck
+    assert f._unsloth_refuses_tokenizer("org/model", True, revision="a" * 40, token="hf_x")
+    assert calls == [("org/model", {"trust_remote_code": True, "revision": "a" * 40, "token": "hf_x"})]
+
+
+def _incompatibility(f, monkeypatch, model_name, tokenizer_name, trust_remote_code):
+    monkeypatch.setattr(f, "is_dory_checkpoint", lambda *a, **k: False)
+    monkeypatch.setattr(f, "_cannot_checkpoint", lambda *a, **k: False)
+    model = SimpleNamespace(name_or_path=model_name, model_init_kwargs={"revision": "b" * 40, "token": "hf_x"})
+    config = SimpleNamespace(model=model, train=SimpleNamespace())
+    return f._unsloth_incompatibility(f.TrainingType.RL, config, tokenizer_name, trust_remote_code)
+
+
+def test_tokenizer_of_the_model_repository_is_read_at_the_models_revision(tokenizer_precheck, monkeypatch):
+    f, calls = tokenizer_precheck
+    assert _incompatibility(f, monkeypatch, "org/model", "org/model", True)
+    assert calls == [("org/model", {"trust_remote_code": True, "revision": "b" * 40, "token": "hf_x"})]
+
+
+def test_separate_tokenizer_repository_gets_neither_the_models_revision_nor_repository_code(tokenizer_precheck, monkeypatch):
+    f, calls = tokenizer_precheck
+    assert _incompatibility(f, monkeypatch, "org/model", "org/tokenizer", True)
+    assert calls == [("org/tokenizer", {"trust_remote_code": False})]
+
+
+def test_separate_tokenizer_repository_that_needs_repository_code_is_cannot_tell(tokenizer_precheck, monkeypatch):
+    f, calls = tokenizer_precheck
+
+    def needs_repository_code(path, **kw):
+        if not kw["trust_remote_code"]:
+            raise ValueError("needs trust_remote_code")
+        return object()
+
+    monkeypatch.setattr(transformers.AutoTokenizer, "from_pretrained", needs_repository_code)
+    assert _incompatibility(f, monkeypatch, "org/model", "org/tokenizer", True) is None

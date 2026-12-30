@@ -383,7 +383,7 @@ def _unsloth_could_run() -> bool:
     return importlib.util.find_spec("unsloth") is not None and torch.cuda.is_available()
 
 
-def _unsloth_refuses_tokenizer(name_or_path, trust_remote_code=False) -> bool:
+def _unsloth_refuses_tokenizer(name_or_path, trust_remote_code=False, **hub_kwargs) -> bool:
     """True when Unsloth would stop on this tokenizer with "Could not find a valid pad token".
 
     Unsloth needs a pad token distinct from eos. When the tokenizer has none and
@@ -391,7 +391,8 @@ def _unsloth_refuses_tokenizer(name_or_path, trust_remote_code=False) -> bool:
     temporary one and raises. This asks Unsloth's own check (``fix_pad_token``
     with ``allow_add=False``, which only reports). ``pad_token.py`` is loaded by
     path: importing the ``unsloth_zoo`` package patches TRL, and so does probing
-    Unsloth's availability, so this runs before either.
+    Unsloth's availability, so this runs before either. ``hub_kwargs`` (``revision``, ``token``)
+    are passed to the tokenizer load.
     """
     if not name_or_path or not _unsloth_could_run():
         return False
@@ -405,7 +406,7 @@ def _unsloth_refuses_tokenizer(name_or_path, trust_remote_code=False) -> bool:
         spec = importlib.util.spec_from_file_location("_aligntune_unsloth_pad_token", path)
         pad_token = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(pad_token)
-        tokenizer = AutoTokenizer.from_pretrained(name_or_path, trust_remote_code=trust_remote_code)
+        tokenizer = AutoTokenizer.from_pretrained(name_or_path, trust_remote_code=trust_remote_code, **hub_kwargs)
         result = pad_token.fix_pad_token(tokenizer, allow_add=False)
     except Exception as e:  # can't tell: leave the choice to get_recommended_backend
         logger.debug(f"Unsloth pad-token pre-check skipped for {name_or_path}: {e}")
@@ -454,7 +455,13 @@ def _unsloth_incompatibility(training_type, config, name_or_path, trust_remote_c
         task = config.dataset.task_type
         if task not in (TaskType.SFT, TaskType.PRETRAINING, TaskType.INSTRUCTION_FOLLOWING):
             return f"the Unsloth backend has no trainer of its own for task_type '{task.value}'"
-    if _unsloth_refuses_tokenizer(name_or_path, trust_remote_code):
+    # The model's revision and auth setting belong to the model's repository only (as in model_loader): a
+    # separate tokenizer repository has no pin of its own here, so it is read without repository code.
+    if not model_name or name_or_path == model_name:
+        refuses = _unsloth_refuses_tokenizer(name_or_path, trust_remote_code, **hub_kwargs)
+    else:
+        refuses = _unsloth_refuses_tokenizer(name_or_path, False)
+    if refuses:
         return f"Unsloth has no usable pad token for {name_or_path}"
     checked = model_name or name_or_path  # the model, not a separate tokenizer repository
     if _cannot_checkpoint(checked, trust_remote_code, **hub_kwargs):
