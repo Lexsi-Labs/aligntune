@@ -521,7 +521,7 @@ PEFT 0.22.0 and flash-linear-attention 0.6.2. Each is one run with one seed.
 | Run | Result |
 |---|---|
 | Load | 4,116,202,816 parameters, 7.67 GiB in bf16, loaded through `AutoModelForCausalLM` with no repository code. At depths 1, 2 and 4 the model answers "17 times 23" with 491, 391 and 391 (391 is right). |
-| LoRA SFT, 8 steps, batch 4, 512 tokens, gradient checkpointing | Depth 1: 2.5 s/step, peak 15.9 GiB, loss 2.08 to 1.55. Depth 4: 5.3 s/step, peak 27.0 GiB, loss 2.01 to 1.53. Depth sampled from 1 to 4: 4.3 s/step, peak 26.1 GiB. 116 modules adapted (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `out_proj`), none on a loop module. |
+| LoRA SFT, 8 steps, batch 4, 512 tokens, without gradient checkpointing (turning it on lowers the peak) | Depth 1: 2.5 s/step, peak 15.9 GiB, loss 2.08 to 1.55. Depth 4: 5.3 s/step, peak 27.0 GiB, loss 2.01 to 1.53. Depth sampled from 1 to 4: 4.3 s/step, peak 26.1 GiB. 116 modules adapted (`q_proj`, `k_proj`, `v_proj`, `o_proj`, `out_proj`), none on a loop module. |
 | 4-bit QLoRA, 4 steps | Weights 5.3 GiB, peak 6.8 GiB. The 231 mixer linears are 4-bit. The loop modules (235 linears) and `lm_head` stay unquantized; they are float32 after PEFT's 4-bit preparation, not bf16. |
 | DPO, 8 steps, depth 2 | Runs and writes the loop card (depth 2). The loss stays at 0.69 over these 8 steps, which is too short to show training. |
 | GRPO, 4 steps, Hugging Face generation | Runs; mean reward per step 0.125, 0.5, 0.0, 0.625. Too short to show learning. |
@@ -543,7 +543,7 @@ the depth sampled from 1 to 4 and saved at depth 3:
 
 The short SFT lowered accuracy at every depth, so the depth gain in the adapter row is the one the base model already has.
 The adapter decodes more slowly because the LoRA is not merged in these runs. The 40 training steps took 1.7 minutes at a
-peak of 18.3 GiB (batch 2, gradient accumulation 2). Reloading the adapter with its loop card restores depth 3 (a fresh
+peak of 18.3 GiB (batch 2, gradient accumulation 2) in the run saved here, which ran without gradient checkpointing; a later run of the same notebook with it on peaked at 8.9 GiB. Reloading the adapter with its loop card restores depth 3 (a fresh
 load is at the checkpoint's depth 4) and the greedy output matches the in-memory model on 5 of 5 prompts. The merged model
 records depth 3; its bf16 greedy output differs from the adapter's on 1 of 5 prompts, and in fp32 with the PyTorch kernel all
 5 are identical, which fits bf16 rounding in the merge. Recipe:
