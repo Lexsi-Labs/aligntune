@@ -194,6 +194,8 @@ class Dory2Model(nn.Module):
         if inputs_embeds is None:
             inputs_embeds = self.embed_tokens(input_ids)
         rows, new_tokens = inputs_embeds.shape[:2]
+        if use_cache is None:
+            use_cache = cache is not None  # a cache that is passed in is used, as in Hugging Face models
         if use_cache and cache is None:
             cache = Dory2Cache()
         if not use_cache:
@@ -455,9 +457,16 @@ class Dory2ForCausalLM(Dory2PreTrainedModel, GenerationMixin):
         logits = self.lm_head(kept)
         loss = None
         if labels is not None:
+            targets = labels.reshape(logits.shape[:-1])[..., 1:].clone()
+            documents = kwargs.get("_packed_seq_ids")
+            if documents is None:
+                documents = _packed_ids_from_positions(position_ids, attention_mask, targets.shape[-1] + 1)
+            if documents is not None and documents.shape == labels.shape:
+                # The first token of a packed document is not a target of the last token of the one before it.
+                targets[documents[..., 1:] != documents[..., :-1]] = -100
             loss = F.cross_entropy(
                 logits[..., :-1, :].float().reshape(-1, logits.shape[-1]),
-                labels.reshape(logits.shape[:-1])[..., 1:].reshape(-1),
+                targets.reshape(-1),
                 ignore_index=-100,
             )
         return CausalLMOutputWithPast(

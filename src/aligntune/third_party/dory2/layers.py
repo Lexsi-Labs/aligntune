@@ -577,9 +577,10 @@ def _varlen_sdpa(
     for start, end in zip(bounds[:-1], bounds[1:]):
         if end == start:
             continue
-        q, k, v = (t[start:end].transpose(0, 1) for t in (query, key, value))
+        # Keep a batch dimension of 1: PyTorch's fused CUDA kernels take 4-dimensional inputs only.
+        q, k, v = (t[start:end].transpose(0, 1).unsqueeze(0) for t in (query, key, value))
         output = F.scaled_dot_product_attention(q, k, v, is_causal=True, scale=scale, enable_gqa=True)
-        outputs.append(output.transpose(0, 1))
+        outputs.append(output.squeeze(0).transpose(0, 1))
     return torch.cat(outputs) if outputs else torch.empty_like(query)
 
 

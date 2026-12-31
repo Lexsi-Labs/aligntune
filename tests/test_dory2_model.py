@@ -280,3 +280,42 @@ def test_trainer_is_told_the_loss_is_not_scaled_and_assisted_generation_is_refus
     assert model._is_stateful is True
     with pytest.raises(ValueError, match="stateful"):
         model.generate(_ids(1, 4), assistant_model=tiny_dory2(), max_new_tokens=3)
+
+
+def test_packed_loss_equals_the_loss_of_the_documents_scored_separately():
+    model = tiny_dory2().eval()
+    doc_a, doc_b, ids, positions = _packed_pair()
+    with torch.no_grad():
+        packed = model(input_ids=ids, labels=ids, position_ids=positions, use_cache=False).loss
+        loss_a = model(input_ids=doc_a, labels=doc_a, use_cache=False).loss
+        loss_b = model(input_ids=doc_b, labels=doc_b, use_cache=False).loss
+    separate = (4 * loss_a + 3 * loss_b) / 7  # 4 and 3 targets
+    assert torch.allclose(packed, separate, atol=1e-5)
+
+
+def test_a_cache_passed_in_is_used_when_use_cache_is_not_given():
+    model = tiny_dory2().eval()
+    ids = _ids(1, 6)
+    with torch.no_grad():
+        full = model(input_ids=ids, use_cache=False).logits[:, -1]
+        prefix = model(input_ids=ids[:, :-1], use_cache=True)
+        step = model(input_ids=ids[:, -1:], cache=prefix.cache).logits[:, -1]
+        alias = model(input_ids=ids[:, -1:], past_key_values=model(input_ids=ids[:, :-1], use_cache=True).cache).logits[:, -1]
+    assert torch.allclose(step, full, atol=1e-4)
+    assert torch.allclose(alias, full, atol=1e-4)
+
+
+def test_per_document_attention_matches_a_loop_over_documents_and_keeps_the_input_shape():
+    from aligntune.third_party.dory2 import layers
+
+    torch.manual_seed(0)
+    q = torch.randn(9, 4, 8)
+    k, v = torch.randn(9, 2, 8), torch.randn(9, 2, 8)
+    out = layers._varlen_sdpa(q, k, v, [0, 5, 9], 8 ** -0.5)
+    assert out.shape == q.shape
+    for start, end in ((0, 5), (5, 9)):
+        ref = torch.nn.functional.scaled_dot_product_attention(
+            q[start:end].transpose(0, 1)[None], k[start:end].transpose(0, 1)[None], v[start:end].transpose(0, 1)[None],
+            is_causal=True, scale=8 ** -0.5, enable_gqa=True,
+        )[0].transpose(0, 1)
+        assert torch.allclose(out[start:end], ref, atol=1e-6)
