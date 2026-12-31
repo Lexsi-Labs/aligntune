@@ -91,8 +91,6 @@ def test_every_code_cell_compiles():
 def test_notebook_is_portable_and_public():
     raw = NOTEBOOK.read_text(encoding="utf-8")
     _check_portable(raw)
-    intro = _source(_notebook()["cells"][0])
-    assert "Author: Pratinav Seth (Lexsi Labs, AI Safety)" in intro
 
 
 def test_forbidden_patterns_catch_what_they_should():

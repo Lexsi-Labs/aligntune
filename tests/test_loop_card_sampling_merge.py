@@ -48,7 +48,7 @@ def run(tmp_path_factory):
     data.write_text("".join(json.dumps({"text": "row %d " % i + "ab" * (i % 9)}) + "\n" for i in range(16)))
     cfg = {
         "model": {"name_or_path": str(tmp / "base"), "max_seq_length": 32, "precision": "fp32",
-                  "device_map": "cpu", "lora_r": 4, "lora_target_modules": ["q_proj", "v_proj"],
+                  "device_map": "cpu", "use_peft": True, "lora_r": 4, "lora_target_modules": ["q_proj", "v_proj"],
                   "loop": {"num_passes": 4, "sampling": SAMPLING}},
         "dataset": {"name": str(data), "task_type": "pretraining"},
         "train": {"per_device_batch_size": 4, "learning_rate": 1e-3},
