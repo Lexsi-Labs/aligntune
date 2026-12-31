@@ -146,7 +146,7 @@ class Dory2Model(nn.Module):
         conds = self.loop_conditions(num_loops)
         state = input_h
         for loop in range(num_loops):
-            entry = state + input_h
+            entry = state + input_h.to(state.device)  # a sharded model may place the blocks on different devices
             x = entry if loop == 0 else self.loop_seam.entry(entry, input_h, conds[loop])
             x = self._run_segment(
                 layers[n_in : n_in + n_rec], x, stream, conds[loop], loop * c.num_hidden_layers, all_hidden
@@ -155,7 +155,7 @@ class Dory2Model(nn.Module):
         if num_loops == 1 and torch.is_grad_enabled():
             # Keep the entry-head gradients present even when only one loop runs.
             touch = self.loop_seam.entry(state[:1], input_h[:1], conds[0]).sum()
-            state = state + 0.0 * touch
+            state = state + 0.0 * touch.to(state.device)
         h = self._run_segment(layers[n_in + n_rec :], state, stream, conds[num_loops], 0, all_hidden)
         return self.norm_f(h), tuple(all_hidden) if all_hidden is not None else None
 
@@ -461,6 +461,8 @@ class Dory2ForCausalLM(Dory2PreTrainedModel, GenerationMixin):
             documents = kwargs.get("_packed_seq_ids")
             if documents is None:
                 documents = _packed_ids_from_positions(position_ids, attention_mask, targets.shape[-1] + 1)
+            if documents is None and attention_mask is not None and bool((attention_mask > 1).any()):
+                documents = attention_mask[:, -labels.shape[-1] :].long()  # document ids, as the backbone reads them
             if documents is not None and documents.shape == labels.shape:
                 # The first token of a packed document is not a target of the last token of the one before it.
                 targets[documents[..., 1:] != documents[..., :-1]] = -100

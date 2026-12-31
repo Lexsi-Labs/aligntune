@@ -319,3 +319,14 @@ def test_per_document_attention_matches_a_loop_over_documents_and_keeps_the_inpu
             is_causal=True, scale=8 ** -0.5, enable_gqa=True,
         )[0].transpose(0, 1)
         assert torch.allclose(out[start:end], ref, atol=1e-6)
+
+
+def test_packed_loss_reads_document_ids_given_in_the_attention_mask():
+    model = tiny_dory2().eval()
+    doc_a, doc_b, ids, _ = _packed_pair()
+    mask = torch.tensor([[1] * 5 + [2] * 4])
+    with torch.no_grad():
+        packed = model(input_ids=ids, labels=ids, attention_mask=mask, use_cache=False).loss
+        loss_a = model(input_ids=doc_a, labels=doc_a, use_cache=False).loss
+        loss_b = model(input_ids=doc_b, labels=doc_b, use_cache=False).loss
+    assert torch.allclose(packed, (4 * loss_a + 3 * loss_b) / 7, atol=1e-5)

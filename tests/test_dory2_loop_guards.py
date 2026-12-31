@@ -323,3 +323,11 @@ def test_eval_loop_depths_sets_and_restores_the_dory2_depth():
     assert [r["depth"] for r in rows] == [1.0, 2.0, 4.0]
     assert len({round(r["mean_logit"], 6) for r in rows}) == 3
     assert get_loop_passes(model) == 3
+
+
+def test_an_unreadable_checkpoint_config_is_not_a_dory_checkpoint(tmp_path):
+    from aligntune.core.loop_refusals import dory_checkpoint_type, is_dory_checkpoint
+
+    (tmp_path / "config.json").write_text("{not json")
+    assert dory_checkpoint_type(str(tmp_path)) is None
+    assert is_dory_checkpoint(str(tmp_path)) is False

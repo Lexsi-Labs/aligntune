@@ -54,7 +54,7 @@ def dory_checkpoint_type(model_name, **hub_kwargs):
     except (OSError, ValueError) as exc:
         # ponytail: unreadable config is not checked; add a post-load check on model.config if gated Dory mirrors appear
         logger.warning("Could not read the config of %s to check for Dory: %s", model_name, exc)
-        return False
+        return None
     text_config = data.get("text_config")
     types = {
         data.get("model_type"),
