@@ -42,6 +42,7 @@ Parameter names match the Hugging Face checkpoint, so it loads without a state-d
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import torch
@@ -70,6 +71,8 @@ from .streams import (
     _scatter_rows,
     _Stream,
 )
+
+logger = logging.getLogger(__name__)
 
 __all__ = ["Dory2Cache", "Dory2ForCausalLM", "Dory2Model", "Dory2PreTrainedModel"]
 
@@ -146,7 +149,7 @@ class Dory2Model(nn.Module):
         conds = self.loop_conditions(num_loops)
         state = input_h
         for loop in range(num_loops):
-            entry = state + input_h.to(state.device)  # a sharded model may place the blocks on different devices
+            entry = state + input_h
             x = entry if loop == 0 else self.loop_seam.entry(entry, input_h, conds[loop])
             x = self._run_segment(
                 layers[n_in : n_in + n_rec], x, stream, conds[loop], loop * c.num_hidden_layers, all_hidden
@@ -155,7 +158,7 @@ class Dory2Model(nn.Module):
         if num_loops == 1 and torch.is_grad_enabled():
             # Keep the entry-head gradients present even when only one loop runs.
             touch = self.loop_seam.entry(state[:1], input_h[:1], conds[0]).sum()
-            state = state + 0.0 * touch.to(state.device)
+            state = state + 0.0 * touch
         h = self._run_segment(layers[n_in + n_rec :], state, stream, conds[num_loops], 0, all_hidden)
         return self.norm_f(h), tuple(all_hidden) if all_hidden is not None else None
 
@@ -194,8 +197,19 @@ class Dory2Model(nn.Module):
         if inputs_embeds is None:
             inputs_embeds = self.embed_tokens(input_ids)
         rows, new_tokens = inputs_embeds.shape[:2]
+        devices = {p.device for p in self.parameters() if p.device.type != "meta"}
+        if len(devices) > 1:
+            raise ValueError(
+                f"Dory2 runs the looped block on one device, but its weights are on {sorted(map(str, devices))} "
+                "(a device_map that splits the model). Load it on one device."
+            )
         if use_cache is None:
             use_cache = cache is not None  # a cache that is passed in is used, as in Hugging Face models
+        if use_cache and self.training and any(getattr(layer, "gradient_checkpointing", False) for layer in self.layers):
+            # Recomputing a checkpointed layer would write its cache entries a second time.
+            logger.warning("use_cache=True is incompatible with gradient checkpointing; setting use_cache=False.")
+            use_cache = False
+            cache = None
         if use_cache and cache is None:
             cache = Dory2Cache()
         if not use_cache:
@@ -207,6 +221,13 @@ class Dory2Model(nn.Module):
         document_ids = _document_ids(attention_mask, packed_seq_ids, rows, new_tokens, inputs_embeds.device)
         valid = document_ids > 0
         if cache is not None:
+            loops = self.config.n_recurrent_loops if num_loops is None else int(num_loops)
+            if cache.tokens > 0 and cache.num_loops != loops:
+                raise ValueError(
+                    f"the cache was filled with num_loops={cache.num_loops}; continue it with the same value, "
+                    f"not {loops}"
+                )
+            cache.num_loops = loops
             incremental = cache.tokens > 0
             key_mask = None
             if incremental:

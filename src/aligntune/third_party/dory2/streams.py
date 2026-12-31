@@ -48,6 +48,7 @@ class Dory2Cache(DynamicCache):
         self.conv_states: dict[int, torch.Tensor] = {}
         self.recurrent_states: dict[int, torch.Tensor] = {}
         self.tokens = 0
+        self.num_loops: int | None = None  # the loop count the states were built with
 
     def update(
         self, key_states: torch.Tensor, value_states: torch.Tensor, layer_idx: int, *args: Any, **kwargs: Any
@@ -180,12 +181,15 @@ def _packed_ids_from_positions(
     """
     if position_ids is None or new_tokens < 2 or position_ids.shape[-1] != new_tokens:
         return None
-    if not bool((position_ids[:, 1:] == 0).any()):
-        return None
-    ids = (position_ids == 0).long().cumsum(-1)
+    valid = torch.ones_like(position_ids, dtype=torch.bool)
     if attention_mask is not None:
-        ids = ids * (attention_mask[:, -new_tokens:] > 0).long()
-    return ids
+        if bool((attention_mask > 1).any()):
+            return None  # document ids given in the mask are explicit and win
+        valid = attention_mask[:, -new_tokens:] > 0
+    # A 0 restarts a document only when it follows a valid token (the first token of a left-padded row is not a restart).
+    if not bool(((position_ids[:, 1:] == 0) & valid[:, 1:] & valid[:, :-1]).any()):
+        return None
+    return (position_ids == 0).long().cumsum(-1) * valid.long()
 
 
 def _rows_stream(document_ids: torch.Tensor, generation: _Generation | None) -> _Stream:

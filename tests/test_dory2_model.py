@@ -330,3 +330,50 @@ def test_packed_loss_reads_document_ids_given_in_the_attention_mask():
         loss_a = model(input_ids=doc_a, labels=doc_a, use_cache=False).loss
         loss_b = model(input_ids=doc_b, labels=doc_b, use_cache=False).loss
     assert torch.allclose(packed, (4 * loss_a + 3 * loss_b) / 7, atol=1e-5)
+
+
+def test_a_model_split_over_several_devices_is_refused(monkeypatch):
+    model = tiny_dory2().eval()
+    real = list(model.model.parameters())
+    fake_devices = [torch.device("cpu"), torch.device("cuda", 0)]
+
+    class _P:
+        def __init__(self, device):
+            self.device = device
+
+    monkeypatch.setattr(type(model.model), "parameters", lambda self, *a, **k: iter([_P(d) for d in fake_devices]))
+    with pytest.raises(ValueError, match="one device"):
+        model(input_ids=_ids(1, 4), use_cache=False)
+    assert real  # the real parameters were untouched
+
+
+def test_a_cache_cannot_be_continued_with_another_loop_count():
+    model = tiny_dory2().eval()
+    ids = _ids(1, 6)
+    with torch.no_grad():
+        prefix = model(input_ids=ids[:, :-1], use_cache=True, num_loops=2)
+        with pytest.raises(ValueError, match="num_loops"):
+            model(input_ids=ids[:, -1:], cache=prefix.cache, num_loops=4)
+        same = model(input_ids=ids[:, -1:], cache=prefix.cache, num_loops=2).logits[:, -1]
+        full = model(input_ids=ids, use_cache=False, num_loops=2).logits[:, -1]
+    assert torch.allclose(same, full, atol=1e-4)
+
+
+def test_document_ids_in_a_left_padded_mask_are_not_overridden_by_positions():
+    from aligntune.third_party.dory2.streams import _packed_ids_from_positions
+
+    mask = torch.tensor([[0, 1, 1, 2, 2]])
+    positions = torch.tensor([[1, 0, 1, 2, 3]])
+    assert _packed_ids_from_positions(positions, mask, 5) is None
+    plain = torch.tensor([[0, 1, 1, 1, 1]])  # left padding with ordinary positions is not packing either
+    assert _packed_ids_from_positions(positions, plain, 5) is None
+
+
+def test_gradient_checkpointing_training_does_not_keep_a_cache(caplog):
+    model = tiny_dory2()
+    model.gradient_checkpointing_enable()
+    model.train()
+    with caplog.at_level("WARNING"):
+        out = model(input_ids=_ids(1, 5), labels=_ids(1, 5), use_cache=True)
+    assert out.cache is None and out.loss is not None
+    assert "gradient checkpointing" in caplog.text
