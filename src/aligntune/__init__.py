@@ -88,6 +88,14 @@ try:
 except Exception:
     pass
 
+# NVIDIA Dory2 (model_type "dory2") is not in transformers yet; register the vendored
+# copy so AutoConfig / AutoModelForCausalLM can load it (skipped once transformers has it).
+try:
+    from .core.hf_compat import register_dory2
+    register_dory2()
+except Exception:
+    pass
+
 # Import colored logging utilities
 try:
     from .utils.colored_logging import (

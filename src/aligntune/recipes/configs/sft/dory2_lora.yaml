@@ -1,0 +1,88 @@
+# --- How to run ---
+# LoRA fine-tune NVIDIA Dory 2.0 4B on GSM8K with a loop depth drawn per step (one 48 GB GPU)
+# From the repository root:
+#
+#   pip install "aligntune[trl,dory2]"
+#
+#   from aligntune.core.backend_factory import create_sft_trainer
+#   trainer = create_sft_trainer(
+#       config='src/aligntune/recipes/configs/sft/dory2_lora.yaml',
+#       backend='trl',
+#       output_dir='./output/dory2-lora',
+#   )
+#   trainer.train()
+#
+# The adapter is saved with aligntune_loop.json (the depth it was trained at).
+# The same settings, with a system instruction added, ran in notebooks/case_studies/loop_dory2_trl.ipynb: 40 steps in
+# 1.2 to 1.7 minutes. Peak memory was 8.9 GiB with gradient checkpointing on (as in this recipe) and 18.3 GiB with it off.
+# Backend: trl (Unsloth refuses Dory 2.0)
+# --- end ---
+
+recipe:
+  name: "dory2-lora"
+  description: "LoRA fine-tune NVIDIA Dory 2.0 4B on GSM8K with a loop depth drawn per step (one 48 GB GPU)"
+  model: "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16"
+  dataset: "openai/gsm8k"
+  task: "sft"
+  algorithm: "sft"
+  backend: "trl"
+  tags: ["dory2", "looped-models", "lora", "math"]
+  requires_auth: false
+  estimated_time: "under 2 minutes for the 40 steps on an RTX 6000 Ada (48 GB)"
+  estimated_memory: "peak about 9 GiB in training (batch 2, 512 tokens, gradient checkpointing on; 18.3 GiB with it off); 7.7 GiB of bf16 weights"
+
+config:
+  algo: sft
+  # The trainer reads the backend from this key; `recipe.backend` above is a label.
+  backend: trl
+
+  model:
+    name_or_path: "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16"
+    precision: "bf16"
+    gradient_checkpointing: true
+    max_seq_length: 512
+    use_peft: true
+    lora_r: 16
+    lora_alpha: 32
+    lora_dropout: 0.05
+    # No lora_target_modules: the Dory2 defaults apply (q_proj, k_proj, v_proj, o_proj, out_proj
+    # of the attention and GDP layers). The loop modules are never adapted.
+    loop:
+      # The depth the adapter is saved with. The checkpoint's own depth is 4.
+      num_passes: 3
+      kv_cache_mode: per_loop
+      # One depth is drawn per optimizer step.
+      sampling:
+        values: [1, 2, 3, 4]
+        probs: [0.25, 0.25, 0.25, 0.25]
+
+  datasets:
+  - name: "openai/gsm8k"
+    config_name: "main"
+    task_type: sft
+    split: "train"
+    max_samples: 160
+    column_mapping:
+      prompt: "question"
+      completion: "answer"
+
+  train:
+    max_steps: 40
+    per_device_batch_size: 2
+    gradient_accumulation_steps: 2
+    learning_rate: 1.0e-4
+    weight_decay: 0.0
+    warmup_steps: 4
+    lr_scheduler: "cosine"
+    logging_steps: 5
+    save_steps: 500
+
+  logging:
+    output_dir: "./output/dory2-lora"
+    run_name: "dory2-lora"
+    loggers: []
+
+  distributed:
+    backend: "single"
+
+  chat_template: "auto"

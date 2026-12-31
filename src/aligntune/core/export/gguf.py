@@ -31,7 +31,7 @@ LLAMA_CPP_DIR_ENV = "ALIGNTUNE_LLAMA_CPP_DIR"
 LLAMA_CPP_REPO = "https://github.com/ggml-org/llama.cpp"
 # Config model_types the llama.cpp converter is not known to support; GGUF
 # export of these fails with a clear error instead of a converter traceback.
-_GGUF_UNSUPPORTED_MODEL_TYPES = {"inkling2_loop", "inkling2_loop_text", "dory"}
+_GGUF_UNSUPPORTED_MODEL_TYPES = {"inkling2_loop", "inkling2_loop_text", "dory", "dory2"}
 
 
 def _refuse_unsupported_model_type(model_dir) -> None:

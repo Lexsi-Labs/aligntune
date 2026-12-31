@@ -15,10 +15,12 @@ from .peft.loop_targets import INKLING_MODEL_TYPES
 from .precision_handler import PrecisionHandler
 from .peft.loop_targets import config_model_type
 from .long_context.rope_config import extract_rope_parameters
-from .hf_compat import register_missing_sequence_classification
+from .hf_compat import register_dory2, register_missing_sequence_classification
 
 logger = logging.getLogger(__name__)
 
+# Model loaders below call AutoConfig/AutoModel*.from_pretrained; make dory2 checkpoints resolvable first.
+register_dory2()
 
 
 def _require_existing_local_path(ref, what: str) -> None:
@@ -193,11 +195,11 @@ def _unsloth_loop_model_type(loop_config: Any) -> Optional[str]:
     """The Inkling model_type of a config on the Unsloth path, None for a
     non-looped model. Dory and unregistered looped models are refused."""
     from .peft.loop_settings import require_registered_loop_model
-    if require_registered_loop_model(loop_config) == "dory":
-        raise ValueError(
-            "Dory's lm_head applies a per-vocab logit scale that Unsloth's fused "
-            "loss may skip; use backend='trl'."
-        )
+    registered = require_registered_loop_model(loop_config)
+    if registered in ("dory", "dory2"):
+        from .loop_refusals import DORY2_UNSLOTH_MESSAGE, DORY_UNSLOTH_MESSAGE
+
+        raise ValueError(DORY2_UNSLOTH_MESSAGE if registered == "dory2" else DORY_UNSLOTH_MESSAGE)
     for candidate in (loop_config, getattr(loop_config, "text_config", None)):
         if getattr(candidate, "model_type", None) in INKLING_MODEL_TYPES:
             return candidate.model_type

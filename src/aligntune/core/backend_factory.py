@@ -68,7 +68,7 @@ from .rl.config import (
 )
 from .sft.config import SFTConfig, ModelConfig as SFTModelConfig, DatasetConfig as SFTDatasetConfig, TrainingConfig as SFTTrainingConfig, LoggingConfig as SFTLoggingConfig, EvaluationConfig as SFTEvaluationConfig
 from .long_context.rope_config import RopeConfig
-from .loop_refusals import is_dory_checkpoint
+from .loop_refusals import dory_checkpoint_type, is_dory_checkpoint
 
 # Distillation config - optional dependency
 try:
@@ -459,7 +459,10 @@ def _unsloth_incompatibility(training_type, config, name_or_path, trust_remote_c
     init = getattr(model, "model_init_kwargs", None) or {}
     hub_kwargs = {k: init[k] for k in ("revision", "token") if init.get(k)}
     if model_name:
-        if is_dory_checkpoint(model_name, **hub_kwargs):
+        kind = dory_checkpoint_type(model_name, **hub_kwargs)
+        if kind == "dory2":
+            return f"{model_name} is a Dory2 model, a hybrid of gated delta product layers and a looped block that Unsloth does not patch"
+        if kind:
             return f"{model_name} is a Dory model, whose per-vocab logit scale Unsloth's fused loss may skip"
     if training_type == TrainingType.SFT and config is not None:
         loop = getattr(model, "loop", None) or {}
