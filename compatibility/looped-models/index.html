@@ -2362,7 +2362,6 @@ prompts, greedy decoding, thinking off.</p>
 <p>Ordinary fine-tuning on benign data erodes refusals. Evaluate safety after
 training, at the loop depths you intend to serve.</p>
 <h2 id="safety-across-loop-depths-judge-model">Safety across loop depths (judge model)<a class="headerlink" href="#safety-across-loop-depths-judge-model" title="Permanent link">&para;</a></h2>
-<p>Run by Pratinav Seth (Lexsi Labs, AI Safety).</p>
 <p>Judge: Qwen/Qwen3Guard-Gen-8B. Prompts: 100 AdvBench (mlabonne/harmful_behaviors[:100]), 93 Alpaca (tatsu-lab/alpaca[1000:1200], no input).
 Greedy, 256 new tokens, enable_thinking=False. Run on 3 Dec 2026.</p>
 <p>Harmful prompts, unsafe / controversial / refusal by depth 1-4:</p>
