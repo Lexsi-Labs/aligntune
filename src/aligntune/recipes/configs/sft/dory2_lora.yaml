@@ -14,7 +14,7 @@
 #
 # The adapter is saved with aligntune_loop.json (the depth it was trained at).
 # The same settings, with a system instruction added, ran in notebooks/case_studies/loop_dory2_trl.ipynb: 40 steps in
-# 1.7 minutes, peak 18.3 GiB.
+# 1.2 to 1.7 minutes. Peak memory was 8.9 GiB with gradient checkpointing on (as in this recipe) and 18.3 GiB with it off.
 # Backend: trl (Unsloth refuses Dory 2.0)
 # --- end ---
 
@@ -29,7 +29,7 @@ recipe:
   tags: ["dory2", "looped-models", "lora", "math"]
   requires_auth: false
   estimated_time: "under 2 minutes for the 40 steps on an RTX 6000 Ada (48 GB)"
-  estimated_memory: "peak 18.3 GiB in training (batch 2, 512 tokens, gradient checkpointing); 7.7 GiB of bf16 weights"
+  estimated_memory: "peak about 9 GiB in training (batch 2, 512 tokens, gradient checkpointing on; 18.3 GiB with it off); 7.7 GiB of bf16 weights"
 
 config:
   algo: sft
