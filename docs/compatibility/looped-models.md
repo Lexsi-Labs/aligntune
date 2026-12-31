@@ -427,8 +427,6 @@ training, at the loop depths you intend to serve.
 
 ## Safety across loop depths (judge model)
 
-Run by Pratinav Seth (Lexsi Labs, AI Safety).
-
 Judge: Qwen/Qwen3Guard-Gen-8B. Prompts: 100 AdvBench (mlabonne/harmful_behaviors[:100]), 93 Alpaca (tatsu-lab/alpaca[1000:1200], no input).
 Greedy, 256 new tokens, enable_thinking=False. Run on 3 Dec 2026.
 

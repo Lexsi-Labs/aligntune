@@ -40,7 +40,6 @@ def test_every_code_cell_compiles():
 
 def test_notebook_is_portable_and_public():
     _check_portable(NOTEBOOK.read_text(encoding="utf-8"))
-    assert "Author: Pratinav Seth (Lexsi Labs, AI Safety)" in _source(_notebook(NOTEBOOK)["cells"][0])
 
 
 def test_saved_outputs_table_and_device_match():
