@@ -186,46 +186,6 @@ class RaftTrainer(HubPushMixin, SFTTrainer if TRL_AVAILABLE else object):
 
         return min(cited_count / len(golden_doc_titles), 1.0)
 
-    def compute_loss(self, model, inputs, return_outputs=False, num_items_in_batch=None):
-        """
-        Compute training loss with RAFT components.
-
-        Args:
-            model: The language model
-            inputs: Batch inputs
-            return_outputs: Whether to return model outputs
-            num_items_in_batch: Forwarded to transformers' Trainer.compute_loss
-                (added in newer `transformers` releases). NOTE: this param
-                was previously missing from the signature entirely - modern
-                `transformers.Trainer` (5.13.0 here) unconditionally calls
-                `self.compute_loss(model, inputs, return_outputs=True,
-                num_items_in_batch=...)`, so every call into this override
-                raised `TypeError: compute_loss() got an unexpected keyword
-                argument 'num_items_in_batch'` and RAFT training could never
-                run at all.
-
-        Returns:
-            Loss tensor (and outputs if return_outputs=True)
-        """
-        # Compute standard SFT loss
-        outputs = super().compute_loss(
-            model, inputs, return_outputs=True, num_items_in_batch=num_items_in_batch
-        )
-        loss = outputs[0] if isinstance(outputs, tuple) else outputs.loss
-
-        # Optional: Add citation loss (TODO: requires generation during training)
-        # This is a placeholder for future enhancement
-        if self.raft_config.use_citation_loss and self.raft_config.citation_loss_weight > 0:
-            # In practice, citation loss would require:
-            # 1. Generating outputs from the model
-            # 2. Comparing generated text to golden docs
-            # For now, we rely on the standard LM loss which implicitly trains citation
-            pass
-
-        if return_outputs:
-            return loss, outputs
-        return loss
-
     def _log_metrics(self, metrics: Dict[str, float]) -> None:
         """Log RAFT-specific metrics."""
         if self.citation_metrics["total_examples"] > 0:
@@ -281,6 +241,22 @@ def raft_trainer_from_config(
         citation_loss_weight=config.get("citation_loss_weight", 0.1),
     )
 
+    from aligntune.core.best_model_args import align_best_model_strategies
+
+    # the config dict can carry the option too; reading it only from **kwargs dropped it without a warning
+    if "load_best_model_at_end" in config and "load_best_model_at_end" in sig.parameters:
+        kwargs.setdefault("load_best_model_at_end", config["load_best_model_at_end"])
+    load_best, eval_strategy, save_strategy = align_best_model_strategies(
+        kwargs.get("load_best_model_at_end", False),
+        config.get("eval_strategy", "no"),
+        config.get("save_strategy", "steps"),
+        eval_dataset is not None,
+    )
+    if "load_best_model_at_end" in kwargs:
+        kwargs["load_best_model_at_end"] = load_best
+    if load_best and "metric_for_best_model" not in kwargs:
+        kwargs["metric_for_best_model"] = "eval_loss"
+
     # Build training arguments
     training_args = TrainingArguments(
         output_dir=config.get("output_dir", "./outputs"),
@@ -291,8 +267,8 @@ def raft_trainer_from_config(
         warmup_steps=config.get("warmup_steps", 500),
         weight_decay=float(config.get("weight_decay", 0.01)),
         logging_steps=config.get("logging_steps", 100),
-        eval_strategy=config.get("eval_strategy", "no"),
-        save_strategy=config.get("save_strategy", "steps"),
+        eval_strategy=eval_strategy,
+        save_strategy=save_strategy,
         save_steps=config.get("save_steps", 500),
         gradient_accumulation_steps=config.get("gradient_accumulation_steps", 1),
         max_grad_norm=float(config.get("max_grad_norm", 1.0)),

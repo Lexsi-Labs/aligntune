@@ -36,7 +36,7 @@ Rows marked ⚠️ call out fields whose effective default or valid values depen
 | `name_or_path` | str | **Required** | HuggingFace model name or local path |
 | `precision` | PrecisionType | `auto` | Model precision (`bf16`, `fp16`, `fp32`, `auto`) |
 | `quantization` | Dict | `{}` | Quantization config (e.g., `{"load_in_4bit": True}`) |
-| `attn_implementation` | str | `"auto"` | Attention implementation (`auto`, `flash_attention_2`, `sdpa`) |
+| `attn_implementation` | str | `"auto"` | Attention implementation (`auto`, `flash_attention_2`, `sdpa`); `flash_attention_2` falls back to `sdpa` with a warning when flash-attn is not usable |
 | `gradient_checkpointing` | bool | `True` | Enable gradient checkpointing for memory efficiency |
 | `max_memory` | Dict | `None` | Max memory per device (e.g., `{"0": "20GB"}`) |
 | `device_map` | str/Dict | `"auto"` | Device mapping strategy |
@@ -226,7 +226,7 @@ processed `DatasetDict` to the trainer.
 | `reward_model_source` | RewardModelSourceConfig | `None` | Reward model source configuration |
 | `precision` | PrecisionType | `AUTO` | Model precision, `"auto"` resolves per-GPU via `PrecisionHandler.get_training_args_precision()`, which checks `torch.cuda.is_bf16_supported()` and falls back to `fp16` on non-Ampere GPUs (T4, V100, etc.) |
 | `quantization` | Dict | `{}` | Quantization config |
-| `attn_implementation` | str | `"auto"` | Attention implementation |
+| `attn_implementation` | str | `"auto"` | Attention implementation; `flash_attention_2` falls back to `sdpa` with a warning when flash-attn is not usable |
 | `gradient_checkpointing` | bool | `False` | Enable gradient checkpointing |
 | `max_memory` | Dict | `None` | Max memory per device |
 | `device_map` | str/Dict | `None` | Device mapping |
@@ -291,7 +291,7 @@ processed `DatasetDict` to the trainer.
 | `learning_rate` | float | `1e-5` | Learning rate |
 | `max_grad_norm` | float | `1.0` | Max gradient norm |
 | `weight_decay` | float | `0.01` | Weight decay |
-| `use_cache` | bool | `True` | Enable model key/value cache when supported by the trainer |
+| `use_cache` | bool | `False` | Enable model key/value cache when supported by the trainer |
 | `optimizer` | str | `"adamw_torch"` | Optimizer type |
 | `lr_scheduler` | str | `"cosine"` | LR scheduler type |
 | `warmup_steps` | int | `0` | Warmup steps |
@@ -347,7 +347,7 @@ processed `DatasetDict` to the trainer.
 | `save_strategy` | str | `"steps"` | Save strategy |
 | `save_total_limit` | int | `None` | Max checkpoints to keep |
 | `load_best_model_at_end` | bool | `False` | Load best model at end |
-| `metric_for_best_model` | str | `None` | Best model metric |
+| `metric_for_best_model` | str | `None` | Best model metric; defaults to `eval_loss` when `load_best_model_at_end` is on (with evaluation off, `load_best_model_at_end` is turned off with a warning) |
 | `greater_is_better` | bool | `False` | Whether higher is better |
 | `logging_steps` | int | `10` | Logging steps |
 | `logging_strategy` | str | `"steps"` | Logging strategy |
@@ -811,7 +811,7 @@ Config: `trl.experimental.sdft.SDFTConfig`: its own experimental trainer, not `S
 |---|---|---|---|
 | `teacher_model_kind` | str | `"base"` | `"base"` = frozen base checkpoint as teacher; `"live"`/`"ema"` = EMA of current student |
 | `distillation_mode` | str | `"topk_logits"` | One of `"sampled_token"`, `"topk_logits"`, `"full_logits"` |
-| `distillation_alpha` | float | `0.5` | Weight blending CE loss vs. distillation loss |
+| `distillation_alpha` | float | `0.5` | Weight blending CE loss vs. distillation loss; `sampled_token` mode uses 1.0 |
 | `distillation_topk` | int | `5` (via config-backfill from `train.distillation_topk`) | Number of teacher logits retained for `topk_logits` mode |
 | `teacher_update_rate` | float | `0.05` | EMA teacher update rate for live/EMA teacher modes |
 | `teacher_sync_steps` | int | `1` | Optimizer-step interval for synchronizing the live/EMA teacher |
@@ -856,7 +856,7 @@ Config: `RaftTrainerConfig`, subclassing `trl.SFTTrainer` directly. ⚠️ **Not
 | `include_doc_ids_in_output` | bool | `False` | Whether answers are expected to contain `[DOC X]` citations |
 | `track_citation_quality` | bool | `True` | Enables a string-matching citation-quality metric |
 
-`create_raft_trainer()` also accepts standard `TrainingArguments`/`SFTConfig`-style kwargs (`num_epochs`, `batch_size`, `learning_rate`, `warmup_steps`, `weight_decay`, `logging_steps`, `eval_strategy`, `save_strategy`, `save_steps`, `gradient_accumulation_steps`, `max_grad_norm`).
+`create_raft_trainer()` also accepts standard `TrainingArguments`/`SFTConfig`-style kwargs (`num_epochs`, `batch_size`, `learning_rate`, `warmup_steps`, `weight_decay`, `logging_steps`, `eval_strategy`, `save_strategy`, `save_steps`, `gradient_accumulation_steps`, `max_grad_norm`). `backend="auto"` is accepted and means TRL.
 
 LoRA: `backend="trl"` fine-tunes every weight and puts no adapter on the model, so it raises on any LoRA option (`lora_r`/`rank`, `lora_alpha`, `lora_dropout`, `use_rslora`, `use_dora`, `init_lora_weights`, `lora_target_modules`, `use_lora=True`). `backend="unsloth"` attaches LoRA (`use_lora=True` by default) with `lora_r` (16), `lora_alpha` (32), `lora_dropout` (0.0), `use_rslora` and `lora_target_modules`; it raises on `use_dora` and `init_lora_weights`, which it cannot apply. Two names of one option with different values raise before the model loads.
 

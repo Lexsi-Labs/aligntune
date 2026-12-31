@@ -132,8 +132,7 @@ class TRLSDFTTrainer(DistillTrainerBase):
             **self._precision_kwargs(),
             # SDFT-specific
             teacher_model_kind=self.config.model.teacher_model_kind or "base",
-            distillation_mode=self.config.train.distillation_mode or "topk_logits",  # topk_logits, full_logits, sampled_token
-            distillation_alpha=self.config.train.distillation_alpha,
+            **self._resolve_distillation_mode_and_alpha(),
             # SDFT generation parameters
             num_generations=self.config.train.num_generations if hasattr(self.config.train, 'num_generations') else 8,
             max_completion_length=self.config.train.max_completion_length if hasattr(self.config.train, 'max_completion_length') else 256,

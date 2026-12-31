@@ -14,7 +14,7 @@ from pydantic import BaseModel
 from typing_extensions import Literal
 
 from mergekit.architecture import arch_info_for_config
-from mergekit.common import ModelPath, ModelReference, get_config_value
+from mergekit.common import ModelPath, ModelReference, get_config_value, nested_vocab_key
 from mergekit.graph import Task
 
 LOG = logging.getLogger(__name__)
@@ -31,7 +31,7 @@ def get_vocab_size(model_path: ModelPath, trust_remote_code: bool) -> Optional[i
         key = "vocab_size"
         if arch_info is not None:
             key = arch_info.vocab_size_config_key or "vocab_size"
-        return get_config_value(cfg, key)
+        return get_config_value(cfg, nested_vocab_key(cfg, key))
     except Exception as e:
         LOG.warning(f"Unable to get vocab size for {model_path}", exc_info=e)
 

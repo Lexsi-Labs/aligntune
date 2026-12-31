@@ -171,6 +171,9 @@ class TRLDPOTrainer(TrainerBase):
                 warmup_steps=optim_scheduler['warmup_steps'] if optim_scheduler['warmup_ratio'] is None else optim_scheduler['warmup_ratio'],
                 optim=optim_scheduler['optimizer_type'],
                 logging_steps=self._get_config_value(self.config.train, 'logging_steps', default=10),
+                # Without this DPO reported to no logger (nothing reached MLflow or the other trackers).
+                # loggers first: logging.report_to is the string "none" by default, which is truthy.
+                report_to=(list(self.config.logging.loggers or []) or self._get_config_value(self.config.logging, 'report_to', default='none')),
                 eval_steps=self._get_config_value(self.config.train, 'eval_steps', 'eval_interval', default=100),
                 save_steps=self._get_config_value(self.config.train, 'save_steps', 'save_interval', default=100),
                 seed=self._get_config_value(self.config, 'seed', default=42),

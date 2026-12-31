@@ -10,6 +10,9 @@ with the installed trl.
 
 import dataclasses
 import inspect
+import logging
+
+logger = logging.getLogger(__name__)
 
 # trl 1.7.1 defaults for fields whose defaults changed in later trl
 # (max_completion_length 256 -> 512 and use_bias_correction_kl False -> True
@@ -44,6 +47,16 @@ def parent_dapo_rescales(trainer_cls) -> bool:
     )
 
 
+def _config_field_names(config_cls) -> set:
+    try:
+        return {f.name for f in dataclasses.fields(config_cls)}
+    except TypeError:
+        try:
+            return set(inspect.signature(config_cls.__init__).parameters)
+        except (TypeError, ValueError):
+            return set()
+
+
 def legacy_defaults(config_cls, given_kwargs) -> dict:
     """Return the trl 1.7.1 values for changed-default fields.
 
@@ -53,18 +66,38 @@ def legacy_defaults(config_cls, given_kwargs) -> dict:
     ``Config(**kwargs, **legacy_defaults(Config, kwargs))``.
     """
     given = set(given_kwargs)
-    try:
-        field_names = {f.name for f in dataclasses.fields(config_cls)}
-    except TypeError:
-        try:
-            field_names = set(inspect.signature(config_cls.__init__).parameters)
-        except (TypeError, ValueError):
-            return {}
+    field_names = _config_field_names(config_cls)
     return {
         name: value
         for name, value in LEGACY_DEFAULTS.items()
         if name in field_names and name not in given
     }
+
+
+def chat_template_kwargs_default(config_cls, train_config) -> dict:
+    """Return ``{"chat_template_kwargs": {"enable_thinking": ...}}`` when supported.
+
+    TRL's ``GRPOTrainer`` ignores per-row ``chat_template_kwargs`` in the dataset
+    and reads ``args.chat_template_kwargs`` instead, so ``train.enable_thinking``
+    must be passed on ``GRPOConfig`` when the config class exposes that field.
+    Returns ``{}`` (and warns if thinking was asked for) when ``config_cls`` lacks
+    ``chat_template_kwargs`` (older TRL). ``train.extra_params`` is applied to the
+    config afterwards by the caller and replaces the value built here.
+    """
+    if hasattr(train_config, "get"):
+        raw = train_config.get("enable_thinking", False)
+    else:
+        raw = getattr(train_config, "enable_thinking", False)
+    enable_thinking = bool(False if raw is None else raw)
+    if "chat_template_kwargs" not in _config_field_names(config_cls):
+        if enable_thinking:
+            logger.warning(
+                "enable_thinking=True is ignored: the installed TRL's %s has no "
+                "chat_template_kwargs field. Upgrade TRL to use it.",
+                getattr(config_cls, "__name__", config_cls),
+            )
+        return {}
+    return {"chat_template_kwargs": {"enable_thinking": enable_thinking}}
 
 
 MOE_ROUTER_AUX_LOSS_COEF = 0.001  # trl 1.7.1's default

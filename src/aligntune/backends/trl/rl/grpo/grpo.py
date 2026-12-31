@@ -278,13 +278,16 @@ class TRLGRPOTrainer(TrainerBase):
             self._get_config_value(self.config.train, 'reward_weights', default=None),
         )
 
-        from aligntune.backends.trl.trl_compat import legacy_defaults, moe_aux_loss_default
+        from aligntune.backends.trl.trl_compat import (
+            chat_template_kwargs_default,
+            legacy_defaults,
+            moe_aux_loss_default,
+        )
 
         grpo_config = GRPOConfig(
             **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
             # TRL only reads this argument, so enable_thinking has to be handed over here.
-            chat_template_kwargs={"enable_thinking": bool(self._get_config_value(
-                self.config.train, 'enable_thinking', default=False))},
+            **chat_template_kwargs_default(GRPOConfig, getattr(self.config, "train", None)),
             **moe_aux_loss_default(self.model),
             output_dir=output_dir,
             num_train_epochs=num_epochs,
