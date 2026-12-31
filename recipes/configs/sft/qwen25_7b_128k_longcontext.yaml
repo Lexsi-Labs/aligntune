@@ -32,6 +32,7 @@ config:
 
   model:
     name_or_path: "Qwen/Qwen2.5-7B-Instruct"
+    use_peft: true
     precision: "bf16"
     gradient_checkpointing: true
     attn_implementation: "flash_attention_2"

@@ -109,10 +109,13 @@ def parse_config_to_unified(config_dict: Dict[str, Any], training_type: str = "r
         parsed['precision'] = model.get('precision')
         parsed['quantization'] = model.get('quantization', {})
         parsed['use_gradient_checkpointing'] = model.get('gradient_checkpointing', False)
-        parsed['use_peft'] = model.get('use_peft', True)
+        # Documented defaults differ: SFT trains full weights and uses lora_dropout 0.1,
+        # RL uses LoRA with 0.05. The factory also accepts peft_enabled and use_lora.
+        is_sft = training_type == "sft"
+        parsed['use_peft'] = model.get('use_peft', model.get('peft_enabled', model.get('use_lora', not is_sft)))
         parsed['lora_r'] = model.get('lora_r', 16)
         parsed['lora_alpha'] = model.get('lora_alpha', 32)
-        parsed['lora_dropout'] = model.get('lora_dropout', 0.05)
+        parsed['lora_dropout'] = model.get('lora_dropout', 0.1 if is_sft else 0.05)
         parsed['lora_target_modules'] = model.get('lora_target_modules')
         parsed['reward_value_model'] = model.get('reward_value_model')
         parsed['reward_model_name'] = model.get('reward_model_name')
