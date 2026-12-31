@@ -1537,6 +1537,78 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#dory-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dory 2.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Dory 2.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-has-been-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What has been run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#training" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gdp-kernels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GDP kernels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#weights-licence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Weights licence
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1866,6 +1938,78 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#dory-20" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Dory 2.0
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Dory 2.0">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#what-has-been-run" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What has been run
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#setup" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Setup
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#training" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Training
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#gdp-kernels" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        GDP kernels
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#weights-licence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Weights licence
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -1914,6 +2058,12 @@ reading new ones.</p>
 <td>SFT, DPO, ORPO and GRPO have been run on the real checkpoint. See the per-trainer table below.</td>
 </tr>
 <tr>
+<td>Dory 2.0 4B</td>
+<td><code>Dory2ForCausalLM</code>, vendored in AlignTune (transformers has no <code>dory2</code> class)</td>
+<td>1 to 4, a runtime setting. 52 sublayers: 14 input, 24 looped, 14 output.</td>
+<td>LoRA SFT, 4-bit QLoRA, DPO and GRPO have been run on the real checkpoint on one RTX 6000 Ada. See <a href="#dory-20">Dory 2.0</a>.</td>
+</tr>
+<tr>
 <td>Inkling 2 Mini</td>
 <td><code>Inkling2LoopForConditionalGeneration</code></td>
 <td>24 layers, of which layers 6–17 run 3 times.</td>
@@ -1953,13 +2103,18 @@ token.</p>
 <td>Refused before loading</td>
 </tr>
 <tr>
+<td>Dory 2.0 4B</td>
+<td>SFT (fixed or sampled depth; no Loop Dropout), DPO, GRPO</td>
+<td>Refused before loading</td>
+</tr>
+<tr>
 <td>Inkling 2 Mini</td>
 <td>Not for one 48 GB GPU: the 4-bit load cannot quantize the packed expert weights (about 47 GiB). For a bf16 load with <code>device_map="auto"</code> (part on CPU) and a short LoRA run, see <a href="#inkling-2-mini">Inkling 2 Mini</a></td>
 <td>4-bit QLoRA SFT at a fixed depth (recipe <code>inkling2_mini_qlora.yaml</code>); <code>loop.sampling</code> refused</td>
 </tr>
 </tbody>
 </table>
-<p>Worked examples: <code>loop_dory_trl.ipynb</code>, <code>loop_dory_hindi_safety.ipynb</code> and <code>loop_inkling_unsloth.ipynb</code> in
+<p>Worked examples: <code>loop_dory_trl.ipynb</code>, <code>loop_dory_grpo.ipynb</code>, <code>loop_dory2_trl.ipynb</code>, <code>loop_dory_hindi_safety.ipynb</code> and <code>loop_inkling_unsloth.ipynb</code> in
 <a href="../../notebooks/case-studies/">Case Studies</a>.</p>
 <h2 id="python-quick-start">Python quick start<a class="headerlink" href="#python-quick-start" title="Permanent link">&para;</a></h2>
 <p><code>loop=</code> on the trainer factories is the Python form of <code>model.loop</code>:</p>
@@ -2030,6 +2185,8 @@ previous depth is restored afterwards:</p>
   Response-only loss (<code>train.assistant_only_loss</code>) masks everything before
   Inkling's <code>&lt;|message_model|&gt;</code> marker. Recipe:
   <code>src/aligntune/recipes/configs/sft/inkling2_mini_qlora.yaml</code>.</li>
+<li>Dory 2.0 needs <code>pip install "aligntune[dory2]"</code> (flash-linear-attention) for CUDA: without it the
+  gated DeltaProduct layers run a slow PyTorch reference. See <a href="#dory-20">Dory 2.0</a>.</li>
 <li>Dory is refused on the Unsloth backend: Dory's lm_head applies a per-vocab
   logit scale that Unsloth's fused loss may skip; use backend='trl'.
   <code>backend="auto"</code> (the default) trains Dory on TRL with a warning, and so does
@@ -2040,14 +2197,14 @@ previous depth is restored afterwards:</p>
   <code>config.json</code> as JSON (<code>core/loop_refusals.refuse_dory_on_unsloth</code>). A
   config it cannot read is let through, and Unsloth then reports its own
   error.</li>
-<li>GGUF export refuses looped models (<code>dory</code>, <code>inkling2_loop</code>,
+<li>GGUF export refuses looped models (<code>dory</code>, <code>dory2</code>, <code>inkling2_loop</code>,
   <code>inkling2_loop_text</code>) with <code>GGUF export does not support model_type '&lt;type&gt;' yet</code>, before llama.cpp is downloaded: its converter does not support them.</li>
 <li>Inkling in 4-bit needs the loop message gates kept unquantized. AlignTune
   does this when it loads the model itself.</li>
 </ul>
 <h2 id="configuration">Configuration<a class="headerlink" href="#configuration" title="Permanent link">&para;</a></h2>
 <p>Set the loop count and the KV cache mode under <code>model.loop</code>. <code>kv_cache_mode</code>
-applies to Dory only.</p>
+applies to Dory and Dory 2.0 only, and Dory 2.0 takes <code>per_loop</code> only.</p>
 <div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="nt">model</span><span class="p">:</span>
 <a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span><span class="nt">loop</span><span class="p">:</span>
 <a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a><span class="w">    </span><span class="nt">num_passes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
@@ -2061,7 +2218,7 @@ builds itself.</p>
 <p>A model is refused at load ("unsupported looped model") when its config has a
 loop-count attribute (<code>loop_num_passes</code>, <code>n_recurrent_loops</code>) but its
 <code>model_type</code> is not one of the registered looped types (<code>dory</code>,
-<code>inkling2_loop</code>, <code>inkling2_loop_text</code>). Every loop helper keys on the
+<code>dory2</code>, <code>inkling2_loop</code>, <code>inkling2_loop_text</code>). Every loop helper keys on the
 registered type, so such a model would otherwise pass them silently. To add
 one, register it in <code>core/peft/loop_targets.py</code> with its LoRA targets and
 quantization skip-list.</p>
@@ -2137,6 +2294,15 @@ parameters and are not adapted by LoRA here.</p>
 <p>On Dory the default targets are <code>q_proj</code>, <code>k_proj</code>, <code>v_proj</code> and <code>o_proj</code>.
 <code>gate_proj</code> (and <code>all-linear</code>) means the MLP gate only; the attention gate is
 adapted only when named as <code>self_attn.gate_proj</code>.</p>
+<p>On Dory 2.0 the default targets are <code>q_proj</code>, <code>k_proj</code>, <code>v_proj</code>, <code>o_proj</code> and
+<code>out_proj</code>: the projections of the attention layers and of the gated DeltaProduct
+(GDP) layers. <code>up_proj</code> and <code>down_proj</code> mean the MLP projections
+(<code>mixer.up_proj</code>) only, and <code>all-linear</code> means every projection under <code>mixer</code>
+except the language-model head. The small loop modules (<code>loop_conditioning</code>,
+which has <code>up_proj</code> and <code>down_proj</code> of its own, <code>loop_seam</code>, <code>loop_conditioner</code>
+and <code>state_update</code>) are adapted only when named with their full path, for
+example <code>loop_conditioning.down_proj</code>; leaf names such as <code>gamma_head</code> alone
+match nothing.</p>
 <h2 id="settings-to-know">Settings to know<a class="headerlink" href="#settings-to-know" title="Permanent link">&para;</a></h2>
 <ul>
 <li>AlignTune's <code>weight_decay</code> default is 0.01. Dory's own training uses no
@@ -2488,6 +2654,221 @@ peak 28.4 GiB with gradient checkpointing on.</p>
 <p>Through Unsloth 2026.11.13 <code>FastModel</code> in 4-bit the model loads in 14.5 GiB
 (the 4-bit load took 23 min) and the loop message gates are kept; the loss on
 a short sentence is 3.93.</p>
+<h2 id="dory-20">Dory 2.0<a class="headerlink" href="#dory-20" title="Permanent link">&para;</a></h2>
+<p>NVIDIA's Dory 2.0 4B (<code>nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16</code>, <code>model_type</code>
+<code>dory2</code>) is a hybrid looped model. Of its 52 sublayers, 14 form an input block that
+runs once, 24 form a recurrent block that runs <code>n_recurrent_loops</code> times with shared
+weights, and 14 form an output block that runs once. Across them there are 23
+gated DeltaProduct (GDP) linear-attention layers, 6 grouped-query attention layers
+and 23 squared-ReLU MLPs. The loop count is a runtime setting from 1 to 4: the
+checkpoint's config says 4. Each recurrent and output layer is conditioned on the
+loop's progress and the loop budget through small modules (<code>loop_conditioning</code>,
+<code>loop_seam</code>, <code>loop_conditioner</code>, <code>state_update</code>) that start at zero.</p>
+<h3 id="what-has-been-run">What has been run<a class="headerlink" href="#what-has-been-run" title="Permanent link">&para;</a></h3>
+<p>CI checks everything on a CPU with tiny random weights (loading through the Auto classes, the loop depth, cached against
+uncached generation, LoRA training with sampled depths, merge and reload, the guards) and that a model built from the
+released <code>config.json</code> has the same 774 tensor names and shapes as the checkpoint's safetensors files. The runs below are
+on the real 4B weights, on one NVIDIA RTX 6000 Ada (48 GB) with torch 2.13.0 (CUDA 12.6), transformers 5.24.1, TRL 1.15.0,
+PEFT 0.22.0 and flash-linear-attention 0.6.2. Each is one run with one seed.</p>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Load</td>
+<td>4,116,202,816 parameters, 7.67 GiB in bf16, loaded through <code>AutoModelForCausalLM</code> with no repository code. At depths 1, 2 and 4 the model answers "17 times 23" with 491, 391 and 391 (391 is right).</td>
+</tr>
+<tr>
+<td>LoRA SFT, 8 steps, batch 4, 512 tokens, without gradient checkpointing (turning it on lowers the peak)</td>
+<td>Depth 1: 2.5 s/step, peak 15.9 GiB, loss 2.08 to 1.55. Depth 4: 5.3 s/step, peak 27.0 GiB, loss 2.01 to 1.53. Depth sampled from 1 to 4: 4.3 s/step, peak 26.1 GiB. 116 modules adapted (<code>q_proj</code>, <code>k_proj</code>, <code>v_proj</code>, <code>o_proj</code>, <code>out_proj</code>), none on a loop module.</td>
+</tr>
+<tr>
+<td>4-bit QLoRA, 4 steps</td>
+<td>Weights 5.3 GiB, peak 6.8 GiB. The 231 mixer linears are 4-bit. The loop modules (235 linears) and <code>lm_head</code> stay unquantized; they are float32 after PEFT's 4-bit preparation, not bf16.</td>
+</tr>
+<tr>
+<td>DPO, 8 steps, depth 2</td>
+<td>Runs and writes the loop card (depth 2). The loss stays at 0.69 over these 8 steps, which is too short to show training.</td>
+</tr>
+<tr>
+<td>GRPO, 4 steps, Hugging Face generation</td>
+<td>Runs; mean reward per step 0.125, 0.5, 0.0, 0.625. Too short to show learning.</td>
+</tr>
+<tr>
+<td>GDP kernels</td>
+<td>fla against the PyTorch reference, same weights, bf16, 27 tokens at depth 2: largest logit difference 0.53, mean 0.050, same top-1 token at 26 of 27 positions. A training step at batch 1 and 96 tokens took 7.7 s with fla and 14.9 s with the reference (1.9 times; 3 steps including fla's first-call compile), and peaked at 8.8 against 16.3 GiB.</td>
+</tr>
+<tr>
+<td><code>EvalConfig(loop_depths=[1, 2, 3, 4])</code></td>
+<td>Works on the real model: 24 GSM8K questions without the notebook's system instruction, accuracy 37.5, 58.3, 58.3 and 62.5%. Not comparable with the table below.</td>
+</tr>
+</tbody>
+</table>
+<p>Accuracy, speed and memory per loop depth, from <code>loop_dory2_trl.ipynb</code> (GSM8K, first 100 test questions, greedy, thinking
+off, batch 50; one standard error is about 3 to 4 points). The adapter is a LoRA SFT of 40 steps on 160 GSM8K solutions with
+the depth sampled from 1 to 4 and saved at depth 3:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>depth 1</th>
+<th>depth 2</th>
+<th>depth 3</th>
+<th>depth 4</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base, accuracy %</td>
+<td>79</td>
+<td>88</td>
+<td>89</td>
+<td>89</td>
+</tr>
+<tr>
+<td>adapter, accuracy %</td>
+<td>68</td>
+<td>80</td>
+<td>79</td>
+<td>84</td>
+</tr>
+<tr>
+<td>base, tokens/s</td>
+<td>561</td>
+<td>433</td>
+<td>337</td>
+<td>270</td>
+</tr>
+<tr>
+<td>adapter, tokens/s</td>
+<td>458</td>
+<td>288</td>
+<td>223</td>
+<td>175</td>
+</tr>
+<tr>
+<td>base, peak memory GiB</td>
+<td>10.3</td>
+<td>11.0</td>
+<td>11.7</td>
+<td>12.5</td>
+</tr>
+<tr>
+<td>adapter, peak memory GiB</td>
+<td>10.4</td>
+<td>11.1</td>
+<td>11.8</td>
+<td>12.6</td>
+</tr>
+</tbody>
+</table>
+<p>The short SFT lowered accuracy at every depth, so the depth gain in the adapter row is the one the base model already has.
+The adapter decodes more slowly because the LoRA is not merged in these runs. The 40 training steps took 1.7 minutes at a
+peak of 18.3 GiB (batch 2, gradient accumulation 2) in the run saved here, which ran without gradient checkpointing; a later run of the same notebook with it on peaked at 8.9 GiB. Reloading the adapter with its loop card restores depth 3 (a fresh
+load is at the checkpoint's depth 4) and the greedy output matches the in-memory model on 5 of 5 prompts. The merged model
+records depth 3; its bf16 greedy output differs from the adapter's on 1 of 5 prompts, and in fp32 with the PyTorch kernel all
+5 are identical, which fits bf16 rounding in the merge. Recipe:
+<code>src/aligntune/recipes/configs/sft/dory2_lora.yaml</code>; notebook: <code>notebooks/case_studies/loop_dory2_trl.ipynb</code>.</p>
+<h3 id="setup">Setup<a class="headerlink" href="#setup" title="Permanent link">&para;</a></h3>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"aligntune[dory2]"</span><span class="w">    </span><span class="c1"># adds flash-linear-attention, the GDP kernels for CUDA</span>
+</code></pre></div>
+<p>transformers (checked up to 5.27.1) has no <code>dory2</code> class and the checkpoint ships no
+modelling file, so <code>AutoModelForCausalLM</code> cannot load it and <code>trust_remote_code</code> does not
+help. AlignTune registers a copy of NVIDIA's implementation
+(<code>src/aligntune/third_party/dory2/</code>, Apache-2.0, taken from NVIDIA NeMo Automodel; every
+change is listed in its <code>PATCH_NOTES.md</code>) with <code>AutoConfig</code> and <code>AutoModelForCausalLM</code>
+when you <code>import aligntune</code>. A transformers release that has its own <code>dory2</code> takes over
+without any change on your side. No repository code is run, so no <code>trust_remote_code</code>
+and no revision pin are needed. The weights, a saved adapter and a merged model all load
+the same way:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="kn">import</span><span class="w"> </span><span class="nn">aligntune</span>                      <span class="c1"># registers dory2</span>
+<a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span>
+<a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>
+<a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+<a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a>    <span class="s2">"nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16"</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="s2">"bfloat16"</span><span class="p">,</span> <span class="n">device_map</span><span class="o">=</span><span class="s2">"cuda"</span>
+<a id="__codelineno-8-6" name="__codelineno-8-6" href="#__codelineno-8-6"></a><span class="p">)</span>
+<a id="__codelineno-8-7" name="__codelineno-8-7" href="#__codelineno-8-7"></a><span class="n">model</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">n_recurrent_loops</span> <span class="o">=</span> <span class="mi">2</span>    <span class="c1"># read at every forward; or model(ids, num_loops=2)</span>
+</code></pre></div>
+<p>A model folder that AlignTune merged and saved needs <code>import aligntune</code> before
+<code>AutoModelForCausalLM.from_pretrained</code> until transformers ships <code>dory2</code>.</p>
+<h3 id="training">Training<a class="headerlink" href="#training" title="Permanent link">&para;</a></h3>
+<p>The trainer settings are the ones of Dory 1.0 (<code>model.loop</code>, the loop card, the depth sampler,
+<code>EvalConfig(loop_depths=...)</code>). The recipe <code>src/aligntune/recipes/configs/sft/dory2_lora.yaml</code> is a LoRA SFT on GSM8K with
+the depth sampled from 1 to 4 and saved at 3; <code>notebooks/case_studies/loop_dory2_trl.ipynb</code> runs it end to end with
+evaluation at every depth. In Python:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">aligntune.core.backend_factory</span><span class="w"> </span><span class="kn">import</span> <span class="n">create_sft_trainer</span>
+<a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
+<a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">trainer</span> <span class="o">=</span> <span class="n">create_sft_trainer</span><span class="p">(</span>
+<a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">model_name</span><span class="o">=</span><span class="s2">"nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16"</span><span class="p">,</span>
+<a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">dataset_name</span><span class="o">=</span><span class="s2">"gsm8k_rows.jsonl"</span><span class="p">,</span>   <span class="c1"># rows with "prompt" and "completion"</span>
+<a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a>    <span class="n">backend</span><span class="o">=</span><span class="s2">"trl"</span><span class="p">,</span>
+<a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a>    <span class="n">output_dir</span><span class="o">=</span><span class="s2">"outputs/dory2_sft"</span><span class="p">,</span>
+<a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a>    <span class="n">max_steps</span><span class="o">=</span><span class="mi">40</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">max_seq_length</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span>
+<a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a>    <span class="n">use_peft</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">lora_r</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span> <span class="n">lora_alpha</span><span class="o">=</span><span class="mi">32</span><span class="p">,</span> <span class="n">lora_dropout</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span> <span class="n">learning_rate</span><span class="o">=</span><span class="mf">1e-4</span><span class="p">,</span> <span class="n">weight_decay</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span>
+<a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>    <span class="n">precision</span><span class="o">=</span><span class="s2">"bf16"</span><span class="p">,</span> <span class="n">bf16</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">use_gradient_checkpointing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">enable_thinking</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+<a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a>    <span class="n">loop</span><span class="o">=</span><span class="p">{</span><span class="s2">"num_passes"</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span> <span class="s2">"kv_cache_mode"</span><span class="p">:</span> <span class="s2">"per_loop"</span><span class="p">,</span>
+<a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a>          <span class="s2">"sampling"</span><span class="p">:</span> <span class="p">{</span><span class="s2">"values"</span><span class="p">:</span> <span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">],</span> <span class="s2">"probs"</span><span class="p">:</span> <span class="p">[</span><span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">,</span> <span class="mf">0.25</span><span class="p">]}},</span>
+<a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a><span class="p">)</span>
+<a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a><span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div>
+<p>Differences from Dory 1.0:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Dory 2.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LoRA targets</td>
+<td>Mixer projections, see <a href="#lora-targets">LoRA targets</a>. The loop modules are never adapted by a bare <code>up_proj</code>, <code>down_proj</code> or <code>all-linear</code>.</td>
+</tr>
+<tr>
+<td>4-bit (QLoRA)</td>
+<td><code>lm_head</code> and the loop modules (<code>loop_conditioning</code>, <code>loop_seam</code>, <code>loop_conditioner</code>, <code>state_update</code>) stay unquantized: they are small, start at zero and set how each loop behaves.</td>
+</tr>
+<tr>
+<td>KV cache</td>
+<td><code>per_loop</code> only (one cache per loop). <code>kv_cache_mode: last_loop</code> is a vLLM and llama.cpp serving mode and is refused with a message.</td>
+</tr>
+<tr>
+<td>Loop Dropout</td>
+<td><code>adapter_dropout</code> is refused: it is written for Dory 1.0's recurrent layers.</td>
+</tr>
+<tr>
+<td>Unsloth</td>
+<td>Refused before loading: Unsloth has no patched path for the GDP plus looped hybrid. Use <code>backend="trl"</code>.</td>
+</tr>
+<tr>
+<td>GGUF export</td>
+<td>Refused, like Dory 1.0.</td>
+</tr>
+<tr>
+<td>Generation</td>
+<td>Pad prompts on the left (<code>padding_side="left"</code>). Right-padded batches are fine for training and scoring.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="gdp-kernels">GDP kernels<a class="headerlink" href="#gdp-kernels" title="Permanent link">&para;</a></h3>
+<p>The GDP layers run flash-linear-attention's kernels on CUDA when <code>aligntune[dory2]</code> is
+installed, and a PyTorch reference everywhere else (CPU, and CUDA without
+flash-linear-attention, which logs one warning). The reference runs one token at a time:
+it is meant for tests and short checks, and refuses a backward pass over more than 8 GiB
+of recurrent state. Override the choice with <code>model_init_kwargs: {gdp_kernel: torch}</code>
+(or <code>fla</code>); <code>auto</code> is the default and is not written to a saved <code>config.json</code>.</p>
+<h3 id="weights-licence">Weights licence<a class="headerlink" href="#weights-licence" title="Permanent link">&para;</a></h3>
+<p>The code AlignTune bundles is Apache-2.0 (see <code>THIRD_PARTY_LICENSES.md</code>). The model
+weights are a separate work: the Hugging Face card lists the licence as "other", which is
+the OpenMDW-1.1 licence (<a href="https://openmdw.ai/license/1-1/">text</a>). Read it on the
+<a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16">model card</a> before you
+download, fine-tune or redistribute the weights, and accept its terms if you use them.
+AlignTune does not ship or relicense the weights, and a LoRA adapter or merged model you
+publish is subject to the terms that apply to the base weights.</p>
 
 
 

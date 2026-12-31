@@ -1829,6 +1829,18 @@ with the released package installed from its wheel; the MPS notebook's runtime i
 <td>84.8 min</td>
 </tr>
 <tr>
+<td><a href="https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/case_studies/loop_dory_grpo.ipynb"><code>loop_dory_grpo.ipynb</code></a></td>
+<td>GRPO on Dory 1.0 4B at loop depth 2 (60 steps, math-correctness reward), then the base model and the adapter scored on 200 GSM8K test problems at depths 1 to 4.</td>
+<td>TRL</td>
+<td>about 75 min</td>
+</tr>
+<tr>
+<td><a href="https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/case_studies/loop_dory2_trl.ipynb"><code>loop_dory2_trl.ipynb</code></a></td>
+<td>Post-trains NVIDIA Dory 2.0 4B (a hybrid looped model): LoRA SFT with a sampled loop depth, GSM8K accuracy, speed and memory at depths 1 to 4 for the base model and the adapter, loop-card reload and merge. In the saved run the short SFT scores below the base model at every depth.</td>
+<td>TRL</td>
+<td>9.4 min</td>
+</tr>
+<tr>
 <td><a href="https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/case_studies/loop_inkling_unsloth.ipynb"><code>loop_inkling_unsloth.ipynb</code></a></td>
 <td>4-bit QLoRA of the looped mixture-of-experts model Inkling 2 Mini on one 48 GB GPU (needs a 40 GB GPU or larger): the loop gates stay unquantized, response-only loss, loop-card reload, accuracy, speed and memory at depths 1 to 4, and the refusal of <code>loop.sampling</code> on Unsloth.</td>
 <td>Unsloth</td>
