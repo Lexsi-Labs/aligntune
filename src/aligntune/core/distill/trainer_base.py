@@ -17,6 +17,8 @@ from ..callbacks import TrainerCallback
 
 logger = logging.getLogger(__name__)
 
+_DEFAULT_DISTILLATION_ALPHA = 0.5  # DistillTrainingConfig.distillation_alpha default
+
 
 class DistillTrainerBase(UnifiedTrainerBase):
     """
@@ -45,6 +47,24 @@ class DistillTrainerBase(UnifiedTrainerBase):
         self.dataset_dict = None
 
         logger.info(f"Initialized {self.__class__.__name__} with TASK_TYPE={self.TASK_TYPE}")
+
+    def _resolve_distillation_mode_and_alpha(self) -> Dict[str, Any]:
+        """Mode and alpha for TRL's SDFTConfig.
+
+        TRL needs ``distillation_alpha == 1.0`` exactly when the mode is ``sampled_token`` (pure reverse KL)
+        and ``0 < alpha < 1`` in the other modes. Force 1.0 for ``sampled_token`` so a user who left
+        alpha at its default, or set 1.0, gets a run; an alpha set to anything else is replaced with a warning.
+        """
+        train = self.config.train
+        mode = train.distillation_mode or "topk_logits"
+        alpha = train.distillation_alpha
+        if mode == "sampled_token":
+            if alpha not in (1.0, _DEFAULT_DISTILLATION_ALPHA):
+                logger.warning(
+                    "distillation_alpha=%s is ignored for distillation_mode='sampled_token' (pure reverse KL); "
+                    "using 1.0.", alpha)
+            alpha = 1.0
+        return {"distillation_mode": mode, "distillation_alpha": alpha}
 
     def _get_student_for_io(self):
         """Return the trained student model used by save/Hub operations."""

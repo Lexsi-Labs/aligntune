@@ -32,6 +32,18 @@ def _field(obj: Any, name: str) -> Any:
     return getattr(obj, name, None)
 
 
+def plain_module_names(value: Any) -> Any:
+    """A string of module names ("q_proj" or "q_proj,v_proj") becomes a list.
+
+    Left as a string it is read as a regex by peft and iterated character by character
+    elsewhere ("Target modules {'r', '_', 'j', 'p', 'q', 'o'} not found"). "all-linear" and
+    strings with regex characters are kept as they are.
+    """
+    if isinstance(value, str) and value.lower() != "all-linear" and not any(c in value for c in ".*+?[](){}|^$\\"):
+        return [n.strip() for n in value.split(",") if n.strip()]
+    return value
+
+
 class LoraAdapter:
     """Standard LoRA adapter with support for rsLoRA and initializations.
 
@@ -50,7 +62,7 @@ class LoraAdapter:
     def _resolve_target_modules(self) -> List[str]:
         if hasattr(self.config.model, 'peft') and self.config.model.peft is not None:
             if getattr(self.config.model.peft, 'target_modules', None) is not None:
-                return self.config.model.peft.target_modules
+                return plain_module_names(self.config.model.peft.target_modules)
 
         model_config = self.config.model
         if isinstance(model_config, dict):
@@ -62,7 +74,7 @@ class LoraAdapter:
         if target_modules is None:
             # Fallback will happen dynamically based on the model if needed
             return ["q_proj", "k_proj", "v_proj", "o_proj"]
-        return target_modules
+        return plain_module_names(target_modules)
 
     def _resolve_all_linear_target_modules(self, model: Any) -> List[str]:
         """
@@ -187,11 +199,11 @@ class LoraAdapter:
         """
         encoder = model[0].auto_model
         available = {name.rsplit(".", 1)[-1] for name, _ in encoder.named_modules()}
-        configured = getattr(self.config.model, "lora_target_modules", None)
-        if configured == "all-linear":
+        configured = plain_module_names(getattr(self.config.model, "lora_target_modules", None))
+        if isinstance(configured, str) and configured.lower() == "all-linear":
             targets = self._resolve_all_linear_target_modules(encoder)
         elif configured is not None:
-            targets = list(configured)
+            targets = [configured] if isinstance(configured, str) else list(configured)
             missing = [name for name in targets if name not in available]
             if missing:
                 raise ValueError(f"LoRA target modules absent from encoder: {missing}")
@@ -254,8 +266,8 @@ class LoraAdapter:
         encoder = getattr(module, attr)
         head = {"classifier", "score"}
         names = [name for name, _ in encoder.named_modules() if name]
-        configured = getattr(self.config.model, "lora_target_modules", None)
-        if configured == "all-linear":
+        configured = plain_module_names(getattr(self.config.model, "lora_target_modules", None))
+        if isinstance(configured, str) and configured.lower() == "all-linear":
             targets = self._resolve_all_linear_target_modules(encoder)
         elif configured is not None:
             targets = [configured] if isinstance(configured, str) else list(configured)
@@ -311,9 +323,7 @@ class LoraAdapter:
         lora_alpha = get_peft_value(self.config, 'lora_alpha', 'alpha', default=32)
         lora_dropout = get_peft_value(self.config, 'lora_dropout', 'dropout', default=0.05)
         bias = get_peft_value(self.config, 'bias', default='none')
-        if get_peft_value(self.config, 'use_dora', 'dora_enabled', default=False):
-            logger.warning("DoRA is not available in this build. Falling back to standard LoRA.")
-        use_dora = False
+        use_dora = get_peft_value(self.config, 'use_dora', 'dora_enabled', default=False)
         use_rslora = get_peft_value(self.config, 'use_rslora', 'rslora_enabled', 'rslora', default=False)
         init_weights = get_peft_value(self.config, 'init_lora_weights', 'init_weights', default=True)
 
@@ -418,9 +428,7 @@ class LoraAdapter:
         # cost) - still forwarded rather than hardcoded so the config actually
         # takes effect, matching apply_to_transformers() above.
         bias = get_peft_value(self.config, 'bias', default='none')
-        if get_peft_value(self.config, 'use_dora', 'dora_enabled', default=False):
-            logger.warning("DoRA is not available in this build. Falling back to standard LoRA.")
-        use_dora = False
+        use_dora = get_peft_value(self.config, 'use_dora', 'dora_enabled', default=False)
 
         # Not every config type nests a `.train` section (e.g. UnifiedESConfig
         # has `.es` instead) - fall back to the same defaults `getattr` below

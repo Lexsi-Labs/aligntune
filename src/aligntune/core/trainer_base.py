@@ -292,7 +292,8 @@ class UnifiedTrainerBase(ABC):
             unified_logger=self.logger,
             aligntune_config=self.config
         )
-        return [hf_callback]
+        from aligntune.core.fp16_trainable import fp16_trainable_callback
+        return [hf_callback, fp16_trainable_callback()]
         
     def provenance(self, inputs: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         """The ``lexsi.provenance/1`` object for this run.

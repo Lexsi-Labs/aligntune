@@ -9,7 +9,7 @@ and breaks `vllm`, `unsloth`, `mcp`, and `openai-harmony`, which need newer
 versions. Installing this vendored copy with `--no-deps` (see
 `scripts/install_mergekit.sh`) avoids touching any of that, but upstream's
 actual code has two real incompatibilities with the newer `pydantic`/
-`transformers` already in this project, fixed below.
+`transformers` already in this project, plus one unsafe default, all fixed below.
 
 ## Patches applied
 
@@ -28,6 +28,39 @@ actual code has two real incompatibilities with the newer `pydantic`/
    field `Any` for pydantic's purposes only — the runtime value is still a
    real `PretrainedConfig` instance; only pydantic's schema builder ignores
    its internals now.
+
+3. **`mergekit/architecture/auto.py`** — `infer_architecture_info` pooled the
+   layer templates over all layers, so on hybrid models that alternate
+   `linear_attn` and `self_attn` layers every layer asked for tensors it does
+   not have ("required but not present in model"). Each layer now asks only
+   for the tensors present in the model, and a missing `tied_keys` no longer
+   raises `TypeError`.
+
+4. **`mergekit/architecture/auto.py`** — `get_transformers_info` marked every
+   `torch.nn.Embedding` as an embedding, so a vision tower's `pos_embed`
+   (Qwen3.5) was indexed with token ids in the tokenizer merge
+   (`IndexError: index ... is out of bounds`). Only the input/output
+   embeddings and `nn.Embedding` modules with the same row count count now.
+
+5. **`mergekit/sparsify.py`** — `della_magprune` divided by
+   `max_rank - min_rank`, which is zero for a rank dimension of length 1
+   (depthwise conv, Qwen3.5 linear attention). The resulting NaN made
+   `torch.bernoulli` raise "Expected p_in >= 0 && p_in <= 1". The
+   denominator is now clamped to at least 1.
+
+6. **`mergekit/common.py`, `mergekit/merge.py`, `mergekit/tokenizer/build.py`** —
+   the merged vocabulary size was written to, and read from, the top-level
+   `vocab_size` even when the config nests it in `text_config` (Qwen3.5 and
+   other multimodal configs). The merged embedding then had fewer rows than
+   the config said and the model did not load. New `nested_vocab_key` points
+   the key at `text_config.vocab_size` when the top level has none.
+
+7. **`mergekit/scripts/tokensurgeon.py`** — `build_embedding_matrix` loaded
+   the donor and original tokenizers with a hard-coded
+   `trust_remote_code=True`, ignoring `--trust-remote-code` (default off), so a
+   repository's own tokenizer code ran without being asked for. It now takes a
+   `trust_remote_code` argument (default `False`), which `main` fills from
+   `merge_options.trust_remote_code`.
 
 Verified end-to-end with a real SLERP merge via
 `aligntune.core.backend_factory.merge_models(...)`, in-project, alongside

@@ -29,6 +29,7 @@ from aligntune.backends.trl.rl.pace.curriculum import (
     DynamicWeightedSampler,
     DynamicallySampledDataset,
     CurriculumCallback,
+    install_curriculum_sampler,
 )
 from aligntune.backends.trl.rl.pace.pace import PaceConfig, PaceGRPOTrainer
 from aligntune.core.precision_handler import PrecisionHandler
@@ -344,20 +345,15 @@ class UnslothPaceTrainer(UnslothGRPOTrainer):
                 oversample=2.0,
             )
 
-            # Wrap dataset
-            wrapped_dataset = DynamicallySampledDataset(
+            # The curriculum draws rows through a sampler (install_curriculum_sampler); the
+            # trainer keeps the plain dataset, which TRL requires to be a Hugging Face Dataset.
+            self.curriculum_dataset = DynamicallySampledDataset(
                 base_dataset=self._base_dataset_list,
                 sampler=self.curriculum_sampler,
             )
 
-            # Update appropriate attribute
-            if hasattr(self, 'train_dataset'):
-                self.train_dataset = wrapped_dataset
-            else:
-                self.train_dataset = wrapped_dataset
-
             logger.info(
-                f"Curriculum dataset size: {len(wrapped_dataset)} (2x oversampled)")
+                f"Curriculum dataset size: {len(self.curriculum_dataset)} (2x oversampled)")
 
     def setup_trainer(self) -> None:
         """
@@ -458,9 +454,12 @@ class UnslothPaceTrainer(UnslothGRPOTrainer):
         # Setup GRPO config
         from trl import GRPOConfig
 
+        from aligntune.backends.trl.trl_compat import chat_template_kwargs_default
+
         report_to = self.config.logging.loggers if self.config.logging.loggers else []
 
         grpo_config = GRPOConfig(
+            **chat_template_kwargs_default(GRPOConfig, getattr(self.config, "train", None)),
             output_dir=output_dir,
             num_train_epochs=num_epochs,
             per_device_train_batch_size=per_device_batch_size,
@@ -547,10 +546,11 @@ class UnslothPaceTrainer(UnslothGRPOTrainer):
 
         # Add curriculum callback if enabled
         if pace_cfg.curriculum_enabled and self.curriculum_sampler is not None and self.baseline is not None:
+            install_curriculum_sampler(self.trainer, self.curriculum_dataset)
             self.trainer.add_callback(CurriculumCallback(
                 baseline=self.baseline,
                 sampler=self.curriculum_sampler,
-                dataset=dataset,
+                dataset=self.curriculum_dataset,
                 update_freq=pace_cfg.curriculum_update_freq,
             ))
             logger.info(

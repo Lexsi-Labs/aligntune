@@ -44,6 +44,7 @@ from .baseline import UnifiedBaseline, make_prompt_key
 from .curriculum import (
     DynamicWeightedSampler,
     DynamicallySampledDataset,
+    install_curriculum_sampler,
     CurriculumCallback,
     BaselineUpdateCallback,
     BaselineCheckpointCallback,
@@ -645,13 +646,14 @@ REQUIREMENTS:
                 oversample=2.0,
             )
 
-            # Wrap dataset
-            self.train_dataset = DynamicallySampledDataset(
+            # The curriculum draws rows through a sampler (install_curriculum_sampler); the
+            # trainer keeps the plain dataset, which TRL requires to be a Hugging Face Dataset.
+            self.curriculum_dataset = DynamicallySampledDataset(
                 base_dataset=self._base_dataset_list,
                 sampler=self.curriculum_sampler,
             )
 
-            logger.info(f"Curriculum dataset size: {len(self.train_dataset)} (2x oversampled)")
+            logger.info(f"Curriculum dataset size: {len(self.curriculum_dataset)} (2x oversampled)")
 
     def setup_trainer(self) -> None:
         """
@@ -789,10 +791,15 @@ REQUIREMENTS:
         # Setup GRPO config
         from trl import GRPOConfig
 
-        from aligntune.backends.trl.trl_compat import legacy_defaults, moe_aux_loss_default
+        from aligntune.backends.trl.trl_compat import (
+            chat_template_kwargs_default,
+            legacy_defaults,
+            moe_aux_loss_default,
+        )
 
         grpo_config = GRPOConfig(
             **legacy_defaults(GRPOConfig, {"max_completion_length": None}),
+            **chat_template_kwargs_default(GRPOConfig, getattr(self.config, "train", None)),
             **moe_aux_loss_default(getattr(self, "model", None)),
             output_dir=output_dir,
             num_train_epochs=num_epochs,
@@ -898,10 +905,11 @@ REQUIREMENTS:
 
         # Add curriculum callback if enabled
         if pace_cfg.curriculum_enabled and self.curriculum_sampler is not None and self.baseline is not None:
+            install_curriculum_sampler(self.trainer, self.curriculum_dataset)
             self.trainer.add_callback(CurriculumCallback(
                 baseline=self.baseline,
                 sampler=self.curriculum_sampler,
-                dataset=self.train_dataset,
+                dataset=self.curriculum_dataset,
                 update_freq=pace_cfg.curriculum_update_freq,
             ))
             logger.info(f"Added CurriculumCallback (update every {pace_cfg.curriculum_update_freq} steps)")
