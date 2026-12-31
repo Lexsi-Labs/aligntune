@@ -194,7 +194,7 @@ dependencies = [
     "sentence-transformers>=6.0.0",
 
     # mergekit (model merging, notebooks 35-42) is vendored as part of this
-    # package (see third_party/mergekit, PATCH_NOTES.md for the two patches
+    # package (see third_party/mergekit, PATCH_NOTES.md for the patches
     # applied) rather than installed as a separate distribution, so a plain
     # `pip install -e .` / `uv pip install -e .` is enough - no second
     # install step. These are its own runtime dependencies, folded in here.

@@ -9,7 +9,7 @@ and breaks `vllm`, `unsloth`, `mcp`, and `openai-harmony`, which need newer
 versions. Installing this vendored copy with `--no-deps` (see
 `scripts/install_mergekit.sh`) avoids touching any of that, but upstream's
 actual code has two real incompatibilities with the newer `pydantic`/
-`transformers` already in this project, fixed below.
+`transformers` already in this project, plus one unsafe default, all fixed below.
 
 ## Patches applied
 
@@ -54,6 +54,13 @@ actual code has two real incompatibilities with the newer `pydantic`/
    other multimodal configs). The merged embedding then had fewer rows than
    the config said and the model did not load. New `nested_vocab_key` points
    the key at `text_config.vocab_size` when the top level has none.
+
+7. **`mergekit/scripts/tokensurgeon.py`** — `build_embedding_matrix` loaded
+   the donor and original tokenizers with a hard-coded
+   `trust_remote_code=True`, ignoring `--trust-remote-code` (default off), so a
+   repository's own tokenizer code ran without being asked for. It now takes a
+   `trust_remote_code` argument (default `False`), which `main` fills from
+   `merge_options.trust_remote_code`.
 
 Verified end-to-end with a real SLERP merge via
 `aligntune.core.backend_factory.merge_models(...)`, in-project, alongside
