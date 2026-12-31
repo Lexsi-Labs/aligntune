@@ -161,6 +161,33 @@ def _document_ids(
     return attention_mask[:, -new_tokens:].long()
 
 
+def _packed_ids_from_positions(
+    position_ids: torch.Tensor | None, attention_mask: torch.Tensor | None, new_tokens: int
+) -> torch.Tensor | None:
+    """Document ids of a packed row, read from ``position_ids`` that restart at 0 for each document.
+
+    Packed batches (TRL ``packing`` and ``padding_free``) join several examples into one row and mark the joins only
+    by resetting the positions to 0. Ordinary batches and generation never restart inside a row (left padding is
+    ``1`` before the first ``0``), so ``None`` is returned for them and ``attention_mask`` stays in charge.
+
+    Args:
+        position_ids: Optional tensor of shape [rows, new_tokens].
+        attention_mask: Optional 0/1 validity of shape [rows, total_sequence]; its padding stays padding (id 0).
+        new_tokens: Tokens per row in this forward.
+
+    Returns:
+        Int64 tensor of shape [rows, new_tokens] (1-based document ids, 0 = padding), or ``None``.
+    """
+    if position_ids is None or new_tokens < 2 or position_ids.shape[-1] != new_tokens:
+        return None
+    if not bool((position_ids[:, 1:] == 0).any()):
+        return None
+    ids = (position_ids == 0).long().cumsum(-1)
+    if attention_mask is not None:
+        ids = ids * (attention_mask[:, -new_tokens:] > 0).long()
+    return ids
+
+
 def _rows_stream(document_ids: torch.Tensor, generation: _Generation | None) -> _Stream:
     """Layout of the valid tokens of a [rows, sequence] batch, one sequence per document of every row.
 

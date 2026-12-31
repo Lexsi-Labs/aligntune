@@ -61,7 +61,15 @@ from .layers import (
     Dory2StateUpdate,
     ZeroInitLinear,
 )
-from .streams import Dory2Cache, _document_ids, _Generation, _rows_stream, _scatter_rows, _Stream
+from .streams import (
+    Dory2Cache,
+    _document_ids,
+    _Generation,
+    _packed_ids_from_positions,
+    _rows_stream,
+    _scatter_rows,
+    _Stream,
+)
 
 __all__ = ["Dory2Cache", "Dory2ForCausalLM", "Dory2Model", "Dory2PreTrainedModel"]
 
@@ -173,8 +181,9 @@ class Dory2Model(nn.Module):
             use_cache: Return a cache for generation.
             num_loops: Recurrent loops for this call; ``None`` runs ``config.n_recurrent_loops``.
             output_hidden_states: Also return the layer outputs, followed by the final hidden states.
-            **kwargs: The document ids ``_packed_seq_ids`` of shape [batch, sequence] (0 = padding) are read, the
-                rest is ignored.
+            **kwargs: The document ids ``_packed_seq_ids`` of shape [batch, sequence] (0 = padding) are read; without
+                them, ``position_ids`` that restart at 0 inside a row (TRL packing, ``padding_free``) mark the
+                documents. The rest is ignored.
 
         Returns:
             :class:`BaseModelOutputWithPast` with ``last_hidden_state`` of shape [batch, sequence, hidden].
@@ -191,6 +200,8 @@ class Dory2Model(nn.Module):
             cache = None
         generation = None
         packed_seq_ids = kwargs.get("_packed_seq_ids")
+        if packed_seq_ids is None:
+            packed_seq_ids = _packed_ids_from_positions(kwargs.get("position_ids"), attention_mask, new_tokens)
         document_ids = _document_ids(attention_mask, packed_seq_ids, rows, new_tokens, inputs_embeds.device)
         valid = document_ids > 0
         if cache is not None:
@@ -295,6 +306,11 @@ class Dory2ForCausalLM(Dory2PreTrainedModel, GenerationMixin):
             ``config.gdp_kernel`` the GDP kernel).
     """
 
+    # The cache holds recurrent states that cannot be cropped, so assisted generation (which rolls rejected tokens
+    # back) is refused, and the loss is a plain per-call mean, so the Trainer must scale it for gradient accumulation.
+    _is_stateful = True
+    accepts_loss_kwargs = False
+
     def __init__(self, config: Dory2Config) -> None:
         """Build the model.
 
@@ -396,7 +412,8 @@ class Dory2ForCausalLM(Dory2PreTrainedModel, GenerationMixin):
             input_ids: Token ids of shape [batch, sequence].
             attention_mask: Tensor of shape [batch, total_sequence] (1 = valid token, including cached tokens);
                 document ids (``> 1``) split a row into documents.
-            position_ids: Unused (the model has no positional embedding).
+            position_ids: Not an input (the model has no positional embedding); positions that restart at 0
+                inside a row mark the documents of a packed batch.
             cache: A :class:`Dory2Cache` when generating (called ``past_key_values`` before transformers 5.24).
             inputs_embeds: Tensor of shape [batch, sequence, hidden]; replaces ``input_ids``.
             labels: Target ids of the shape of ``input_ids``, shifted inside; ``-100`` is ignored.
@@ -420,6 +437,7 @@ class Dory2ForCausalLM(Dory2PreTrainedModel, GenerationMixin):
         outputs = self.model(
             input_ids=input_ids,
             attention_mask=attention_mask,
+            position_ids=position_ids,
             inputs_embeds=inputs_embeds,
             cache=cache if cache is not None else past_key_values,
             use_cache=use_cache,

@@ -232,3 +232,51 @@ def test_scaled_down_model_has_the_same_name_families_as_the_checkpoint():
     assert tiny <= checkpoint
     # layers of the input block carry no loop conditioning, in the checkpoint and here
     assert not any("layers.0.loop_conditioning" in n for n in tiny_dory2().state_dict())
+
+
+def _packed_pair():
+    """Two documents joined in one row, with positions that restart at 0 (what TRL packing produces)."""
+    doc_a, doc_b = _ids(1, 5, seed=3), _ids(1, 4, seed=4)
+    ids = torch.cat([doc_a, doc_b], dim=1)
+    positions = torch.cat([torch.arange(5), torch.arange(4)]).unsqueeze(0)
+    return doc_a, doc_b, ids, positions
+
+
+def test_packed_row_with_restarting_positions_keeps_documents_apart():
+    model = tiny_dory2().eval()
+    _, doc_b, ids, positions = _packed_pair()
+    with torch.no_grad():
+        packed = model(input_ids=ids, position_ids=positions, use_cache=False).logits
+        alone = model(input_ids=doc_b, use_cache=False).logits
+        merged = model(input_ids=ids, use_cache=False).logits
+    assert torch.allclose(packed[:, 5:], alone, atol=1e-5)
+    assert not torch.allclose(merged[:, 5:], alone, atol=1e-5)  # without the positions the documents leak
+
+
+def test_packed_positions_equal_explicit_document_ids_in_the_backbone():
+    model = tiny_dory2().eval()
+    _, _, ids, positions = _packed_pair()
+    doc_ids = torch.tensor([[1] * 5 + [2] * 4])
+    with torch.no_grad():
+        by_positions = model.model(input_ids=ids, position_ids=positions).last_hidden_state
+        by_ids = model.model(input_ids=ids, _packed_seq_ids=doc_ids).last_hidden_state
+    assert torch.allclose(by_positions, by_ids, atol=1e-6)
+
+
+def test_left_padded_positions_are_not_read_as_packing():
+    model = tiny_dory2().eval()
+    ids = _ids(1, 6)
+    mask = torch.tensor([[0, 0, 1, 1, 1, 1]])
+    positions = (mask.cumsum(-1) - 1).clamp(min=0).masked_fill(mask == 0, 1)
+    with torch.no_grad():
+        with_positions = model(input_ids=ids, attention_mask=mask, position_ids=positions, use_cache=False).logits
+        without = model(input_ids=ids, attention_mask=mask, use_cache=False).logits
+    assert torch.allclose(with_positions, without, atol=1e-6)
+
+
+def test_trainer_is_told_the_loss_is_not_scaled_and_assisted_generation_is_refused():
+    model = tiny_dory2()
+    assert model.accepts_loss_kwargs is False
+    assert model._is_stateful is True
+    with pytest.raises(ValueError, match="stateful"):
+        model.generate(_ids(1, 4), assistant_model=tiny_dory2(), max_new_tokens=3)
