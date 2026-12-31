@@ -357,6 +357,15 @@ class TestSQLVerifiableRewardExecution:
         )
         assert reward.compute(completion, "SELECT count(*) FROM singer") == 1.0
 
+    @pytest.mark.parametrize("padding", [" " * 30000, " \t" * 15000])
+    def test_long_whitespace_after_fence_is_fast(self, reward, padding):
+        """An opening fence followed by a long run of blanks must not stall the reader."""
+        import time
+
+        start = time.perf_counter()
+        reward.compute("```sql" + padding + "x", "SELECT count(*) FROM singer")
+        assert time.perf_counter() - start < 0.5
+
     def test_fenced_wrong_query_still_scores_zero(self, reward):
         completion = "```sql\nSELECT count(*) FROM singer WHERE age > 35\n```"
         assert reward.compute(completion, "SELECT count(*) FROM singer") == 0.0

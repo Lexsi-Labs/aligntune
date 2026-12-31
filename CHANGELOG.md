@@ -10,6 +10,7 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 ## [Unreleased]
 
 ### Fixed
+- `sql_verifiable` took seconds to read a completion that holds a ```` ```sql ```` fence followed by tens of thousands of blank characters, because the pattern that finds the fence backtracked; it now reads such a completion in under a millisecond.
 - `aligntune/backends/trl/distill/distill.py` could not be imported (it needed names and a loss module that do not exist) and nothing used it, so importing every module in the package failed; the file is removed. The distillation and SDFT trainers are unchanged.
 - `TrainingConfig.use_cache` defaulted to a tuple because of a trailing comma, which crashed the TRL RL trainers; it is now a boolean (`False`). Thanks to alok-108.
 - `enable_thinking` is now passed to `GRPOConfig.chat_template_kwargs` in every GRPO trainer (TRL, Unsloth, PACE and counterfactual GRPO). TRL applies it only when it renders message-list prompts with the chat template; plain-string prompts are not affected. The Unsloth, PACE and counterfactual GRPO trainers used to pass nothing and now pass `enable_thinking=False` when the option is not set, so a template that reads it (Qwen3) no longer thinks by default there. With a TRL whose `GRPOConfig` has no `chat_template_kwargs` field, `enable_thinking=True` now logs a warning instead of being dropped silently. Thanks to alok-108.
