@@ -9,6 +9,9 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 
 ## [Unreleased]
 
+### Fixed
+- The demo notebooks page linked nine Colab notebooks that only their owners could open. It now links the matching notebooks in the repository and lists the model and dataset each one uses.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added

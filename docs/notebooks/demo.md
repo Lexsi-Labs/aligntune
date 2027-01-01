@@ -27,22 +27,23 @@
 | Unsloth | **GSPO** | Qwen/Qwen3-1.7B | CyberNative/Code_Vulnerability_Security_DPO | [![Open In Colab](https://img.shields.io/badge/Open%20in%20Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)](https://colab.research.google.com/drive/1k9UjIqdNClnGADeJzfVUeE6UVgjzc5wV?usp=sharing) |
 | Unsloth| **DAPO** | microsoft/Phi-3.5-mini-instruct | HuggingFaceH4/ultrachat_200k | [![Open In Colab](https://img.shields.io/badge/Open%20in%20Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)](https://colab.research.google.com/drive/1gAa6EPc5345XRfog1nzQIFTmp_OJqNvk?usp=sharing) |
 |TRL | **DAPO** | meta-llama/Llama-3.2-3B-Instruct | google-research-datasets/mbpp | [![Open In Colab](https://img.shields.io/badge/Open%20in%20Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)](https://colab.research.google.com/drive/1aF3LxEMmLl0fCyA5yVBAkU_Rgsy3dsh5?usp=sharing) |
-| TRL | **SPIN** | umarigan/llama3.2-1B-fin | gbharti/finance-alpaca | [![Open In Colab](https://img.shields.io/badge/Open%20in%20Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)](https://colab.research.google.com/drive/1F0bNI87dxeP9hkhtCpsHTKLG1McnKcEz?usp=sharing) |
-| TRL | **ORPO** | meta-llama/Llama-3.2-1B-Instruct (then SFT output) | bhavyagoyal-lexsi/orpo-ds | [![Open In Colab](https://img.shields.io/badge/Open%20in%20Colab-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white)](https://colab.research.google.com/drive/1hYZ_Kxn6eMIAY8EiukJi3VuWIOMpv_yT?usp=sharing) |
+| TRL | **SPIN** | Qwen/Qwen2.5-0.5B-Instruct | tatsu-lab/alpaca | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/18_spin.ipynb) |
+| TRL | **ORPO** | Qwen/Qwen2.5-0.5B-Instruct | Anthropic/hh-rlhf | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/05_orpo.ipynb) |
 
 ## Long-context and Tokenization
 
-| Use case | Backend/API | Model | Dataset | Colab |
+| Use case | Backend/API | Model | Dataset | Notebook |
 | --- | --- | --- | --- | --- |
-| Tokenization (continued BPE + naive extension, Arabic) | Tokenization API | `gpt2` | M-A-D/Mixed-Arabic-Datasets-Repo | [Open in Colab](https://colab.research.google.com/drive/1RxBVqXgfcp8UzdNE27XZQpknwOmG2qGS?usp=sharing) |
-| Embedding training pipeline (Marathi adaptation) | Tokenization API + TRL SFT | LiquidAI/LFM2.5-1.2B-Instruct | ai4bharat/sangraha + saillab/alpaca-marathi-cleaned | [Open in Colab](https://colab.research.google.com/drive/1Fccrynx2lifVDjTycifYMQ4PjEtqvXQA?usp=sharing) |
-| RoPE scaling | TRL SFT | HuggingFaceTB/SmolLM-1.7B-Instruct | bavest/fin-llama-dataset | [Open in Colab](https://colab.research.google.com/drive/1d-3HCq4H9mY6jDg5ezr4k34XypNdR66t?usp=sharing) |
-| S2 Attention | TRL SFT | meta-llama/Llama-3.2-3B-Instruct | mrSoul7766/ECTSum + ChanceFocus/flare-edtsum | [Open in Colab](https://colab.research.google.com/drive/1ZtshdGOMC4ON1I3d-uy-_PI0_ENp6k_h?usp=sharing) |
+| Tokenization, continued BPE (Hindi) | Tokenization API | TinyLlama/TinyLlama-1.1B-Chat-v1.0 (tokenizer) | wikimedia/wikipedia (hi) | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/43_tokenization_continued_bpe.ipynb) |
+| Tokenization, naive extension (Chinese) | Tokenization API | gpt2 | wikimedia/wikipedia (zh) | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/44_tokenization_naive_extension.ipynb) |
+| Embedding initialisation for an extended tokenizer (FVT) | Tokenization API + TRL SFT | TinyLlama/TinyLlama-1.1B-Chat-v1.0 | wikimedia/wikipedia (hi) | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/46_tokenization_fvt_embedding_init.ipynb) |
+| RoPE scaling | TRL SFT | Qwen/Qwen2.5-0.5B-Instruct | tatsu-lab/alpaca | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/26_rope_scaling.ipynb) |
+| S2 Attention | TRL SFT | Qwen/Qwen2.5-0.5B-Instruct | tatsu-lab/alpaca | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/27_s2_attention.ipynb) |
 
 ## Distillation
 
 | Notebook | Backend | Student | Teacher | Dataset | Link |
 | --- | --- | --- | --- | --- | --- |
-| Offline Distillation | TRL | Qwen/Qwen3-1.7B | OpenDataArena/ODA-Fin-SFT-8B | bhavyagoyal-lexsi/FINANCE-offline-online-distillation-data | [Open in Colab](https://colab.research.google.com/drive/1PB3jBKoc1bKi5_8qB3KgKCedMqA1P-rT?usp=sharing) |
-| Online Distillation | TRL | tencent/Hy-MT2-1.8B | nvidia/Riva-Translate-4B-Instruct-v2 | Helsinki-NLP/opus-100 (en-hi) | [Open in Colab](https://colab.research.google.com/drive/1ge7mE9o1MwYM-2I8oflSlZJcDfJS38bq?usp=sharing) |
-| SDFT | TRL | LiquidAI/LFM2.5-2.6B | Base self-teacher | — | [Open in Colab](https://colab.research.google.com/drive/1_P98jmisLxJSsnEpNcOuoV4ERjt9Sqz2?usp=sharing) |
+| Distillation, standard (offline) | TRL | Qwen/Qwen2.5-0.5B-Instruct | Qwen/Qwen2.5-0.5B-Instruct | tatsu-lab/alpaca | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/19_distillation.ipynb) |
+| Distillation, on-policy (set `ON_POLICY = True`) | TRL | Qwen/Qwen2.5-0.5B-Instruct | Qwen/Qwen2.5-0.5B-Instruct | tatsu-lab/alpaca | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/19_distillation.ipynb) |
+| SDFT | TRL | Qwen/Qwen2.5-0.5B-Instruct | Base self-teacher | tatsu-lab/alpaca | [Open on GitHub](https://github.com/Lexsi-Labs/aligntune/blob/main/notebooks/21_sdft.ipynb) |
