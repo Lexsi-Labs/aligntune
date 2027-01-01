@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- **The label column no longer depends on the process's hash seed.** CuratorKIT picks the label from several candidate names (`label`, `score`, `rating`, `reward`, `quality`, `preference`, `rank`, `chosen_score`, `human_preference`) in set order, which changes with `PYTHONHASHSEED`: a dataset with a boolean `label` and a 1-5 `rating` (for example `argilla/distilabel-capybara-kto-15k-binarized`) used the rating as its label in some runs, and one with only `rating` and `score` flipped its labels between runs. The data manager now keeps the first candidate in that order (so a column named exactly `label` wins) and hides the others from CuratorKIT's copy, for every task type. The hidden columns stay in the source rows and in each row's `metadata` under their own names. Because the other candidates are passed to CuratorKIT as a field mapping, a dataset with two or more label candidates now has a non-empty `field_mapping`.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
