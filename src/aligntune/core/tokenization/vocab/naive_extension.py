@@ -189,13 +189,21 @@ def _extend_from_corpus(
         show_progress=kwargs.get('show_progress', True),
     )
 
-    # Get vocabularies
     base_vocab = set(base_tokenizer.get_vocab().keys())
-    new_vocab = set(new_tokenizer.get_vocab().keys())
 
-    # Find tokens in new vocab but not in base vocab
-    diff_tokens = new_vocab - base_vocab
-    diff_tokens_list = list(diff_tokens)
+    # Find tokens in new vocab but not in base vocab, in id order
+    diff_ids = sorted(i for token, i in new_tokenizer.get_vocab().items() if token not in base_vocab)
+
+    # The trained tokenizer spells its tokens in byte-level characters ("à¤¹" for ह), and
+    # add_tokens matches literal text: add the text each one stands for. Dropped: pieces of a
+    # UTF-8 character, text the base already has as one token, and text its decoder would garble.
+    texts = (new_tokenizer.decode([i]) for i in diff_ids)
+    diff_tokens_list = list(dict.fromkeys(
+        text for text in texts
+        if text.strip() and "\ufffd" not in text
+        and base_tokenizer.convert_tokens_to_string([text]) == text
+        and len(base_tokenizer.encode(text, add_special_tokens=False)) > 1
+    ))
 
     logger.info(f"Found {len(diff_tokens_list)} new tokens not in base vocabulary")
 
