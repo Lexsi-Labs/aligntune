@@ -146,6 +146,7 @@ jobs:
             tests/test_mergekit_della_single_rank.py \
             tests/test_mergekit_embed_names.py \
             tests/test_mergekit_empty_lora_adapters.py \
+            tests/test_merge_base_only_when_used.py \
             tests/test_mergekit_hybrid_layers.py \
             tests/test_mergekit_nested_vocab_size.py \
             tests/test_mergekit_vocab_mismatch.py \
