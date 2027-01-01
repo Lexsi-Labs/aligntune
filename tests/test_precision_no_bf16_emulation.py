@@ -61,7 +61,7 @@ def test_no_call_site_asks_torch_with_emulation():
     bad = [
         f"{p.relative_to(root)}:{i}"
         for p in root.rglob("*.py")
-        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1)
+        for i, line in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1)
         if re.search(r"is_bf16_supported\(\s*\)", line)
     ]
     assert not bad, bad
