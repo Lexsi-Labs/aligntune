@@ -23,6 +23,23 @@ from .vocab.pruning_wrapper import VocabularyPruner
 logger = logging.getLogger(__name__)
 
 
+def _remap_token_ids(configs, old_tokenizer, new_tokenizer) -> None:
+    """Point each ``*_token_id`` at the same token under its new id (pruning renumbers the vocabulary)."""
+    old_tokens = {i: token for token, i in old_tokenizer.get_vocab().items()}
+    new_ids = new_tokenizer.get_vocab()
+    moved = lambda i: new_ids.get(old_tokens[i]) if i in old_tokens else i  # None: the token was removed
+    for config in configs:
+        if config is None:
+            continue
+        for name, value in list(vars(config).items()):
+            if not name.endswith("_token_id"):
+                continue
+            if isinstance(value, int):
+                setattr(config, name, moved(value))
+            elif isinstance(value, list):
+                setattr(config, name, [moved(i) for i in value if moved(i) is not None])
+
+
 class TokenizationTrainer:
     """
     Main trainer for tokenization adaptation.
@@ -220,6 +237,12 @@ class TokenizationTrainer:
             pad_to_multiple_of=model_cfg.embedding_pad_to_multiple_of,
         )
         logger.info(f"✓ Resized embeddings: {report}")
+        # Without this the saved model keeps the old end-of-turn ids and never stops.
+        _remap_token_ids(
+            (model.config, getattr(model.config, "text_config", None), getattr(model, "generation_config", None)),
+            original_tokenizer,
+            self.base_tokenizer,
+        )
 
         model.save_pretrained(model_dir)
         # The folder is self-contained: from_pretrained(model_dir) gets both halves.
