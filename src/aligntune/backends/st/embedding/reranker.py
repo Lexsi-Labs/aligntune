@@ -71,7 +71,7 @@ class RerankerTrainer(STTrainerBase):
 
         config = self.config
         device = resolve_device(config.device)
-        if config.bf16 and device == "cuda" and not torch.cuda.is_bf16_supported():
+        if config.bf16 and device == "cuda" and not torch.cuda.is_bf16_supported(including_emulation=False):
             raise ValueError("bf16 was requested but this GPU does not support it")
         # Weights stay float32; bf16 is mixed precision during training only,
         # so the trained model and its reload score identically.

@@ -696,7 +696,7 @@ class UnslothCounterFactGRPOTrainer(TrainerBase):
             if precision == 'auto':
                 precision = (
                     'bf16'
-                    if torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+                    if torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False)
                     else 'fp16')
             
             if not hasattr(self, 'eval_dataset'):

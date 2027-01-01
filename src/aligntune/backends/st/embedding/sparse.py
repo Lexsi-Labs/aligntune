@@ -65,7 +65,7 @@ class SparseEmbeddingTrainer(STTrainerBase):
             base_architectures(config.model_id, config.revision),
         )
         device = resolve_device(config.device)
-        if config.bf16 and device == "cuda" and not torch.cuda.is_bf16_supported():
+        if config.bf16 and device == "cuda" and not torch.cuda.is_bf16_supported(including_emulation=False):
             raise ValueError("bf16 was requested but this GPU does not support it")
         dtype = torch.bfloat16 if config.bf16 else torch.float32
         model = load_sparse_encoder(

@@ -631,7 +631,7 @@ def _load_teacher(
     device = resolve_device(device)
     if dtype is None:
         if device == "cuda":
-            dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+            dtype = torch.bfloat16 if torch.cuda.is_bf16_supported(including_emulation=False) else torch.float16
         else:
             dtype = torch.float32
     teacher = load_cross_encoder(model_id, device, dtype, max_length, revision=revision)
