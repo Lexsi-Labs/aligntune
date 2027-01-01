@@ -57,7 +57,7 @@ def test_student_peft_reaches_the_lora_adapter():
         vocab_size=64, hidden_size=32, intermediate_size=64, num_hidden_layers=2,
         num_attention_heads=4, num_key_value_heads=2,
     ))
-    peft = student_peft(DistillModelConfig(student_model="s", dora_enabled=True, lora_r=4, lora_alpha=8))
+    peft = student_peft(DistillModelConfig(student_model="s", teacher_model="t", dora_enabled=True, lora_r=4, lora_alpha=8))
     config = SimpleNamespace(model=SimpleNamespace(peft=peft), train=SimpleNamespace(extra_params={}))
     adapted = LoraAdapter(config).apply_to_transformers(model)
     assert adapted.peft_config["default"].use_dora is True
