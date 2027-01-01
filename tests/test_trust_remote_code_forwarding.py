@@ -90,7 +90,7 @@ def test_incompatibility_check_passes_the_models_revision_and_auth_on(config_cal
 
     monkeypatch.setattr(f, "_unsloth_could_run", lambda: True)
     monkeypatch.setattr(f, "_unsloth_refuses_tokenizer", lambda *a, **k: False)
-    monkeypatch.setattr(f, "is_dory_checkpoint", lambda *a, **k: False)
+    monkeypatch.setattr(f, "dory_checkpoint_type", lambda *a, **k: None)
     model = SimpleNamespace(name_or_path="org/model", model_init_kwargs={"revision": "b" * 40, "token": "hf_x", "dtype": "bf16"})
     config = SimpleNamespace(model=model, train=SimpleNamespace())
     reason = f._unsloth_incompatibility(f.TrainingType.RL, config, "org/model", False)
@@ -126,7 +126,7 @@ def test_tokenizer_precheck_forwards_revision_and_auth_to_the_tokenizer_read(tok
 
 
 def _incompatibility(f, monkeypatch, model_name, tokenizer_name, trust_remote_code):
-    monkeypatch.setattr(f, "is_dory_checkpoint", lambda *a, **k: False)
+    monkeypatch.setattr(f, "dory_checkpoint_type", lambda *a, **k: None)
     monkeypatch.setattr(f, "_cannot_checkpoint", lambda *a, **k: False)
     model = SimpleNamespace(name_or_path=model_name, model_init_kwargs={"revision": "b" * 40, "token": "hf_x"})
     config = SimpleNamespace(model=model, train=SimpleNamespace())

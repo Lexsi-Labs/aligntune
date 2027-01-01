@@ -370,7 +370,7 @@ class SQLVerifiableReward(VerifiableReward):
     reference should be the expected query result or None for syntax check only.
     """
 
-    _SQL_FENCE = re.compile(r"```[ \t]*sql(?:[ \t]*\n|[ \t]+)(.*?)```", re.DOTALL | re.IGNORECASE)
+    _SQL_FENCE = re.compile(r"```[ \t]*sql[ \t\n](.*?)```", re.DOTALL | re.IGNORECASE)
     _ANY_FENCE = re.compile(r"```[^\n`]*\n(.*?)```", re.DOTALL)
 
     def __init__(self, config: RewardConfig):

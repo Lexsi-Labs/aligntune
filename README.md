@@ -136,7 +136,7 @@ See the [algorithm guide](https://github.com/Lexsi-Labs/aligntune/blob/main/docs
 ## More than text fine-tuning
 
 - **[Embedding fine-tuning](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/embedding-finetuning/index.md):** dense embedders, sparse (SPLADE-style) retrievers and rerankers, with evaluation and export to vLLM, GGUF and Ollama.
-- **[Looped models](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/compatibility/looped-models.md):** Dory 1.0 4B on TRL and Inkling 2 Mini on Unsloth, with the loop depth set or sampled per step.
+- **[Looped models](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/compatibility/looped-models.md):** Dory 1.0 4B and NVIDIA Dory 2.0 4B on TRL and Inkling 2 Mini on Unsloth, with the loop depth set or sampled per step. Dory 2.0 needs `pip install "aligntune[dory2]"` for its CUDA kernels.
 - **[Verifiable rewards](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/user-guide/reward-functions.md):** math, code execution, SQL, JSON-schema and regex rewards for GRPO-family training.
 - **[Merging](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/advanced/merging.md), [adapters](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/advanced/adapters.md) and [long context](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/advanced/long-context.md).**
 - **[Indic languages](https://github.com/Lexsi-Labs/aligntune/blob/main/docs/advanced/indic.md):** tokenizer extension for six scripts and the `aligntune indic-eval` command.

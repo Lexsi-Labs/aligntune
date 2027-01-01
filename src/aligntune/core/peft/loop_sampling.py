@@ -258,6 +258,11 @@ class LoopDropout:
         loop_dropout_gates(1, drop_rate, random.Random(0))  # validates drop_rate
         base = model.get_base_model() if callable(getattr(model, "get_base_model", None)) else model
         config = base.config
+        if getattr(config, "model_type", None) == "dory2":
+            raise ValueError(
+                "Loop Dropout (adapter_dropout) is not implemented for dory2 (it is written for Dory's "
+                "recurrent layers); set adapter_dropout to null or 0."
+            )
         if getattr(config, "model_type", None) != "dory":
             raise ValueError(
                 f"Loop Dropout (adapter_dropout) is implemented for Dory only, not "

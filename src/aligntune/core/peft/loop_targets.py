@@ -1,18 +1,24 @@
 """
-Default LoRA targets and guards for the looped architectures (Inkling, Dory).
+Default LoRA targets and guards for the looped architectures (Inkling, Dory, Dory2).
 
 Inkling's attention projections are wrapper modules: ``q_proj`` is an
 ``Inkling2LoopQueryProjection`` whose real ``nn.Linear`` sits at ``q_proj.linear``.
 PEFT rejects the wrapper, so the dotted names are the targets. The loop message
 gates (``*_message_gate``) and the attention output gates (Inkling's
 ``o_proj.gate_proj``, Dory's ``self_attn.gate_proj``) are also linears, but adapting them is only useful when asked for by name.
+
+Dory2 keeps its mixers under ``layers.N.mixer`` (GDP ``q/k/v/z/out_proj``, attention ``q/k/v/o_proj``, MLP
+``up/down_proj``). Its small, zero-initialised loop modules (``loop_conditioning`` in every recurrent and output layer,
+``loop_seam``, ``loop_conditioner``, ``state_update``) are linears too, and ``loop_conditioning`` has its own
+``up_proj`` and ``down_proj``: a bare ``up_proj`` or ``all-linear`` would reach them, so they count as gates and are
+adapted only when named with their full module path.
 """
 import os
 from typing import Any, Dict, List, Optional, Sequence
 
 # Every model_type that is a looped architecture. One place, so a new looped
 # model is added once.
-LOOP_MODEL_TYPES = ("inkling2_loop", "inkling2_loop_text", "dory")
+LOOP_MODEL_TYPES = ("inkling2_loop", "inkling2_loop_text", "dory", "dory2")
 
 # Inkling only: the attention projections are wrappers around a real nn.Linear.
 INKLING_MODEL_TYPES = ("inkling2_loop", "inkling2_loop_text")
@@ -22,7 +28,13 @@ MESSAGE_GATE_MODEL_TYPES = INKLING_MODEL_TYPES
 
 ATTENTION_LINEAR_TARGETS = ("q_proj.linear", "k_proj.linear", "v_proj.linear", "o_proj.linear")
 
-GATE_PATTERNS = ("message_gate", "o_proj.gate_proj", "self_attn.gate_proj")
+# Dory2's loop modules (name shapes: layers.N.loop_conditioning.*, loop_seam.*, loop_conditioner.mlp.*, state_update.proj).
+DORY2_LOOP_MODULE_PATTERNS = ("loop_conditioning", "loop_seam", "loop_conditioner", "state_update")
+
+GATE_PATTERNS = ("message_gate", "o_proj.gate_proj", "self_attn.gate_proj") + DORY2_LOOP_MODULE_PATTERNS
+
+# Default LoRA targets of Dory2: the mixer projections of the GDP and attention layers (the MLP is not adapted unless asked for).
+DORY2_DEFAULT_TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj", "out_proj")
 
 
 def is_loop_model(model_type: Optional[str]) -> bool:
@@ -129,6 +141,12 @@ def with_loop_targets(
         return target_modules
 
     if default_targets:
+        if model_type == "dory2":
+            available = list(available_modules)
+            return [
+                name for name in DORY2_DEFAULT_TARGETS
+                if any(n == name or n.endswith("." + name) for n in available)
+            ] or target_modules
         loop_targets = loop_attention_targets(available_modules)
         return loop_targets or target_modules
 
@@ -158,8 +176,9 @@ def with_loop_targets(
             f"LoRA target modules {requested} match no adaptable linear on this "
             f"looped model (model_type={model_type}); only loop gates match, for "
             f"example: {examples}. Gates are adapted only when named with their "
-            "gate part (a name containing 'message_gate', 'o_proj.gate_proj' or "
-            "'self_attn.gate_proj'). The Inkling experts are fused 3-D "
+            "gate part (a name containing 'message_gate', 'o_proj.gate_proj', "
+            "'self_attn.gate_proj', or on Dory2 'loop_conditioning', 'loop_seam', "
+            "'loop_conditioner' or 'state_update'). The Inkling experts are fused 3-D "
             "parameters and are not adapted. Otherwise name the "
             "attention projections, for example q_proj, k_proj, v_proj, o_proj."
         )
@@ -183,12 +202,21 @@ def loop_quantization_skip_modules(model_type: Optional[str]) -> List[str]:
       ``"model.layers.2.q_message_gate.down_proj"`` nor any other gate,
       so the pattern must be a regex that reaches the gate from the start.
 
+    Dory2 gets ``lm_head`` plus one regex per loop module family (see
+    ``DORY2_LOOP_MODULE_PATTERNS``): the loop-conditioning heads and adapter,
+    the loop seam, the conditioner and the state update are small, start at
+    zero and set how each loop behaves, so they stay in the compute dtype
+    instead of 4-bit. The regexes reach the module from the start of its name
+    (``model.layers.7.loop_conditioning.up_proj``).
+
     Empty for every other architecture (Dory has no message gates; its
     attention output gate is a plain ``gate_proj`` the caller already
     controls).
     """
     if is_message_gate_model(model_type):
         return ["lm_head", r".*message_gate"]
+    if model_type == "dory2":
+        return ["lm_head"] + [rf".*{name}" for name in DORY2_LOOP_MODULE_PATTERNS]
     return []
 
 
