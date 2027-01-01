@@ -165,7 +165,7 @@ class UnslothClassificationTrainer:
         # Check if precision is set and configure accordingly
         if hasattr(self.config.model, 'precision') and self.config.model.precision:
             precision_value = self.config.model.precision.value if hasattr(self.config.model.precision, 'value') else str(self.config.model.precision)
-            if precision_value == "bf16" and torch.cuda.is_available() and torch.cuda.is_bf16_supported():
+            if precision_value == "bf16" and torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False):
                 torch_dtype = torch.bfloat16
             elif precision_value == "fp16":
                 torch_dtype = torch.float16
@@ -181,7 +181,7 @@ class UnslothClassificationTrainer:
         # Ensure we use lower precision dtype for 4B models
         if torch_dtype is None and torch.cuda.is_available():
             # Default to BF16 if supported, else FP16
-            if torch.cuda.is_bf16_supported():
+            if torch.cuda.is_bf16_supported(including_emulation=False):
                 torch_dtype = torch.bfloat16
                 logger.info("Using BF16 precision for 4B model to reduce memory usage (8-bit quantization disabled - requires PEFT)")
             else:
@@ -471,7 +471,7 @@ class UnslothClassificationTrainer:
             "bf16": (hasattr(self.config.model, 'precision') and
                     hasattr(self.config.model.precision, 'value') and
                     self.config.model.precision.value == "bf16") if hasattr(self.config.model, 'precision') else
-                    (torch.cuda.is_available() and torch.cuda.is_bf16_supported()),  # Auto-enable BF16 if supported
+                    (torch.cuda.is_available() and torch.cuda.is_bf16_supported(including_emulation=False)),  # Auto-enable BF16 if supported
             "report_to": "none",  # Disable wandb/tensorboard
             "save_total_limit": 2,  # Keep only 2 checkpoints
             "push_to_hub": False

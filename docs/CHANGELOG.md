@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `precision: auto` chose bf16 on a GPU without native bf16 (a T4 is compute capability 7.5), and training then failed in the first matmul with "gemm input type at::BFloat16 and output type float is only supported for CUDA devices with compute capability 8.0 or higher", for full-weight and LoRA runs alike. `torch.cuda.is_bf16_supported()` answers True on such a card because a bf16 tensor can still be created there; every bf16 check in the package now passes `including_emulation=False`, so `auto` gives fp16 below compute capability 8, and the fallback that `PrecisionHandler.validate_precision` applies to an explicit `bf16` now triggers on such a card too. An explicit `fp16` or `fp32`, and `bf16` on a card that supports it, are unchanged; an explicit `bf16` on a card without it is still the user's request and is not rewritten in the training arguments.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
