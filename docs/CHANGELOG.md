@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Continued BPE vocabulary extension (`extend_tokenizer_continued_bpe`) crashed with `IndexError: index out of range` when the corpus could not supply the requested number of merges (20000 by default): the training loop in the bundled `tokenizer_extension` popped an empty queue. It now stops when no pair is left and adds the tokens it has; the result reports `num_requested_tokens` next to `num_added_tokens`, a warning names the shortfall, and a corpus that supplies no new token raises a `ValueError` that says what to check.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added

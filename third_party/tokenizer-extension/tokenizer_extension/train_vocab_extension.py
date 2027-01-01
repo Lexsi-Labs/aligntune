@@ -131,7 +131,7 @@ def train_vocab_extension(
     merges = []
 
     with tqdm(total=vocab_size, desc="training") as pbar:
-        while len(vocab) < vocab_size:
+        while len(vocab) < vocab_size and pair_queue:  # a small corpus runs out of pairs first
             max_freq, best_pair = heappop(pair_queue)
             max_freq = -max_freq  # Convert back to positive
 
