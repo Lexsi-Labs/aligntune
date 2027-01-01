@@ -739,6 +739,7 @@ A from-scratch black-box optimizer over LoRA weights, no TRL trainer class is in
 | `num_return_sequences` | int | `1` | Generations per prompt per adapter |
 | `num_iterations` | int | `1000` | Total ES iterations |
 | `save_freq` | int | `100` | Checkpoint save interval (iterations) |
+| `max_flat_iterations` | int | `5` | Fail after this many iterations in a row with every member scoring the same, or at the end if none ever differed; `0` turns the check off |
 | `tensor_parallel_size` | int | `1` | vLLM tensor parallelism |
 | `dtype` | str | `"auto"` | vLLM model dtype |
 | `seed` | int | `42` | Reproducibility seed |

@@ -55,6 +55,7 @@ jobs:
             tests/test_rl_training_config_use_cache.py \
             tests/test_yaml_train_keys.py \
             tests/test_yaml_peft_default.py \
+            tests/test_es_flat_fitness.py \
             tests/test_factory_config_precedence.py \
             tests/test_sft_resume_cli.py \
             tests/test_chat_template_auto.py \

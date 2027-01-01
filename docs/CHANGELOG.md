@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- An Evolution Strategies run in which every member scored the same in every iteration finished as a success with unchanged weights (equal scores give a zero update, and the run only logged the scores). It now fails with a message that says what to check: after `es.max_flat_iterations` (default 5) iterations in a row at the start of a run with no difference between members, or at the end of a shorter run in which none ever differed. Once members have differed, a run of equal scores only logs a warning and training goes on. `max_flat_iterations=0` turns the check off. A run whose reward cannot tell the answers apart, or whose `sigma` is so large that every completion is gibberish, used to run to the end and report success.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
