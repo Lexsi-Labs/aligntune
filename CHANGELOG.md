@@ -9,6 +9,9 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 
 ## [Unreleased]
 
+### Fixed
+- Standard distillation could not teach a model its own base when the two differ only in unused embedding rows (a model saved with its embeddings cut to the tokenizer length, Qwen3.5: 248077 rows, against its padded base, 248320): TRL compares the two configs' `vocab_size` and refused the pair with "requires a shared vocabulary". When the student and teacher tokenizers have the same vocabulary, the frozen teacher's embeddings are now resized to the student's size; with different tokenizers nothing changes, and a warning says the teacher was left as it is. Rows added to a smaller teacher are filled by transformers, so they carry a little probability on ids the tokenizer never emits.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
