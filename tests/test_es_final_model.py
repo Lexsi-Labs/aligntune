@@ -44,6 +44,7 @@ def trainer(tmp_path, monkeypatch):
         model_name=str(tiny_base(tmp_path)), dataset_name=str(data), output_dir=str(tmp_path / "es"),
         population_size=2, num_iterations=3, save_freq=100, batch_size=2, max_new_tokens=4, max_seq_length=32,
         rollout_backend="hf", reward_type="length", dtype="fp32", device_map=None,
+        max_flat_iterations=0,  # a tiny random model scores 0 for every member; this test is about saving
     )
 
 
