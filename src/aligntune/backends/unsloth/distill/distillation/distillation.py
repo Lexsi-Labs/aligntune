@@ -13,7 +13,7 @@ from typing import Dict, Any, Optional, List
 import torch
 
 from aligntune.core.distill.config import UnifiedDistillConfig, student_peft
-from aligntune.core.distill.trainer_base import DistillTrainerBase
+from aligntune.core.distill.trainer_base import DistillTrainerBase, align_teacher_vocab_size
 from aligntune.core.callbacks import TrainerCallback
 from aligntune.core.registry import TaskType
 from aligntune.utils.config_extractor import extract_extra_and_missing_params
@@ -172,13 +172,15 @@ class UnslothDistillationTrainer(DistillTrainerBase):
                 self.use_unsloth = teacher_use_unsloth
                 self.peft = type('obj', (object,), {'enabled': False})()
 
-        self.teacher_model, _ = build_model(
+        self.teacher_model, teacher_tokenizer = build_model(
             config=MinimalConfig(TeacherConfig(self.config)),
             task_type=TaskType.DISTILLATION,
             use_unsloth=teacher_use_unsloth,
             apply_peft=False,
             is_reference=True
         )
+        # A fine-tune and its base can differ only in unused embedding rows; TRL compares vocab_size.
+        align_teacher_vocab_size(self.student_model, self.teacher_model, self.tokenizer, teacher_tokenizer)
 
         # Freeze teacher
         for param in self.teacher_model.parameters():
