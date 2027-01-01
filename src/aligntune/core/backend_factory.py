@@ -2178,6 +2178,7 @@ def create_es_trainer(
         num_iterations=num_iterations,
         save_freq=kwargs.get('save_freq', 100),
         log_freq=kwargs.get('log_freq', 10),
+        max_flat_iterations=kwargs.get('max_flat_iterations', 5),
         tensor_parallel_size=kwargs.get('tensor_parallel_size', 1),
         dtype=kwargs.get('dtype', 'auto'),
         seed=seed,

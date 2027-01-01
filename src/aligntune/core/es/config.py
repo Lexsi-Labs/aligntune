@@ -92,6 +92,11 @@ class ESConfig:
     log_freq: int = 10
     """Log metrics every N iterations."""
 
+    max_flat_iterations: int = 5
+    """Fail the run if its first this-many iterations all had every member scoring the same (the
+    gradient is zero, so nothing is learned); a shorter run with no difference at all fails too.
+    Once members have differed, such a streak only warns. 0 turns the check off."""
+
     # ============================================
     # HARDWARE & PERFORMANCE
     # ============================================
