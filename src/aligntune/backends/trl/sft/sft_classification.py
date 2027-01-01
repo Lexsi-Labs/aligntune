@@ -98,6 +98,10 @@ class TextClassificationTrainer(SFTTrainerBase):
             "report_to": "none",
             "save_total_limit": 2,
             "push_to_hub": False,
+            # Some heads (for example Qwen3_5ForSequenceClassification) take `labels` only through **kwargs.
+            # Trainer then finds no label name in the forward signature and drops the column before the
+            # first step ("The model did not return a loss from the inputs"). Name the column.
+            "label_names": ["labels"],
         }
         if self.config.train.max_steps:
             args_dict["max_steps"] = self.config.train.max_steps

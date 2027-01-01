@@ -48,6 +48,7 @@ jobs:
           python -m pytest -p no:cacheprovider -o addopts="" \
             --timeout=300 --reruns 2 --only-rerun OSError --only-rerun ConnectionError \
             tests/test_classification_label_names.py \
+            tests/test_classification_label_names_in_args.py \
             tests/test_sglang_rollout.py \
             tests/test_classification_labels.py \
             tests/test_config.py \
