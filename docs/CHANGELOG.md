@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Pruning a vocabulary renumbers it (for example `<|im_end|>` moved from 151645 to 136278), but the extended model was saved with `config.json` and `generation_config.json` still holding the old special-token ids, now outside the new vocabulary, so the saved model never stopped generating. Every `*_token_id` in the model config, its text config and its generation config now follows its token to the new id; an id whose token was pruned away is dropped.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
