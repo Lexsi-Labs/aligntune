@@ -429,7 +429,11 @@ class ClassificationTrainer:
                     (torch.cuda.is_available() and torch.cuda.is_bf16_supported()),  # Auto-enable BF16 if supported
             "report_to": "none",  # Disable wandb/tensorboard
             "save_total_limit": 2,  # Keep only 2 checkpoints
-            "push_to_hub": False
+            "push_to_hub": False,
+            # Some heads (for example Qwen3_5ForSequenceClassification) take `labels` only through **kwargs.
+            # Trainer then finds no label name in the forward signature and drops the column before the
+            # first step ("The model did not return a loss from the inputs"). Name the column.
+            "label_names": ["labels"],
         }
         
         # Add gradient_accumulation_steps if specified in config (helps with OOM)

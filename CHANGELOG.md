@@ -9,6 +9,9 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 
 ## [Unreleased]
 
+### Fixed
+- Text and token classification failed on every step with "The model did not return a loss from the inputs" for heads that take `labels` only through `**kwargs` (for example `Qwen3_5ForSequenceClassification`): `Trainer` reads label names from the forward signature, found none and dropped the labels column. All five classification trainers (TRL and Unsloth, text and token) now set `label_names=["labels"]`.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
