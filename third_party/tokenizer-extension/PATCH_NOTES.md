@@ -9,8 +9,13 @@
 
 ## Modifications
 
-**None.** The `tokenizer_extension/` package is a verbatim copy of upstream
-`main`. Only the parts not needed at runtime were left out of this copy:
+The `tokenizer_extension/` package is a copy of upstream `main` with one change:
+
+- `train_vocab_extension.py`: the merge loop stops when no pair is left, and
+  returns the tokens it has. Upstream pops an empty heap (`IndexError`) when the
+  corpus cannot supply `extension_size` merges.
+
+Only the parts not needed at runtime were left out of this copy:
 `experiments/`, `scripts/`, and the example notebook.
 
 ## Wiring

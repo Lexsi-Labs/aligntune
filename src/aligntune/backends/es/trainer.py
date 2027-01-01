@@ -834,6 +834,10 @@ class ESTrainerBackend(ESTrainerBase):
         # Store on self for external access
         self.fitness_history = []
 
+        max_flat = self.config.es.max_flat_iterations
+        learned = False  # some members have scored differently, so the weights have moved
+        flat = 0  # iterations in a row with a zero gradient
+
         for iteration in tqdm(range(num_iterations), desc="ES Training", unit="iter"):
             # 1. Generate population of perturbed adapters
             adapters = self.generate_local_adapters(iteration)
@@ -856,6 +860,21 @@ class ESTrainerBackend(ESTrainerBase):
             # Update progress bar with metrics
             tqdm.write(f"Iteration {iteration+1}: best={best_fitness:.4f}, mean={mean_fitness:.4f}, overall_best={training_state['best_fitness']:.4f}")
 
+            # Equal scores give a zero gradient. A run that never saw a difference is going
+            # nowhere and fails. One that has learned keeps its work: every iteration scores a
+            # different batch, so equal scores there prove nothing.
+            spread = np.ptp(fitness_scores) > 1e-8
+            learned = learned or spread
+            flat = 0 if spread else flat + 1
+            if max_flat and flat == max_flat:
+                if not learned:
+                    raise self._nothing_learned(flat, best_fitness)
+                logger.warning(
+                    f"ES iteration {iteration+1}: all members have scored the same for {flat} iterations "
+                    f"(last {best_fitness:.4f}, best seen {training_state['best_fitness']:.4f}), so the weights "
+                    "are not moving. Training goes on; check completions.log if the score has dropped."
+                )
+
             # 3. Compute gradient and update weights
             self.apply_es_update(adapters, fitness_scores)
 
@@ -870,12 +889,40 @@ class ESTrainerBackend(ESTrainerBase):
                     if hasattr(callback, 'on_step_end'):
                         callback.on_step_end(training_state)
 
+        if max_flat and self.fitness_history and not learned:  # a run shorter than max_flat_iterations
+            raise self._nothing_learned(flat, best_fitness)
+
         logger.info("\n" + "=" * 80)
         logger.info("EVOLUTION STRATEGIES TRAINING COMPLETED")
         logger.info(f"Best fitness achieved: {training_state['best_fitness']:.4f}")
         logger.info("=" * 80)
 
+        # A run shorter than save_freq wrote nothing, and the iterations after the last multiple of it
+        # were lost: the final adapter goes to <output_dir>/final. Not to output_dir itself: completions.log
+        # (every prompt and completion of the run) sits there, and a folder uploaded to the Hub would carry it.
+        training_state['model_path'] = str(self.save_model())
         return training_state
+
+    def save_model(self, output_dir: Optional[str] = None) -> Path:
+        """Save the LoRA adapter, the tokenizer and the run's records (default: ``<output_dir>/final``)."""
+        path = Path(output_dir) if output_dir else Path(self.config.output_dir) / "final"
+        path.mkdir(parents=True, exist_ok=True)
+        self.model.save_pretrained(str(path))
+        self.tokenizer.save_pretrained(str(path))
+        self.write_provenance(path)
+        self.save_loop_card(path)
+        logger.info(f"Model saved to {path}")
+        return path
+
+    def _nothing_learned(self, iterations: int, score: float) -> RuntimeError:
+        es = self.config.es
+        return RuntimeError(
+            f"ES is learning nothing: all {es.population_size} members scored {score:.4f} in each of the last "
+            f"{iterations} iteration(s), so the gradient was zero. Check completions.log in {self.config.output_dir}. "
+            f"Gibberish means sigma ({es.sigma}) is too large; otherwise raise batch_size ({es.prompt_batch_size}) "
+            f"or max_new_tokens ({es.max_new_tokens}), or use a reward that can tell the answers apart. "
+            "max_flat_iterations=0 turns this check off."
+        )
 
     def save_checkpoint(self, name: str) -> Path:
         """Save the current LoRA adapter under ``<output_dir>/<name>``."""

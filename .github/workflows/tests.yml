@@ -48,15 +48,21 @@ jobs:
           python -m pytest -p no:cacheprovider -o addopts="" \
             --timeout=300 --reruns 2 --only-rerun OSError --only-rerun ConnectionError \
             tests/test_classification_label_names.py \
+            tests/test_classification_label_names_in_args.py \
             tests/test_sglang_rollout.py \
             tests/test_classification_labels.py \
             tests/test_config.py \
             tests/test_config_compat.py \
             tests/test_rl_training_config_use_cache.py \
+            tests/test_tokenization_small_corpus.py \
             tests/test_yaml_train_keys.py \
+            tests/test_label_column_choice.py \
             tests/test_yaml_peft_default.py \
+            tests/test_precision_no_bf16_emulation.py \
+            tests/test_es_flat_fitness.py \
             tests/test_factory_config_precedence.py \
             tests/test_sft_resume_cli.py \
+            tests/test_distill_student_dora.py \
             tests/test_chat_template_auto.py \
             tests/test_cpu_only_training_args.py \
             tests/test_auto_backend_pad_token.py \
@@ -144,14 +150,18 @@ jobs:
             tests/test_mergekit_nested_vocab_size.py \
             tests/test_mergekit_vocab_mismatch.py \
             tests/test_pace_curriculum_sampler.py \
+            tests/test_es_final_model.py \
             tests/test_padding_free_max_length.py \
             tests/test_pass_at_k_metric.py \
+            tests/test_tokenization_naive_text.py \
             tests/test_plain_module_names.py \
+            tests/test_tokenization_prune_stop_ids.py \
             tests/test_raft_backend_auto.py \
             tests/test_raft_best_model.py \
             tests/test_raft_compute_loss.py \
             tests/test_rlvr.py \
             tests/test_trl_distill_modules_import.py \
+            tests/test_distill_teacher_vocab_size.py \
             tests/test_unsloth_install_hint.py \
             tests/test_unsloth_patches.py \
             tests/test_unsloth_sft_final_loop_card.py \

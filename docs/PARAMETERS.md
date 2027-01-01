@@ -224,7 +224,7 @@ processed `DatasetDict` to the trainer.
 | `reward_path` | str | `None` | Reward model path |
 | `reward_model_name` | str | `None` | Separate reward model name |
 | `reward_model_source` | RewardModelSourceConfig | `None` | Reward model source configuration |
-| `precision` | PrecisionType | `AUTO` | Model precision, `"auto"` resolves per-GPU via `PrecisionHandler.get_training_args_precision()`, which checks `torch.cuda.is_bf16_supported()` and falls back to `fp16` on non-Ampere GPUs (T4, V100, etc.) |
+| `precision` | PrecisionType | `AUTO` | Model precision, `"auto"` resolves per-GPU via `PrecisionHandler.get_training_args_precision()`, which checks `torch.cuda.is_bf16_supported(including_emulation=False)` (native bf16, compute capability 8 or higher) and falls back to `fp16` on older GPUs (T4, V100, etc.) |
 | `quantization` | Dict | `{}` | Quantization config |
 | `attn_implementation` | str | `"auto"` | Attention implementation; `flash_attention_2` falls back to `sdpa` with a warning when flash-attn is not usable |
 | `gradient_checkpointing` | bool | `False` | Enable gradient checkpointing |
@@ -462,7 +462,7 @@ does not define `use_vllm`, `rollout_backend`, `vllm_gpu_memory_utilization`, or
 `vllm_tensor_parallel_size`. PPO therefore uses the Transformers rollout path;
 the shared vLLM settings used by GRPO-family trainers do not enable vLLM for PPO.
 
-**Unsloth-specific fixes/quirks**: `first_true_indices`/`SIMPLE_CHAT_TEMPLATE` (used internally for reward-model sequence-length detection and chat-template fallback) were removed from `trl.trainer.utils` in trl>=1.0, the Unsloth backend now has local fallback implementations for both. Precision selection now correctly checks `torch.cuda.is_bf16_supported()` (via `PrecisionHandler`) instead of assuming `bf16` whenever `precision="auto"`, which previously crashed on non-Ampere GPUs (e.g. Tesla T4). The `apply_qkv`/`apply_o` attention monkey-patch (needed for some architectures under Unsloth) now covers `Qwen2Attention` in addition to `Qwen3Attention`.
+**Unsloth-specific fixes/quirks**: `first_true_indices`/`SIMPLE_CHAT_TEMPLATE` (used internally for reward-model sequence-length detection and chat-template fallback) were removed from `trl.trainer.utils` in trl>=1.0, the Unsloth backend now has local fallback implementations for both. Precision selection now correctly checks `torch.cuda.is_bf16_supported(including_emulation=False)` (via `PrecisionHandler`) instead of assuming `bf16` whenever `precision="auto"`, which previously crashed on non-Ampere GPUs (e.g. Tesla T4). The `apply_qkv`/`apply_o` attention monkey-patch (needed for some architectures under Unsloth) now covers `Qwen2Attention` in addition to `Qwen3Attention`.
 
 <!-- --8<-- [end:ppo] -->
 ---
@@ -739,6 +739,7 @@ A from-scratch black-box optimizer over LoRA weights, no TRL trainer class is in
 | `num_return_sequences` | int | `1` | Generations per prompt per adapter |
 | `num_iterations` | int | `1000` | Total ES iterations |
 | `save_freq` | int | `100` | Checkpoint save interval (iterations) |
+| `max_flat_iterations` | int | `5` | Fail after this many iterations in a row with every member scoring the same, or at the end if none ever differed; `0` turns the check off |
 | `tensor_parallel_size` | int | `1` | vLLM tensor parallelism |
 | `dtype` | str | `"auto"` | vLLM model dtype |
 | `seed` | int | `42` | Reproducibility seed |

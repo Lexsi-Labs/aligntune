@@ -20,6 +20,30 @@ logger = logging.getLogger(__name__)
 _DEFAULT_DISTILLATION_ALPHA = 0.5  # DistillTrainingConfig.distillation_alpha default
 
 
+def align_teacher_vocab_size(student, teacher, student_tokenizer, teacher_tokenizer) -> bool:
+    """Resize a same-tokenizer teacher's embeddings to the student's vocab_size. True if it resized.
+
+    TRL's GKDTrainer and DistillationTrainer refuse a student and teacher whose configs differ in
+    vocab_size ("requires a shared vocabulary"). A model saved with its embeddings cut to the tokenizer
+    length and its padded base share one tokenizer and differ only in rows no token id reaches
+    (Qwen3.5: 248077 against 248320), so a fine-tune could not teach its own base. The teacher is frozen
+    and never saved, so it is the one resized, as TRL's GOLDTrainer does. Rows added to a smaller teacher
+    are filled by transformers, not copied from the base, so they carry a little probability on ids the
+    tokenizer never emits. With different tokenizers nothing changes and TRL's error stands.
+    """
+    student_size = student.config.get_text_config().vocab_size
+    teacher_size = teacher.config.get_text_config().vocab_size
+    if student_size == teacher_size:
+        return False
+    if teacher_tokenizer is None or student_tokenizer.get_vocab() != teacher_tokenizer.get_vocab():
+        logger.warning("Teacher vocab_size %s differs from the student's %s and their tokenizers are not the same, "
+                       "so the teacher is left as it is", teacher_size, student_size)
+        return False
+    teacher.resize_token_embeddings(student_size)
+    logger.info("Teacher embeddings resized %s -> %s to match the student (same tokenizer)", teacher_size, student_size)
+    return True
+
+
 class DistillTrainerBase(UnifiedTrainerBase):
     """
     Distillation-specific base trainer. Inherits lifecycle, saving, and callbacks from UnifiedTrainerBase.

@@ -94,7 +94,7 @@ class PrecisionHandler:
             # Auto-detect based on CUDA availability
             if torch.cuda.is_available():
                 # Check if bf16 is supported (Ampere+ GPUs)
-                if torch.cuda.is_bf16_supported():
+                if torch.cuda.is_bf16_supported(including_emulation=False):
                     logger.info("Auto-detected bf16 support, using bfloat16")
                     return torch.bfloat16
                 else:
@@ -139,7 +139,7 @@ class PrecisionHandler:
         if precision == "auto":
             # Auto-detect
             if torch.cuda.is_available():
-                if torch.cuda.is_bf16_supported():
+                if torch.cuda.is_bf16_supported(including_emulation=False):
                     return {"fp16": False, "bf16": True}
                 else:
                     return {"fp16": True, "bf16": False}
@@ -176,7 +176,7 @@ class PrecisionHandler:
 
         # Warn if bf16 requested but not supported
         if precision == "bf16" and torch.cuda.is_available():
-            if not torch.cuda.is_bf16_supported():
+            if not torch.cuda.is_bf16_supported(including_emulation=False):
                 logger.warning(
                     "⚠️  bf16 requested but not supported by GPU. "
                     "Falling back to fp16."
@@ -207,7 +207,7 @@ class PrecisionHandler:
         logger.info(f"  PyTorch dtype: {dtype}")
         logger.info(f"  CUDA available: {torch.cuda.is_available()}")
         if torch.cuda.is_available():
-            logger.info(f"  BF16 supported: {torch.cuda.is_bf16_supported()}")
+            logger.info(f"  BF16 supported: {torch.cuda.is_bf16_supported(including_emulation=False)}")
         logger.info("=" * 60)
     
     @staticmethod

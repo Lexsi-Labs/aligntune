@@ -39,7 +39,7 @@ class UnslothEmbeddingTrainer(STTrainerBase):
         import torch
 
         device = resolve_device(self.config.device)
-        if self.config.bf16 and device == "cuda" and not torch.cuda.is_bf16_supported():
+        if self.config.bf16 and device == "cuda" and not torch.cuda.is_bf16_supported(including_emulation=False):
             raise ValueError("bf16 was requested but this GPU does not support it")
         dtype = torch.bfloat16 if self.config.bf16 else torch.float32
         fast = self._unsloth_loader(device) if self.use_unsloth else None
