@@ -9,6 +9,9 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 
 ## [Unreleased]
 
+### Fixed
+- `precision: fp16` with all weights trainable failed at the first optimizer step with "Attempting to unscale FP16 gradients": the model is loaded in float16, so the gradients are float16 and the grad scaler cannot unscale them. The callback that already casts trainable bfloat16 weights to float32 when fp16 training begins (for 4-bit runs) now casts trainable float16 weights too, which is standard fp16 mixed precision (float32 master weights, float16 compute). This matters since an SFT YAML that leaves out `model.use_peft` trains all weights, so an fp16 YAML that used to get LoRA reached this error. A full-weight fp16 run now keeps float32 weights and uses about twice the weight memory of a float16 model; LoRA, 4-bit, bf16 and fp32 runs are unchanged.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
