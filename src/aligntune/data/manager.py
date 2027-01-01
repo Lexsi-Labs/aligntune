@@ -14,6 +14,41 @@ from aligntune.data.curator_adapter import curate_split, restore_accepted_rows
 
 logger = logging.getLogger(__name__)
 
+# CuratorKIT picks the label column from its LABEL_COLS set in set order, which changes with the process's
+# hash seed. When a dataset holds several candidates, AlignTune keeps the first of these in this order and
+# hides the rest from detection; a name CuratorKIT adds later is hidden after them.
+_LABEL_PRIORITY = ("label", "score", "rating", "reward", "quality", "preference", "rank", "chosen_score",
+                   "human_preference")
+try:
+    from curatorkit.detection.detector import LABEL_COLS as _CURATOR_LABEL_COLS
+except ImportError:  # CuratorKIT is a required dependency; this only keeps the module importable without it
+    _CURATOR_LABEL_COLS = frozenset()
+_LABEL_CANDIDATES = _LABEL_PRIORITY + tuple(sorted(_CURATOR_LABEL_COLS - set(_LABEL_PRIORITY)))
+
+_HIDDEN_PREFIX = "_aligntune_hidden_"
+
+
+def _hide_extra_label_columns(column_names, field_mapping: Dict[str, str]) -> Dict[str, str]:
+    """``field_mapping`` plus a rename for every label candidate after the first one present.
+
+    A rename in CuratorKIT's copy only: the source rows restored afterwards keep every column, and the
+    hidden ones come back under their own names in each row's ``metadata`` (``_unhide_metadata``).
+    """
+    mapping = dict(field_mapping)
+    if "label" in mapping.values():
+        return mapping
+    present = [name for name in _LABEL_CANDIDATES if name in column_names and name not in mapping]
+    for other in present[1:]:
+        mapping[other] = f"{_HIDDEN_PREFIX}{other}"
+    return mapping
+
+
+def _unhide_metadata(metadata: Dict[str, Any]) -> Dict[str, Any]:
+    """CuratorKIT files the columns hidden from label detection under metadata; give them their names back."""
+    return {key[len(_HIDDEN_PREFIX):] if key.startswith(_HIDDEN_PREFIX) else key: value
+            for key, value in metadata.items()}
+
+
 class DataManager:
     """
     High-level dataset orchestration around CuratorKIT and trainer formatting.
@@ -203,6 +238,9 @@ class DataManager:
                 rows.append(sample.model_dump())
             else:
                 rows.append(dict(sample))
+        for row in rows:
+            if isinstance(row.get("metadata"), dict):
+                row["metadata"] = _unhide_metadata(row["metadata"])
         DataManager._stabilize_metadata_types(rows)
         return Dataset.from_list(rows)
 
@@ -382,7 +420,7 @@ class DataManager:
         result = curate_split(
             curator_dataset,
             task_type=self.task_type.value,
-            field_mapping=self.mapper.user_mapping,
+            field_mapping=_hide_extra_label_columns(curator_dataset.column_names, self.mapper.user_mapping),
             preprocessing_fn=self.user_processing_fn,
             preprocessing_batched=self.processing_batched,
             format=curator_format,
@@ -442,7 +480,7 @@ class DataManager:
                 canonical = dict(canonical)
                 canonical["metadata"] = {
                     key: (None if value == "" and row.get(key, "") is None else value)
-                    for key, value in metadata.items()
+                    for key, value in _unhide_metadata(metadata).items()
                 }
             # A canonical field that CuratorKIT left blank (e.g. ``input`` when
             # the dataset's own ``input`` column is the prompt) must not erase
