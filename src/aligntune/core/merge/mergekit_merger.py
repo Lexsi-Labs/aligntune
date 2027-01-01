@@ -43,6 +43,10 @@ SUPPORTED_METHODS = [
 ]
 
 
+# Methods with no base model. mergekit takes a base that is not among the inputs as one more input,
+# so naming one for a linear merge of two tuned models stops it with "Missing required parameter weight".
+METHODS_WITHOUT_BASE = ("linear",)
+
 # Listed for forward compatibility, but mergekit does not ship them (yet).
 _UNIMPLEMENTED_UPSTREAM_METHODS = ("ram", "ramplus_tl")
 
@@ -308,8 +312,8 @@ class MergekitMerger(BaseMerger):
             "dtype": dtype,
         }
 
-        # Add base_model for methods that require it
-        if base_model is not None:
+        # Name the base model only for a method that uses one (see METHODS_WITHOUT_BASE)
+        if base_model is not None and method not in METHODS_WITHOUT_BASE:
             config["base_model"] = base_model
 
         # Add global parameters
@@ -370,6 +374,8 @@ class MergekitMerger(BaseMerger):
         config = yaml.safe_load(yaml_str)
         if not isinstance(config, dict) or config.get("tokenizer_source") or config.get("tokenizer"):
             return yaml_str
+        if not config.get("base_model"):  # the method has no base, so "base" cannot be the tokenizer source
+            base_model = None
         sizes = self._vocab_sizes(list(models) + ([base_model] if base_model else []))
         known = {s for s in sizes if s}
         if len(known) < 2:
@@ -443,7 +449,7 @@ class MergekitMerger(BaseMerger):
                 - "linear": Simple weighted average
                 - "task_arithmetic": Basic task vector merging
                 - "ram": Reinforced Agent Merging (for RL tasks)
-            base_model: Base model (required for all methods except linear).
+            base_model: Base model (required for all methods except linear, which ignores it).
             weights: Per-model weights.
             density: Unused by the supported methods (kept for API compatibility).
             epsilon: Unused by the supported methods (kept for API compatibility, except
