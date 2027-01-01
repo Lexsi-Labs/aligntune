@@ -146,6 +146,7 @@ jobs:
             tests/test_pace_curriculum_sampler.py \
             tests/test_padding_free_max_length.py \
             tests/test_pass_at_k_metric.py \
+            tests/test_tokenization_naive_text.py \
             tests/test_plain_module_names.py \
             tests/test_raft_backend_auto.py \
             tests/test_raft_best_model.py \

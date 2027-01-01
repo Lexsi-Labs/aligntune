@@ -9,6 +9,9 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 
 ## [Unreleased]
 
+### Fixed
+- Naive vocabulary extension from a corpus (`extend_tokenizer_naive(..., corpus=...)`) added tokens that no input could ever produce. The tokenizer it trains spells its tokens in byte-level characters (`à¤¹` for `ह`), and `add_tokens` matches literal text, so 12617 of the tokens added for one Hindi corpus were dead and the text was tokenized as before. Each token is now decoded back to the text it stands for before it is added; pieces of a UTF-8 character, text the base tokenizer already has as one token, and text its decoder would garble are left out.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
