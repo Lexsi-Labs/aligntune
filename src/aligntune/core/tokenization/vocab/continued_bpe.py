@@ -79,6 +79,7 @@ def extend_tokenizer_continued_bpe(
         from tokenizer_extension.train_vocab_extension import train_vocab_extension
         from tokenizer_extension.extension import extend_tokenizer
         from tokenizer_extension.benchmarking import find_unreachable_tokens_tokenization
+        from tokenizer_extension.utils import get_added_tokens_vocab, get_vocab_and_merges
     except ImportError as e:
         raise ImportError(
             "tokenizer_extension failed to import. It is vendored with aligntune "
@@ -211,6 +212,22 @@ def extend_tokenizer_continued_bpe(
         f"{len(extension_result['merges'])} new merges"
     )
 
+    # A small corpus gives fewer tokens than asked for: add what there is.
+    base_vocab, _ = get_vocab_and_merges(base_tokenizer)
+    added_vocab = get_added_tokens_vocab(base_tokenizer)
+    usable = sum(1 for token in extension_result["vocab"] if token not in base_vocab and token not in added_vocab)
+    if not usable:
+        raise ValueError(
+            "The corpus gives no new token. It needs repeated text in the target language that the base tokenizer "
+            "splits into several tokens: check the text column, or use a larger corpus."
+        )
+    num_requested, num_new_tokens = num_new_tokens, min(num_new_tokens, usable)
+    if num_new_tokens < num_requested:
+        logger.warning(
+            f"The corpus supplies only {num_new_tokens} of the {num_requested} new tokens asked for; adding those. "
+            "Use a larger corpus for more."
+        )
+
     # Apply extension to tokenizer
     logger.info("Applying extension to tokenizer...")
     extend_tokenizer(
@@ -238,6 +255,7 @@ def extend_tokenizer_continued_bpe(
 
     return {
         "num_added_tokens": num_new_tokens,
+        "num_requested_tokens": num_requested,
         "new_vocab_size": new_vocab_size,
         "method": "continued_bpe",
         "vocab": extension_result["vocab"],
