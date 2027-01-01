@@ -147,6 +147,7 @@ jobs:
             tests/test_mergekit_nested_vocab_size.py \
             tests/test_mergekit_vocab_mismatch.py \
             tests/test_pace_curriculum_sampler.py \
+            tests/test_es_final_model.py \
             tests/test_padding_free_max_length.py \
             tests/test_pass_at_k_metric.py \
             tests/test_plain_module_names.py \
