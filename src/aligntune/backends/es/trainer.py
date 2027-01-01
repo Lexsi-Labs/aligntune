@@ -875,7 +875,21 @@ class ESTrainerBackend(ESTrainerBase):
         logger.info(f"Best fitness achieved: {training_state['best_fitness']:.4f}")
         logger.info("=" * 80)
 
+        # A run shorter than save_freq wrote nothing, and the iterations after the last multiple of it
+        # were lost: the final adapter goes to output_dir itself.
+        training_state['model_path'] = str(self.save_model())
         return training_state
+
+    def save_model(self, output_dir: Optional[str] = None) -> Path:
+        """Save the LoRA adapter, the tokenizer and the run's records (default: ``output_dir``)."""
+        path = Path(output_dir or self.config.output_dir)
+        path.mkdir(parents=True, exist_ok=True)
+        self.model.save_pretrained(str(path))
+        self.tokenizer.save_pretrained(str(path))
+        self.write_provenance(path)
+        self.save_loop_card(path)
+        logger.info(f"Model saved to {path}")
+        return path
 
     def save_checkpoint(self, name: str) -> Path:
         """Save the current LoRA adapter under ``<output_dir>/<name>``."""

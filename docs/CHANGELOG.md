@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Evolution Strategies (`ES`) training wrote no final model: the only write was `save_checkpoint` every `save_freq` iterations (default 100), so a run shorter than that left nothing on disk and the iterations after the last multiple were lost. `train()` now saves the final LoRA adapter and the tokenizer to `output_dir` when it ends, with the provenance record, and returns the folder as `model_path`. `ESTrainerBackend.save_model(output_dir=None)` does the same on demand.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
