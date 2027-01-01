@@ -75,5 +75,5 @@ def test_merge_restores_the_files_too(tmp_path, monkeypatch):
 def test_models_named_in_reads_the_nested_lora_form():
     from aligntune.core.merge.mergekit_merger import MergekitMerger, _models_named_in
 
-    text = MergekitMerger().generate_yaml(models=["a", "b"], method="linear", base_model="base", lora_adapters=["la", None])
+    text = MergekitMerger().generate_yaml(models=["a", "b"], method="task_arithmetic", base_model="base", lora_adapters=["la", None])
     assert _models_named_in(text) == ["base", "a", "b"]
