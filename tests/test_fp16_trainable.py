@@ -49,3 +49,31 @@ def test_trainers_get_the_callback_from_get_hf_callbacks():
     callbacks = UnifiedTrainerBase.get_hf_callbacks(fake)
     cast = [c for c in callbacks if type(c).__name__ == "_CastTrainableToFp32"]
     assert len(cast) == 1
+
+
+def _fp16_model():
+    m = torch.nn.Linear(4, 4)
+    m.to(torch.float16)
+    m.bias.requires_grad = False
+    return m
+
+
+def test_fp16_casts_trainable_float16_weights():
+    """A full-weight fp16 run loads the model in float16; the grad scaler cannot unscale float16 gradients."""
+    m = _fp16_model()
+    assert upcast_bf16_trainable(m, "fp16") == 1
+    assert m.weight.dtype == torch.float32 and m.bias.dtype == torch.float16  # the frozen bias is left alone
+
+
+def test_callback_casts_float16_weights_when_training_begins_with_fp16():
+    m = _fp16_model()
+    weight = m.weight
+    fp16_trainable_callback().on_train_begin(SimpleNamespace(fp16=True), None, None, model=m)
+    assert m.weight is weight and m.weight.dtype == torch.float32
+
+
+def test_float16_weights_are_left_alone_on_other_precisions():
+    m = _fp16_model()
+    assert upcast_bf16_trainable(m, "bf16") == 0 and upcast_bf16_trainable(m, "fp32") == 0
+    assert m.weight.dtype == torch.float16
+
