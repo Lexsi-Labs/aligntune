@@ -24,7 +24,7 @@ def test_save_model_writes_adapter_tokenizer_and_records(tmp_path):
         write_provenance=MagicMock(), save_loop_card=MagicMock(),
     )
     path = ESTrainerBackend.save_model(stub)
-    assert path == tmp_path / "run" and path.is_dir()
+    assert path == tmp_path / "run" / "final" and path.is_dir()
     stub.model.save_pretrained.assert_called_once_with(str(path))
     stub.tokenizer.save_pretrained.assert_called_once_with(str(path))
     stub.write_provenance.assert_called_once_with(path)
@@ -50,9 +50,20 @@ def trainer(tmp_path, monkeypatch):
 def test_a_run_shorter_than_save_freq_still_leaves_the_final_adapter(tmp_path, trainer):
     result = trainer.train()
 
-    folder = tmp_path / "es"
+    folder = tmp_path / "es" / "final"
     assert (folder / "adapter_config.json").is_file()
     assert (folder / "adapter_model.safetensors").is_file()
     assert (folder / "tokenizer_config.json").is_file()
     assert result["model_path"] == str(folder)
     assert not (tmp_path / "output").exists()  # nothing lands outside output_dir
+
+
+def test_the_returned_folder_holds_no_completion_log(tmp_path, trainer):
+    """completions.log (every prompt and completion of the run) is written to output_dir. The folder that
+    train() returns is the one users publish to the Hub, so the log must not be in it."""
+    result = trainer.train()
+
+    assert (tmp_path / "es" / "completions.log").is_file()  # the log is still written, next to the run
+    folder = Path(result["model_path"])
+    assert folder != tmp_path / "es"
+    assert not list(folder.rglob("*.log"))

@@ -10,7 +10,7 @@ See [docs/CHANGELOG.md](docs/CHANGELOG.md) for the full changelog.
 ## [Unreleased]
 
 ### Fixed
-- Evolution Strategies (`ES`) training wrote no final model: the only write was `save_checkpoint` every `save_freq` iterations (default 100), so a run shorter than that left nothing on disk and the iterations after the last multiple were lost. `train()` now saves the final LoRA adapter and the tokenizer to `output_dir` when it ends, with the provenance record, and returns the folder as `model_path`. `ESTrainerBackend.save_model(output_dir=None)` does the same on demand.
+- Evolution Strategies (`ES`) training wrote no final model: the only write was `save_checkpoint` every `save_freq` iterations (default 100), so a run shorter than that left nothing on disk and the iterations after the last multiple were lost. `train()` now saves the final LoRA adapter and the tokenizer to `<output_dir>/final` when it ends, with the provenance record, and returns that folder as `model_path`. It is a subfolder on purpose: `output_dir` also holds `completions.log`, every prompt and completion of the run, which a folder uploaded to the Hub would carry. `ESTrainerBackend.save_model(output_dir=None)` does the same on demand.
 
 ## [0.3.0] — 2026-12-31
 
