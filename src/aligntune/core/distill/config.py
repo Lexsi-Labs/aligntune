@@ -144,6 +144,9 @@ def student_peft(model: DistillModelConfig) -> Any:
         target_modules=model.lora_target_modules,
         use_rslora=model.rslora_enabled,
         init_lora_weights=model.init_lora_weights,
+        use_dora=model.dora_enabled,
+        pissa_init=model.pissa_init,
+        loftq_init=model.loftq_init,
     )
 
 

@@ -8,6 +8,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+- `dora_enabled=True` (or `use_dora=True`) on a distillation trainer was ignored: `create_distill_trainer` did not read it, and the student's PEFT settings (`student_peft`) did not carry it, so all eight distillation trainers (TRL and Unsloth, standard, SDFT, SDPO and GOLD) trained a plain LoRA student without saying so. It now reaches the adapter, and `pissa_init` and `loftq_init`, which had the same gap, do too. A run that set none of them is unchanged.
+
 ## [0.3.0] — 2026-12-31
 
 ### Added
