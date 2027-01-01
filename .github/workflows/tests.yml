@@ -61,6 +61,7 @@ jobs:
             tests/test_precision_no_bf16_emulation.py \
             tests/test_factory_config_precedence.py \
             tests/test_sft_resume_cli.py \
+            tests/test_distill_student_dora.py \
             tests/test_chat_template_auto.py \
             tests/test_cpu_only_training_args.py \
             tests/test_auto_backend_pad_token.py \
